@@ -1,0 +1,283 @@
+[
+  {
+    "id": "new",
+    "event_days": [
+      0
+    ],
+    "now_day": 0,
+    "expected_state": "NEW"
+  },
+  {
+    "id": "two",
+    "event_days": [
+      0,
+      7
+    ],
+    "now_day": 7,
+    "expected_state": "OCCASIONAL"
+  },
+  {
+    "id": "three",
+    "event_days": [
+      0,
+      7,
+      14
+    ],
+    "now_day": 14,
+    "expected_state": "OCCASIONAL"
+  },
+  {
+    "id": "weekly-regular",
+    "event_days": [
+      0,
+      7,
+      14,
+      21
+    ],
+    "now_day": 21,
+    "expected_state": "REGULAR"
+  },
+  {
+    "id": "weekly-risk",
+    "event_days": [
+      0,
+      7,
+      14,
+      21
+    ],
+    "now_day": 33.25,
+    "expected_state": "AT_RISK"
+  },
+  {
+    "id": "weekly-lapse",
+    "event_days": [
+      0,
+      7,
+      14,
+      21
+    ],
+    "now_day": 42,
+    "expected_state": "LAPSED"
+  },
+  {
+    "id": "weekly-before-risk",
+    "event_days": [
+      0,
+      7,
+      14,
+      21
+    ],
+    "now_day": 33,
+    "expected_state": "REGULAR"
+  },
+  {
+    "id": "weekly-before-lapse",
+    "event_days": [
+      0,
+      7,
+      14,
+      21
+    ],
+    "now_day": 41,
+    "expected_state": "AT_RISK"
+  },
+  {
+    "id": "coffee-lab",
+    "event_days": [
+      0,
+      7,
+      14,
+      21,
+      28,
+      35,
+      42,
+      49
+    ],
+    "now_day": 84,
+    "expected_state": "LAPSED"
+  },
+  {
+    "id": "sparse-old",
+    "event_days": [
+      0,
+      7,
+      14
+    ],
+    "now_day": 100,
+    "expected_state": "OCCASIONAL"
+  },
+  {
+    "id": "daily",
+    "event_days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "now_day": 6,
+    "expected_state": "REGULAR"
+  },
+  {
+    "id": "daily-min-risk",
+    "event_days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "now_day": 7.9,
+    "expected_state": "REGULAR"
+  },
+  {
+    "id": "daily-risk",
+    "event_days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "now_day": 8,
+    "expected_state": "AT_RISK"
+  },
+  {
+    "id": "daily-lapse",
+    "event_days": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "now_day": 9,
+    "expected_state": "LAPSED"
+  },
+  {
+    "id": "quarterly",
+    "event_days": [
+      0,
+      90,
+      180,
+      270
+    ],
+    "now_day": 305,
+    "expected_state": "REGULAR"
+  },
+  {
+    "id": "quarterly-risk",
+    "event_days": [
+      0,
+      90,
+      180,
+      270
+    ],
+    "now_day": 427.5,
+    "expected_state": "AT_RISK"
+  },
+  {
+    "id": "quarterly-lapse",
+    "event_days": [
+      0,
+      90,
+      180,
+      270
+    ],
+    "now_day": 540,
+    "expected_state": "LAPSED"
+  },
+  {
+    "id": "irregular",
+    "event_days": [
+      0,
+      1,
+      10,
+      11,
+      30
+    ],
+    "now_day": 60,
+    "expected_state": "OCCASIONAL"
+  },
+  {
+    "id": "seasonal-annual",
+    "event_days": [
+      0,
+      365,
+      730,
+      1095
+    ],
+    "now_day": 1500,
+    "expected_state": "OCCASIONAL"
+  },
+  {
+    "id": "single-outlier",
+    "event_days": [
+      0,
+      7,
+      14,
+      21,
+      56,
+      63
+    ],
+    "now_day": 63,
+    "expected_state": "REGULAR"
+  },
+  {
+    "id": "returned",
+    "event_days": [
+      0,
+      7,
+      14,
+      21,
+      28,
+      35,
+      42,
+      49,
+      84
+    ],
+    "now_day": 84,
+    "expected_state": "REGULAR"
+  },
+  {
+    "id": "dormant",
+    "event_days": [
+      0,
+      7,
+      14,
+      21
+    ],
+    "now_day": 223,
+    "expected_state": "DORMANT"
+  },
+  {
+    "id": "dormant-exact",
+    "event_days": [
+      0,
+      7,
+      14,
+      21
+    ],
+    "now_day": 222,
+    "expected_state": "LAPSED"
+  },
+  {
+    "id": "simultaneous",
+    "event_days": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "now_day": 30,
+    "expected_state": "OCCASIONAL"
+  }
+]

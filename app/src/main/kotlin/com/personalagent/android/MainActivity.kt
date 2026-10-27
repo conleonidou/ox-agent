@@ -1,0 +1,68 @@
+package com.personalagent.android
+
+import android.content.ActivityNotFoundException
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
+import com.personalagent.platform.notifications.NotificationAccess
+import dagger.hilt.android.AndroidEntryPoint
+import java.time.Clock
+import javax.inject.Inject
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+    @Inject lateinit var clock: Clock
+    private var notificationAccess by mutableStateOf(false)
+
+    override fun onResume() {
+        super.onResume()
+        notificationAccess = NotificationAccess.granted(this)
+    }
+
+    private fun openAccessSettings() {
+        try {
+            startActivity(NotificationAccess.settingsIntent())
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(
+                    this,
+                    "Notification settings are unavailable on this device",
+                    Toast.LENGTH_LONG,
+                )
+                .show()
+        }
+    }
+
+    private val intelligence: IntelligenceViewModel by viewModels()
+    internal lateinit var navigation: NavHostController
+        private set
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            navigation = rememberNavController()
+            val state by intelligence.state.collectAsStateWithLifecycle()
+            PersonalAgentApp(
+                navigation,
+                state,
+                intelligence.sampleAvailable,
+                intelligence::loadSample,
+                intelligence::showPersonal,
+                intelligence::retry,
+                notificationAccess,
+                ::openAccessSettings,
+                intelligence::optIn,
+                intelligence::withdraw,
+            )
+        }
+    }
+}

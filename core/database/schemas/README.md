@@ -1,0 +1,9 @@
+# Schema history and migration policy
+
+Version 1 is the first on-disk schema. The Room plugin exports JSON for version control. Do not hand-edit JSON or overwrite a released schema. There is no version-zero migration.
+
+Every future change requires incrementing the database version, an explicit migration (or reviewed auto-migration), registering it in DatabaseMigrations, and preservation tests using MigrationTestHelper across every supported path. Never add destructive migration fallback. CI must reject unexpected changes to existing schema exports.
+
+Version 2 adds negative_events with a cascading derived-record reference and a unique merchant index. DatabaseMigrations.MIGRATION_1_2 creates only the new table/index. SchemaContract creates the exported v1 database, inserts a merchant, runs and validates the 1→3 migration, opens the production builder and verifies retention across reopen. It also rejects unsupported v4 without deleting data. Schema JSON exports are retained.
+
+Version 3 adds lead_consents with authenticated ciphertext, reviewed payload hash, recipient/purpose metadata and consent/withdrawal timestamps. Explicit 2→3 and 1→3 migration tests preserve existing merchants. Consent receipts intentionally have no merchant foreign key: they describe a historical local authorization, not a derived purchase fact. Withdrawal and replacement clear ciphertext; metadata remains as a receipt. LOCAL_PREVIEW_ONLY_V1 receipts cannot authorize network delivery.

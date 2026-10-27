@@ -1,0 +1,37 @@
+package com.personalagent.android
+
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import androidx.test.core.app.ApplicationProvider
+import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class DependencyInjectionTest {
+    @Test
+    fun applicationComponentInjectsActivityClock() {
+        Robolectric.buildActivity(MainActivity::class.java).use { controller ->
+            val activity = controller.setup().get()
+            assertEquals(ZoneOffset.UTC, activity.clock.zone)
+            assertNotNull(activity.clock.instant())
+        }
+    }
+
+    @Test
+    fun mergedApplicationCannotUseInternetOrBackup() {
+        val app = ApplicationProvider.getApplicationContext<PersonalAgentApplication>()
+        @Suppress("DEPRECATION")
+        val info =
+            app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
+        assertFalse(info.requestedPermissions.orEmpty().contains("android.permission.INTERNET"))
+        assertEquals(0, app.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
+    }
+}

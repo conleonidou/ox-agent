@@ -1,0 +1,11 @@
+# PR-007 — Negative events and recomputation
+
+Recorded before implementation. Add deterministic missed-expected-purchase facts derived from PR-006 analysis. These express absence of an observed purchase, never proof that no real purchase occurred. Do not insert synthetic observations or increment purchase counts.
+
+Threshold assumption (RFC example is illustrative): due after min(risk threshold, learned interval + max(24h, 25% of interval)). LOW while still REGULAR, MEDIUM at AT_RISK, HIGH at LAPSED/DORMANT. Persist one active fact per merchant with stable ID, expectation time, evaluation time, cadence/gap/confidence and observation provenance. Remove it on return or insufficient evidence. Reuse PR-006 state rules rather than a competing state machine.
+
+Room schema v2 adds negative_events with a derived-record foreign key and unique merchant index. Explicit tested 1->2 migration preserves existing data. Compute and replace relationship + negative fact and clear queued work inside one transaction per merchant, serializing with event insertion/deletion so stale calculations cannot overwrite new evidence. Failed work rolls back and keeps the durable queue.
+
+Add a repository recomputation contract. Event inserts enqueue their merchant atomically; deletion already queues affected merchants. Android adapters request unique immediate work after commits; periodic unique 24-hour WorkManager work (battery-not-low) also scans merchants, covering process death between commit and scheduling. A custom Hilt-injected WorkerFactory supplies the repository (equivalent to the RFC HiltWorker example without another Hilt integration dependency). Cancellation propagates; transient failures retry without raw-data logging.
+
+Tests: threshold/severity, 35-day Coffee Lab gap, sparse evidence, return, deterministic IDs; Room atomic persistence/retry/rollback/provenance invalidation and schema migration; worker success/retry/cancellation and scheduling configuration. Run full host tests/lint/builds and affected device suites. No notification listener, campaign, network or UI work. WorkManager's library manifest contributes scheduling components/normal permissions; source application still requests no collection or Internet permissions.

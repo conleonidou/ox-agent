@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "id": "fictional-banks-v1",
+  "start_at": "2026-01-02T08:00:00Z",
+  "end_at": "2026-01-12T08:00:00Z",
+  "checkpoints": [
+    "2026-01-12T08:00:00Z"
+  ],
+  "transactions": [
+    {
+      "id": "txn-001",
+      "occurred_at": "2026-01-02T08:00:00Z",
+      "source_package": "com.example.bank.alpha",
+      "title": "Card purchase",
+      "text": "EUR 4.20 at COFFEE LAB NIC using card *1234",
+      "expected": {
+        "merchant_descriptor": "COFFEE LAB NIC",
+        "amount_minor": 420,
+        "currency": "EUR",
+        "confidence": 1.0
+      }
+    },
+    {
+      "id": "txn-002",
+      "occurred_at": "2026-01-03T08:00:00Z",
+      "source_package": "com.example.bank.beta",
+      "title": "Card purchase",
+      "text": "EUR 4.20 at PAPER MOON BOOKS using card *1234",
+      "expected": {
+        "merchant_descriptor": "PAPER MOON BOOKS",
+        "amount_minor": 420,
+        "currency": "EUR",
+        "confidence": 1.0
+      }
+    },
+    {
+      "id": "txn-003",
+      "occurred_at": "2026-01-04T08:00:00Z",
+      "source_package": "com.example.bank.gamma",
+      "title": "Card purchase",
+      "text": "EUR 4.20 at BLUE KITE BAKERY using card *1234",
+      "expected": {
+        "merchant_descriptor": "BLUE KITE BAKERY",
+        "amount_minor": 420,
+        "currency": "EUR",
+        "confidence": 1.0
+      }
+    },
+    {
+      "id": "txn-004",
+      "occurred_at": "2026-01-05T08:00:00Z",
+      "source_package": "com.example.bank.alpha",
+      "title": "Card purchase",
+      "text": "EUR 4.20 at AMBER LEAF MARKET using card *1234",
+      "expected": {
+        "merchant_descriptor": "AMBER LEAF MARKET",
+        "amount_minor": 420,
+        "currency": "EUR",
+        "confidence": 1.0
+      }
+    },
+    {
+      "id": "txn-005",
+      "occurred_at": "2026-01-06T08:00:00Z",
+      "source_package": "com.example.bank.beta",
+      "title": "Card purchase",
+      "text": "EUR 4.20 at CLOUD FOX CAFE using card *1234",
+      "expected": {
+        "merchant_descriptor": "CLOUD FOX CAFE",
+        "amount_minor": 420,
+        "currency": "EUR",
+        "confidence": 1.0
+      }
+    },
+    {
+      "id": "txn-006",
+      "occurred_at": "2026-01-07T08:00:00Z",
+      "source_package": "com.example.bank.gamma",
+      "title": "Card purchase",
+      "text": "EUR 4.20 at MOSS LANTERN FLORIST using card *1234",
+      "expected": {
+        "merchant_descriptor": "MOSS LANTERN FLORIST",
+        "amount_minor": 420,
+        "currency": "EUR",
+        "confidence": 1.0
+      }
+    },
+    {
+      "id": "txn-007",
+      "occurred_at": "2026-01-08T08:00:00Z",
+      "source_package": "com.example.bank.alpha",
+      "title": "Card purchase",
+      "text": "EUR 4.20 at SILVER ACORN CYCLES using card *1234",
+      "expected": {
+        "merchant_descriptor": "SILVER ACORN CYCLES",
+        "amount_minor": 420,
+        "currency": "EUR",
+        "confidence": 1.0
+      }
+    },
+    {
+      "id": "txn-008",
+      "occurred_at": "2026-01-09T08:00:00Z",
+      "source_package": "com.example.bank.beta",
+      "title": "Card purchase",
+      "text": "EUR 4.20 at TINY COMET CINEMA using card *1234",
+      "expected": {
+        "merchant_descriptor": "TINY COMET CINEMA",
+        "amount_minor": 420,
+        "currency": "EUR",
+        "confidence": 1.0
+      }
+    },
+    {
+      "id": "txn-009",
+      "occurred_at": "2026-01-10T08:00:00Z",
+      "source_package": "com.example.bank.gamma",
+      "title": "Card purchase",
+      "text": "EUR 4.20 at SUNNY OTTER DELI using card *1234",
+      "expected": {
+        "merchant_descriptor": "SUNNY OTTER DELI",
+        "amount_minor": 420,
+        "currency": "EUR",
+        "confidence": 1.0
+      }
+    },
+    {
+      "id": "txn-010",
+      "occurred_at": "2026-01-11T08:00:00Z",
+      "source_package": "com.example.bank.alpha",
+      "title": "Card purchase",
+      "text": "EUR 4.20 at VIOLET HARBOR CRAFTS using card *1234",
+      "expected": {
+        "merchant_descriptor": "VIOLET HARBOR CRAFTS",
+        "amount_minor": 420,
+        "currency": "EUR",
+        "confidence": 1.0
+      }
+    }
+  ]
+}
