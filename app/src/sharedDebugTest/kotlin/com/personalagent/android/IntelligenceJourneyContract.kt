@@ -40,7 +40,7 @@ abstract class IntelligenceJourneyContract {
         compose.onNodeWithText("Gap at evaluation: 35 days").assertIsDisplayed()
         scrollTo("Usual interval: 7 days")
         compose.onNodeWithText("Usual interval: 7 days").assertIsDisplayed()
-        scrollTo("Supporting observations")
+        scrollTo("8 local records · newest first. Each purchase below links to its source.")
         compose
             .onNodeWithText(
                 "8 local records · newest first. Each purchase below links to its source."
