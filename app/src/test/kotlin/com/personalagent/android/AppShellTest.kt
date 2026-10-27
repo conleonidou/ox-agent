@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -21,13 +22,13 @@ class AppShellTest {
     fun userCanExploreWithoutGrantingPermissions() {
         compose.onNodeWithText("Your memory, on your device").assertIsDisplayed()
         compose.onNodeWithText("Continue").performClick()
-        compose.onNodeWithText("Continue without access").performClick()
+        compose.onNodeWithText("Continue without access").performScrollTo().performClick()
         compose.onNodeWithText("What My Agent Knows").assertIsDisplayed()
         compose.onNodeWithText("Privacy Center").performClick()
         compose.onNodeWithText("Back to timeline").performClick()
         compose.onNodeWithText("What My Agent Knows").assertIsDisplayed()
         compose.onNodeWithText("Data sources").performClick()
-        compose.onNodeWithText("Continue without access").performClick()
+        compose.onNodeWithText("Continue without access").performScrollTo().performClick()
         compose.onNodeWithText("What My Agent Knows").assertIsDisplayed()
     }
 
@@ -48,10 +49,10 @@ class AppShellTest {
     @Test
     fun returningFromPermissionsDoesNotDuplicateTimelineOnBackStack() {
         compose.onNodeWithText("Continue").performClick()
-        compose.onNodeWithText("Continue without access").performClick()
+        compose.onNodeWithText("Continue without access").performScrollTo().performClick()
         repeat(2) {
             compose.onNodeWithText("Data sources").performClick()
-            compose.onNodeWithText("Continue without access").performClick()
+            compose.onNodeWithText("Continue without access").performScrollTo().performClick()
         }
         compose.runOnIdle { assertNull(compose.activity.navigation.previousBackStackEntry) }
     }

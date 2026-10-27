@@ -23,7 +23,7 @@ class LeadJourneyTest {
     @Test
     fun reviewedOptInCanBeWithdrawnAndNeverClaimsDelivery() {
         compose.onNodeWithText("Continue").performClick()
-        compose.onNodeWithText("Continue without access").performClick()
+        compose.onNodeWithText("Continue without access").performScrollTo().performClick()
         await("No relationships yet")
         scroll("Explore Coffee Lab sample")
         compose.onNodeWithText("Explore Coffee Lab sample").performClick()

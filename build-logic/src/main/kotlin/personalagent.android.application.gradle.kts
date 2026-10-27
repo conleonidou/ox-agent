@@ -23,9 +23,14 @@ android {
         abortOnError = true
         warningsAsErrors = true
         checkDependencies = true
-        // RFC dependency upgrades are reviewed separately; still report newer versions.
+        // RFC dependency and target-SDK upgrades are reviewed separately; still report advisories.
         informational +=
-            listOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
+            listOf(
+                "GradleDependency",
+                "AndroidGradlePluginVersion",
+                "NewerVersionAvailable",
+                "OldTargetApi",
+            )
     }
 }
 

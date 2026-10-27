@@ -25,7 +25,7 @@ abstract class IntelligenceJourneyContract {
     @Test
     fun coffeeLabFixtureReachesExplainableUiWithoutDuplicates() {
         compose.onNodeWithText("Continue").performClick()
-        compose.onNodeWithText("Continue without access").performClick()
+        compose.onNodeWithText("Continue without access").performScrollTo().performClick()
         awaitText("No relationships yet")
         scrollTo("Explore Coffee Lab sample")
         compose.onNodeWithText("Explore Coffee Lab sample").performClick()
