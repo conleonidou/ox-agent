@@ -1,6 +1,5 @@
 package com.personalagent.domain.offers
 
-import com.personalagent.core.model.SignalSource
 import com.personalagent.domain.lifegraph.IntelligenceEntry
 
 public data class MerchantPartner(
@@ -24,12 +23,8 @@ public object MerchantLeadMatcher {
         sample: Boolean,
     ): MerchantLeadMatch? {
         if (partner.demo != sample || partner.merchantId != entry.merchant.id) return null
-        if (entry.relationship.confidence < .8 || entry.relationship.features.eventCount365d < 4)
-            return null
-        if (entry.observations.map { it.candidate.id }.toSet() != entry.relationship.observationIds)
-            return null
-        if (!sample && entry.observations.any { it.candidate.source == SignalSource.SYNTHETIC })
-            return null
+        if (LocalEvidence.check(entry, sample) != null) return null
+        if (entry.relationship.features.eventCount365d < 4) return null
         return MerchantLeadMatch(
             partner,
             "Your local purchase history includes this merchant. Nothing is shared by matching.",

@@ -6,3 +6,5 @@ dependencies {
 }
 
 dependencies { api(project(":domain:lifegraph")) }
+
+dependencies { implementation(libs.serialization.json) }
