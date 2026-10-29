@@ -10,6 +10,8 @@ public enum class EgressPurpose {
     MERCHANT_DELIVERY,
     ANALYTICS,
     MODEL_TOOL_ACTION,
+    /** Plain-language phrasing of one relationship by a model; advisory only. */
+    RELATIONSHIP_EXPLANATION,
 }
 
 /** Class of recipient; never a concrete host or URL. */
@@ -33,18 +35,25 @@ public enum class PayloadClass(public val restricted: Boolean) {
     OFFER_ACTIVATION_TOKEN(false),
     REVIEWED_SUMMARY(false),
     PRIVACY_SAFE_METRIC(false),
+    /**
+     * One merchant's display name, relationship state, purchase counts and days since the last
+     * purchase: the facts already on screen. No raw text, amounts, timestamps or history.
+     */
+    EXPLANATION_FACTS(false),
 }
 
 /**
  * Reviewed wire protocols a remote decision can be bound to. None is enabled in production until
- * its transport, payload schema and recipient contract are reviewed (CI rejects references outside
- * domain:privacy main sources and tests).
+ * its transport, payload schema and recipient contract are reviewed. CI rejects references outside
+ * domain:privacy and tests, except LOCAL_MODEL_EXPLANATION_V1 in platform:genai debug sources.
  */
 public enum class EgressProtocol {
     ANONYMOUS_CAMPAIGN_ELIGIBILITY_V1,
     OFFER_ACTIVATION_V1,
     REVIEWED_SUMMARY_DELIVERY_V1,
     PRIVACY_SAFE_METRIC_V1,
+    /** Debug-only loopback model (PR-013); see platform:genai. */
+    LOCAL_MODEL_EXPLANATION_V1,
 }
 
 /** Stable reason codes persisted in the egress audit. Never rename an existing entry. */
@@ -74,6 +83,7 @@ public enum class EgressReason {
     UNKNOWN_PURPOSE,
     UNKNOWN_DESTINATION,
     UNKNOWN_PAYLOAD,
+    MINIMAL_EXPLANATION_FACTS,
 }
 
 public enum class ConsentScope {

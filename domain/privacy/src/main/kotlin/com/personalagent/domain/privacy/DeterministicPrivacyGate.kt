@@ -13,7 +13,7 @@ import java.time.Duration
  * user action, campaign match) can override an earlier denial:
  * 1. restricted payloads are local-only;
  * 2. local destinations accept only local preview;
- * 3. model providers are disabled;
+ * 3. model tool actions are disabled, and model providers accept only minimal explanation facts;
  * 4. each remote combination maps to exactly one reviewed protocol, otherwise deny;
  * 5. the protocol must be enabled (none is in production);
  * 6. protocol-specific campaign, user-action and exact-consent constraints.
@@ -40,10 +40,14 @@ public class DeterministicPrivacyGate(
         if (request.payloadDigest != null && !DIGEST.matches(request.payloadDigest)) {
             return Deny(INVALID_PAYLOAD_DIGEST)
         }
-        if (request.destination == MODEL_PROVIDER || request.purpose == MODEL_TOOL_ACTION) {
+        val protocol = protocolFor(request)
+        if (
+            request.purpose == MODEL_TOOL_ACTION ||
+                (request.destination == MODEL_PROVIDER && protocol == null)
+        ) {
             return Deny(MODEL_PROVIDER_EGRESS_DISABLED)
         }
-        val protocol = protocolFor(request) ?: return Deny(UNSUPPORTED_COMBINATION)
+        if (protocol == null) return Deny(UNSUPPORTED_COMBINATION)
         if (protocol !in enabledProtocols) return Deny(PROTOCOL_NOT_ENABLED)
         return when (protocol) {
             EgressProtocol.ANONYMOUS_CAMPAIGN_ELIGIBILITY_V1 ->
@@ -60,6 +64,12 @@ public class DeterministicPrivacyGate(
                 if (request.campaignId != null) Deny(CAMPAIGN_NOT_PERMITTED)
                 else Allow(CLASSIFIED_SAFE_METRIC)
             EgressProtocol.REVIEWED_SUMMARY_DELIVERY_V1 -> reviewedDelivery(request)
+            EgressProtocol.LOCAL_MODEL_EXPLANATION_V1 ->
+                when {
+                    request.campaignId != null -> Deny(CAMPAIGN_NOT_PERMITTED)
+                    !request.userInitiated -> Deny(USER_ACTION_REQUIRED)
+                    else -> Allow(MINIMAL_EXPLANATION_FACTS)
+                }
         }
     }
 
@@ -101,6 +111,8 @@ public class DeterministicPrivacyGate(
                 EgressProtocol.REVIEWED_SUMMARY_DELIVERY_V1
             Triple(EgressPurpose.ANALYTICS, DestinationClass.ANALYTICS, PRIVACY_SAFE_METRIC) ->
                 EgressProtocol.PRIVACY_SAFE_METRIC_V1
+            Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, EXPLANATION_FACTS) ->
+                EgressProtocol.LOCAL_MODEL_EXPLANATION_V1
             else -> null
         }
 
