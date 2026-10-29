@@ -11,6 +11,20 @@ for folder in ("domain", "data"):
             continue
         if re.search(r"^import (android\.|androidx\.|java\.net\.|okhttp3\.)", path.read_text(), re.M):
             errors.append(f"Platform dependency in {path.relative_to(root)}")
+TEST_PARTS = ("test", "androidTest", "sharedTest")
+# The Privacy Gate is the egress authority: it stays pure JVM with an explicit import allowlist.
+gate_imports = re.compile(r"^import (?!com\.personalagent\.|java\.time\.|java\.security\.MessageDigest$|kotlinx\.coroutines\.(?:CancellationException|flow\.Flow)$)(\S+)", re.M)
+for path in (root / "domain/privacy/src/main").rglob("*.kt"):
+    for name in gate_imports.findall(path.read_text()):
+        errors.append(f"Privacy Gate import outside allowlist ({name}): {path.relative_to(root)}")
+# Enabling a remote egress protocol is an architecture change: only the gate's own module and tests
+# may name EgressProtocol until a reviewed transport slice changes this rule.
+for path in root.rglob("*.kt"):
+    rel = path.relative_to(root)
+    if "build" in path.parts or any(part in path.parts for part in TEST_PARTS) or rel.parts[:2] == ("domain", "privacy"):
+        continue
+    if re.search(r"\bEgressProtocol\b", path.read_text()):
+        errors.append(f"Egress protocol referenced outside domain:privacy: {rel}")
 for path in (root / "domain").glob("*/build.gradle.kts"):
     content = path.read_text()
     if 'personalagent.jvm' not in content or re.search(r'project\(":(?:app|data|feature|platform|core:database)', content):
