@@ -66,10 +66,35 @@ public interface LeadConsentRepository {
     public suspend fun withdraw(id: String)
 }
 
-/** Local preview consent cannot authorize a future network transport. */
+/**
+ * Lead-specific bindings to the general [PrivacyGate]. Local preview consent cannot authorize a
+ * future network transport: its receipt maps to [ConsentScope.LOCAL_PREVIEW], which the gate never
+ * accepts for delivery.
+ */
 public object LeadPrivacyGate {
     public fun permitsLocalConsent(review: LeadReview, reviewedHash: String): Boolean =
         review.hash() == reviewedHash
 
-    public fun permitsDelivery(consent: LeadConsent, review: LeadReview): Boolean = false
+    /** Storing the exact reviewed summary encrypted on this device. */
+    public fun localPreviewRequest(review: LeadReview): EgressRequest =
+        EgressRequest(
+            EgressPurpose.LOCAL_PREVIEW,
+            DestinationClass.LOCAL_ONLY,
+            PayloadClass.REVIEWED_SUMMARY,
+            userInitiated = true,
+            payloadDigest = review.hash(),
+        )
 }
+
+public fun LeadConsent.toEgressConsent(): EgressConsent =
+    EgressConsent(
+        receiptId = id,
+        scope = ConsentScope.LOCAL_PREVIEW,
+        purpose = EgressPurpose.LOCAL_PREVIEW,
+        destination = DestinationClass.LOCAL_ONLY,
+        payloadClass = PayloadClass.REVIEWED_SUMMARY,
+        payloadDigest = payloadHash,
+        campaignId = null,
+        grantedAt = consentedAt,
+        revokedAt = revokedAt,
+    )

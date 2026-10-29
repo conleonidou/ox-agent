@@ -9,6 +9,8 @@ patterns = {
     "GitHub token": r"\bgh[pousr]_[A-Za-z0-9]{36,}\b",
     "OpenAI key": r"\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}\b",
 }
+EGRESS_CODE = r'\b(?:java\.net|javax\.net|okhttp3|retrofit2|io\.ktor|io\.grpc|com\.android\.volley|org\.apache\.http|android\.net\.http|com\.google\.firebase|com\.google\.android\.gms\.analytics)\.'
+EGRESS_ARTIFACTS = r'(?:com\.squareup\.okhttp3?|com\.squareup\.retrofit2|io\.ktor|io\.grpc|com\.android\.volley|org\.apache\.httpcomponents|com\.google\.firebase|play-services-analytics|play-services-measurement)\b'
 errors = []
 for path in root.rglob('*'):
     if not path.is_file() or any(p in {'.git', '.gradle', '.kotlin', 'build', '.idea'} for p in path.parts):
@@ -19,8 +21,14 @@ for path in root.rglob('*'):
     for name, pattern in patterns.items():
         if re.search(pattern, text):
             errors.append(f'{name}: {path.relative_to(root)}')
-    if path.suffix == '.kt' and re.search(r'import (?:java\.net|okhttp3|retrofit2|com\.google\.firebase)', text):
+    # Fully qualified references are rejected too, so an import-free call cannot bypass the scan.
+    if path.suffix == '.kt' and re.search(EGRESS_CODE, text):
         errors.append(f'Unreviewed egress/analytics dependency: {path.relative_to(root)}')
+    if path.suffix in {'.kts', '.toml'} and re.search(EGRESS_ARTIFACTS, text):
+        errors.append(f'Unreviewed egress/analytics artifact: {path.relative_to(root)}')
+    # Tests may assert the permission is absent; production sources and manifests may not name it.
+    if path.suffix in {'.xml', '.kt', '.kts'} and 'android.permission.INTERNET' in text and not {'test', 'androidTest', 'sharedTest'} & set(path.parts):
+        errors.append(f'Internet permission reference: {path.relative_to(root)}')
 if errors:
     raise SystemExit('\n'.join(errors))
 print('Bootstrap secret and forbidden-egress scan passed')

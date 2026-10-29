@@ -68,7 +68,45 @@ class LeadConsentTest {
             val fresh = repo.optIn(edited, edited.hash())
             assertNotEquals(second.id, fresh.id)
             assertEquals(fresh, repo.optIn(edited, edited.hash()))
-            assertFalse(LeadPrivacyGate.permitsDelivery(fresh, edited))
+            // Even with every protocol enabled, a local preview receipt cannot authorize delivery.
+            val delivery =
+                EgressRequest(
+                    EgressPurpose.MERCHANT_DELIVERY,
+                    DestinationClass.MERCHANT,
+                    PayloadClass.REVIEWED_SUMMARY,
+                    userInitiated = true,
+                    payloadDigest = edited.hash(),
+                    consent = fresh.toEgressConsent(),
+                )
+            assertEquals(
+                EgressDecision.Deny(EgressReason.LOCAL_PREVIEW_CONSENT_NOT_DELIVERY),
+                DeterministicPrivacyGate(Clock.systemUTC(), EgressProtocol.entries.toSet())
+                    .evaluate(delivery),
+            )
+            val audit = db.audit().recent(100).first()
+            // Three recorded opt-ins and one withdrawal; idempotent repeats add no audit rows.
+            assertEquals(
+                listOf(
+                    "DENY:CONSENT_WITHDRAWN",
+                    "ALLOW:LOCAL_ONLY_PROCESSING",
+                    "ALLOW:LOCAL_ONLY_PROCESSING",
+                    "ALLOW:LOCAL_ONLY_PROCESSING",
+                ),
+                audit.map { "${it.decision}:${it.reasonCode}" }.sortedDescending(),
+            )
+            for (row in audit) {
+                assertEquals("LOCAL_PREVIEW", row.purpose)
+                assertEquals("LOCAL_ONLY", row.destinationClass)
+                assertEquals("REVIEWED_SUMMARY", row.payloadClass)
+                val text = row.toString()
+                for (secret in
+                    listOf(
+                        review.summary,
+                        edited.summary,
+                        review.hash(),
+                        edited.hash(),
+                    )) assertFalse(text.contains(secret))
+            }
         } finally {
             db.close()
         }
@@ -126,8 +164,9 @@ class LeadConsentTest {
             try {
                 repo.optIn(review, review.hash())
                 fail("Expected rollback")
-            } catch (_: android.database.sqlite.SQLiteException) {}
+            } catch (_: IllegalStateException) {}
             assertTrue(repo.observe().first().isEmpty())
+            assertTrue(db.leadConsents().activeForRecipient("merchant", "partner").isEmpty())
         } finally {
             db.close()
         }

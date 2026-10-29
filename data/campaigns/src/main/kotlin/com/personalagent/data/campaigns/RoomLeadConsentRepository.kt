@@ -12,7 +12,11 @@ class RoomLeadConsentRepository(
     private val db: PersonalAgentDatabase,
     private val cipher: SummaryCipher,
     private val clock: Clock,
+    gate: PrivacyGate = DeterministicPrivacyGate(clock),
+    private val audit: EgressAuditLog = RoomEgressAuditLog(db, clock),
 ) : LeadConsentRepository {
+    private val auditedGate = AuditedPrivacyGate(gate, audit)
+
     override fun observe() =
         db.leadConsents()
             .observe()
@@ -46,23 +50,13 @@ class RoomLeadConsentRepository(
                     null,
                     review.sample,
                 )
+            // Audited inside the transaction: an unauditable decision denies and rolls back.
+            val decision = auditedGate.authorize(LeadPrivacyGate.localPreviewRequest(review))
+            check(decision is EgressDecision.Allow) { "Privacy Gate denied local preview" }
             db.leadConsents().activeForRecipient(review.merchantId, review.recipientId).forEach {
                 db.leadConsents().revoke(it.id, now)
             }
             db.leadConsents().insert(entity)
-            db.audit()
-                .insert(
-                    EgressAuditEntity(
-                        UUID.randomUUID().toString(),
-                        now,
-                        "LEAD_PREVIEW",
-                        "LOCAL_ONLY",
-                        "PERSONAL",
-                        "DENY",
-                        "CONSENT_RECORDED_NO_DELIVERY",
-                        null,
-                    )
-                )
             entity.toDomain()
         }
 
@@ -72,19 +66,15 @@ class RoomLeadConsentRepository(
             if (row.revokedAt != null) return@atomic
             val now = clock.instant()
             db.leadConsents().revoke(id, now)
-            db.audit()
-                .insert(
-                    EgressAuditEntity(
-                        UUID.randomUUID().toString(),
-                        now,
-                        "LEAD_PREVIEW",
-                        "LOCAL_ONLY",
-                        "PERSONAL",
-                        "DENY",
-                        "CONSENT_WITHDRAWN",
-                        null,
-                    )
-                )
+            // Lifecycle record, not a gate evaluation: the receipt can authorize nothing further.
+            audit.record(
+                EgressRequest(
+                    EgressPurpose.LOCAL_PREVIEW,
+                    DestinationClass.LOCAL_ONLY,
+                    PayloadClass.REVIEWED_SUMMARY,
+                ),
+                EgressDecision.Deny(EgressReason.CONSENT_WITHDRAWN),
+            )
         }
 
     private fun LeadConsentEntity.toDomain(): LeadConsent {
