@@ -1,4 +1,4 @@
-# Personal Agent Android
+# OX-Agent on Android MVP
 
 PR-001 bootstraps the privacy-first Android MVP specified in RFC v0.4. It contains a navigable application shell and build/test infrastructure. PR-002 adds Room-backed observation, merchant, event and relationship repositories with provenance and deletion invalidation. PR-003 adds deterministic JSON fixture ingestion and replay in the JVM benchmark module. The personal-memory screen shows locally stored relationships, and debug builds offer a separate Coffee Lab sample; PR-009 adds an optional notification adapter for fictional debug sources and a reviewed merchant-lead preview. Real banking sources remain disabled pending validation. PR-006/007 compute relationships and missed expected purchases from stored merchant events.
 
