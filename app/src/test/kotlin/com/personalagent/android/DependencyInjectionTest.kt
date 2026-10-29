@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,12 +25,16 @@ class DependencyInjectionTest {
     }
 
     @Test
-    fun mergedApplicationCannotUseInternetOrBackup() {
+    fun onlyDebugBuildsMayUseInternetAndNeverBackup() {
         val app = ApplicationProvider.getApplicationContext<PersonalAgentApplication>()
         @Suppress("DEPRECATION")
         val info =
             app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
-        assertFalse(info.requestedPermissions.orEmpty().contains("android.permission.INTERNET"))
+        // PR-013: debug builds reach the developer's loopback model; release builds never network.
+        assertEquals(
+            BuildConfig.DEBUG,
+            info.requestedPermissions.orEmpty().contains("android.permission.INTERNET"),
+        )
         assertEquals(0, app.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
     }
 }

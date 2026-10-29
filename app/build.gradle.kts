@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":data:campaigns"))
     implementation(project(":domain:offers"))
     implementation(project(":platform:notifications"))
+    implementation(project(":platform:genai"))
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.ktx)
     debugImplementation(project(":benchmark"))

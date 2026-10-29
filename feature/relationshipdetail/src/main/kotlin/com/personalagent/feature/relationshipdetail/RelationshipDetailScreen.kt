@@ -23,6 +23,7 @@ fun RelationshipDetailScreen(
     sample: Boolean,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    modelSummary: String? = null,
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -77,6 +78,20 @@ fun RelationshipDetailScreen(
                             style = MaterialTheme.typography.labelSmall,
                         )
                     }
+                    if (modelSummary != null)
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    "Plain-language summary",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(modelSummary)
+                                Text(
+                                    "Written by a local model from the facts on this page. It may be imperfect; the explanation below is authoritative.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
                     item {
                         Surface(
                             color = MaterialTheme.colorScheme.secondaryContainer,
