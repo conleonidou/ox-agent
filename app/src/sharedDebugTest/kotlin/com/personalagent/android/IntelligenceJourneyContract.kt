@@ -25,7 +25,7 @@ abstract class IntelligenceJourneyContract {
     @Test
     fun coffeeLabFixtureReachesExplainableUiWithoutDuplicates() {
         compose.onNodeWithText("Continue").performClick()
-        compose.onNodeWithText("Continue without access").performClick()
+        compose.onNodeWithText("Continue without access").performScrollTo().performClick()
         awaitText("No relationships yet")
         scrollTo("Explore Coffee Lab sample")
         compose.onNodeWithText("Explore Coffee Lab sample").performClick()
@@ -40,7 +40,7 @@ abstract class IntelligenceJourneyContract {
         compose.onNodeWithText("Gap at evaluation: 35 days").assertIsDisplayed()
         scrollTo("Usual interval: 7 days")
         compose.onNodeWithText("Usual interval: 7 days").assertIsDisplayed()
-        scrollTo("Supporting observations")
+        scrollTo("8 local records · newest first. Each purchase below links to its source.")
         compose
             .onNodeWithText(
                 "8 local records · newest first. Each purchase below links to its source."
