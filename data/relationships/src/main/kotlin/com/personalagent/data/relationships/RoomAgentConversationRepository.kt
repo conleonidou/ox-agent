@@ -5,6 +5,7 @@ import com.personalagent.core.database.GraphTransactions
 import com.personalagent.core.database.PersonalAgentDatabase
 import com.personalagent.domain.agent.*
 import java.time.Clock
+import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -23,21 +24,27 @@ class RoomAgentConversationRepository(
     override fun observe(): Flow<List<AgentMessage>> =
         db.agentMessages()
             .observe()
-            .map { rows ->
-                rows.map {
-                    AgentMessage(
-                        it.id,
-                        AgentRole.valueOf(it.role),
-                        AgentMessageKind.valueOf(it.kind),
-                        it.text,
-                        it.merchantId,
-                        it.topic,
-                        it.modelPhrased,
-                        it.createdAt,
-                    )
-                }
-            }
+            .map { rows -> rows.map { it.toDomain() } }
             .flowOn(Dispatchers.IO)
+
+    override suspend fun unsent(kinds: Set<AgentMessageKind>, since: Instant): List<AgentMessage> =
+        db.agentMessages().unsent(kinds.map { it.name }, since).map { it.toDomain() }
+
+    override suspend fun markSent(id: String) {
+        db.agentMessages().markSent(id, clock.instant())
+    }
+
+    private fun AgentMessageEntity.toDomain() =
+        AgentMessage(
+            id,
+            AgentRole.valueOf(role),
+            AgentMessageKind.valueOf(kind),
+            text,
+            merchantId,
+            topic,
+            modelPhrased,
+            createdAt,
+        )
 
     override suspend fun append(drafts: List<AgentMessageDraft>) {
         val now = clock.instant()

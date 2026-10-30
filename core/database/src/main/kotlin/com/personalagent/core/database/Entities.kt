@@ -229,7 +229,30 @@ data class AgentMessageEntity(
     val topic: String?,
     val modelPhrased: Boolean,
     val createdAt: Instant,
+    /** When this message was texted to the user's own number (PR-015); null if never sent. */
+    val smsSentAt: Instant? = null,
 )
+
+/**
+ * Standing opt-in to receive agent texts at the user's own number. The number is authenticated
+ * ciphertext bound to [id]; turning SMS off clears it and keeps the receipt.
+ */
+@Entity(tableName = "sms_consents", indices = [Index("revokedAt")])
+data class SmsConsentEntity(
+    @PrimaryKey val id: String,
+    val phoneCiphertext: ByteArray,
+    val grantedAt: Instant,
+    val revokedAt: Instant?,
+) {
+    override fun equals(other: Any?) =
+        other is SmsConsentEntity &&
+            id == other.id &&
+            phoneCiphertext.contentEquals(other.phoneCiphertext) &&
+            grantedAt == other.grantedAt &&
+            revokedAt == other.revokedAt
+
+    override fun hashCode() = id.hashCode()
+}
 
 /** Read as a single Room transaction: no mixed generations of features/provenance. */
 data class RelationshipRecord(

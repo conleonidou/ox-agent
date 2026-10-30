@@ -58,4 +58,12 @@ public interface AgentConversationRepository {
 
     /** Appends atomically; drafts whose topic already exists are skipped. */
     public suspend fun append(drafts: List<AgentMessageDraft>)
+
+    /**
+     * Agent messages of [kinds] created at or after [since] that were never texted, oldest first.
+     */
+    public suspend fun unsent(kinds: Set<AgentMessageKind>, since: Instant): List<AgentMessage>
+
+    /** Records that [id] was texted; a message is never marked twice. */
+    public suspend fun markSent(id: String)
 }

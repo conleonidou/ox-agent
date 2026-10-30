@@ -124,6 +124,31 @@ interface AgentMessageDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM agent_messages WHERE topic = :topic)")
     suspend fun hasTopic(topic: String): Boolean
+
+    @Query(
+        "SELECT * FROM agent_messages WHERE role = 'AGENT' AND kind IN (:kinds) AND smsSentAt IS NULL AND createdAt >= :since ORDER BY createdAt, rowid"
+    )
+    suspend fun unsent(kinds: List<String>, since: Instant): List<AgentMessageEntity>
+
+    @Query("SELECT * FROM agent_messages WHERE id = :id")
+    suspend fun find(id: String): AgentMessageEntity?
+
+    @Query("UPDATE agent_messages SET smsSentAt = :at WHERE id = :id AND smsSentAt IS NULL")
+    suspend fun markSent(id: String, at: Instant): Int
+}
+
+@Dao
+interface SmsConsentDao {
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(entity: SmsConsentEntity)
+
+    @Query("SELECT * FROM sms_consents WHERE revokedAt IS NULL ORDER BY grantedAt DESC, id LIMIT 1")
+    suspend fun active(): SmsConsentEntity?
+
+    @Query("SELECT * FROM sms_consents WHERE revokedAt IS NULL ORDER BY grantedAt DESC, id LIMIT 1")
+    fun observeActive(): Flow<SmsConsentEntity?>
+
+    @Query("UPDATE sms_consents SET revokedAt = :at, phoneCiphertext = X'' WHERE revokedAt IS NULL")
+    suspend fun revokeAll(at: Instant)
 }
 
 @Dao

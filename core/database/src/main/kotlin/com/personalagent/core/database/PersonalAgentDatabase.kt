@@ -20,8 +20,9 @@ import androidx.room.migration.Migration
             NegativeEventEntity::class,
             LeadConsentEntity::class,
             AgentMessageEntity::class,
+            SmsConsentEntity::class,
         ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(StorageConverters::class)
@@ -43,6 +44,8 @@ abstract class PersonalAgentDatabase : RoomDatabase() {
     abstract fun audit(): EgressAuditDao
 
     abstract fun agentMessages(): AgentMessageDao
+
+    abstract fun smsConsents(): SmsConsentDao
 
     companion object {
         /** No destructive fallback: an unsupported upgrade must fail rather than erase memory. */
@@ -94,5 +97,17 @@ object DatabaseMigrations {
                 )
             }
         }
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    val MIGRATION_4_5: Migration =
+        object : Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE agent_messages ADD COLUMN smsSentAt TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS sms_consents (id TEXT NOT NULL PRIMARY KEY, phoneCiphertext BLOB NOT NULL, grantedAt TEXT NOT NULL, revokedAt TEXT)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_sms_consents_revokedAt ON sms_consents(revokedAt)"
+                )
+            }
+        }
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

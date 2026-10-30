@@ -308,6 +308,78 @@ abstract class RepositoryContract {
         assertEquals(2, repo.observe().first().size)
     }
 
+    @Test
+    fun smsOptInsAreEncryptedReceiptsAndSentMessagesAreTrackedOnce() = runTest {
+        val cipher =
+            object : com.personalagent.domain.privacy.SummaryCipher {
+                override fun encrypt(text: String, binding: String) =
+                    (binding + "|" + text.reversed()).toByteArray()
+
+                override fun decrypt(ciphertext: ByteArray, binding: String): String {
+                    val value = ciphertext.toString(Charsets.UTF_8)
+                    require(value.startsWith("$binding|"))
+                    return value.removePrefix("$binding|").reversed()
+                }
+            }
+        val clock = Clock.fixed(now, ZoneOffset.UTC)
+        val optIns = RoomSelfMessagingRepository(db, cipher, clock)
+        assertNull(optIns.active())
+        try {
+            optIns.optIn("+357 99 123456")
+            fail("Unnormalized number accepted")
+        } catch (_: IllegalArgumentException) {}
+        val first = optIns.optIn("+35799123456")
+        assertEquals(first, optIns.active())
+        assertFalse(
+            db.smsConsents()
+                .active()!!
+                .phoneCiphertext
+                .toString(Charsets.UTF_8)
+                .contains("35799123456")
+        )
+        val second = optIns.optIn("+35799000000")
+        assertNotEquals(first.id, second.id)
+        assertEquals(second, optIns.observe().first())
+        optIns.optOut()
+        assertNull(optIns.active())
+        db.openHelper.readableDatabase
+            .query(
+                "SELECT COUNT(*) FROM sms_consents WHERE length(phoneCiphertext) > 0 OR revokedAt IS NULL"
+            )
+            .use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0, it.getInt(0))
+            }
+
+        val repo = RoomAgentConversationRepository(db, clock)
+        repo.append(
+            listOf(
+                com.personalagent.domain.agent.AgentMessageDraft(
+                    com.personalagent.domain.agent.AgentRole.AGENT,
+                    com.personalagent.domain.agent.AgentMessageKind.DIGEST,
+                    "Summary",
+                ),
+                com.personalagent.domain.agent.AgentMessageDraft(
+                    com.personalagent.domain.agent.AgentRole.USER,
+                    com.personalagent.domain.agent.AgentMessageKind.QUESTION,
+                    "Hi?",
+                ),
+            )
+        )
+        val kinds =
+            setOf(
+                com.personalagent.domain.agent.AgentMessageKind.DIGEST,
+                com.personalagent.domain.agent.AgentMessageKind.QUESTION,
+            )
+        val pending = repo.unsent(kinds, now)
+        assertEquals(listOf("Summary"), pending.map { it.text })
+        assertTrue(repo.unsent(kinds, now.plusNanos(1)).isEmpty())
+        repo.markSent(pending.single().id)
+        repo.markSent(pending.single().id)
+        assertTrue(repo.unsent(kinds, now).isEmpty())
+        assertEquals(now, db.agentMessages().find(pending.single().id)!!.smsSentAt)
+    }
+
     @Before
     fun setUp() {
         db =
