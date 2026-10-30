@@ -52,6 +52,15 @@ class HabitWorkerTest {
                     override fun observe() = MutableStateFlow(emptyList<AgentMessage>())
 
                     override suspend fun append(drafts: List<AgentMessageDraft>) = Unit
+
+                    override suspend fun unnotified(
+                        kinds: Set<AgentMessageKind>,
+                        since: java.time.Instant,
+                    ) = emptyList<AgentMessage>()
+
+                    override suspend fun markNotified(id: String) = Unit
+
+                    override suspend fun recent(limit: Int) = emptyList<AgentMessage>()
                 },
                 object : IntelligenceRepository {
                     override fun observe() = flow {

@@ -124,6 +124,20 @@ interface AgentMessageDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM agent_messages WHERE topic = :topic)")
     suspend fun hasTopic(topic: String): Boolean
+
+    @Query(
+        "SELECT * FROM agent_messages WHERE role = 'AGENT' AND kind IN (:kinds) AND notifiedAt IS NULL AND createdAt >= :since ORDER BY createdAt, rowid"
+    )
+    suspend fun unnotified(kinds: List<String>, since: Instant): List<AgentMessageEntity>
+
+    @Query("SELECT * FROM agent_messages ORDER BY createdAt DESC, rowid DESC LIMIT :limit")
+    suspend fun latest(limit: Int): List<AgentMessageEntity>
+
+    @Query("SELECT * FROM agent_messages WHERE id = :id")
+    suspend fun find(id: String): AgentMessageEntity?
+
+    @Query("UPDATE agent_messages SET notifiedAt = :at WHERE id = :id AND notifiedAt IS NULL")
+    suspend fun markNotified(id: String, at: Instant): Int
 }
 
 @Dao

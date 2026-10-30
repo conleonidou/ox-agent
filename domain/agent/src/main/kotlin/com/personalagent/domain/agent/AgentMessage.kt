@@ -58,4 +58,13 @@ public interface AgentConversationRepository {
 
     /** Appends atomically; drafts whose topic already exists are skipped. */
     public suspend fun append(drafts: List<AgentMessageDraft>)
+
+    /** Agent messages of [kinds] created at or after [since] never shown as a notification. */
+    public suspend fun unnotified(kinds: Set<AgentMessageKind>, since: Instant): List<AgentMessage>
+
+    /** Records that [id] was shown as a notification; a message is never marked twice. */
+    public suspend fun markNotified(id: String)
+
+    /** The newest [limit] messages, oldest first, for rendering a notification thread. */
+    public suspend fun recent(limit: Int): List<AgentMessage>
 }
