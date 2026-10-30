@@ -111,7 +111,8 @@ public class DeterministicPrivacyGate(
                 EgressProtocol.REVIEWED_SUMMARY_DELIVERY_V1
             Triple(EgressPurpose.ANALYTICS, DestinationClass.ANALYTICS, PRIVACY_SAFE_METRIC) ->
                 EgressProtocol.PRIVACY_SAFE_METRIC_V1
-            Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, EXPLANATION_FACTS) ->
+            Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, EXPLANATION_FACTS),
+            Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, QUESTION_WITH_FACTS) ->
                 EgressProtocol.LOCAL_MODEL_EXPLANATION_V1
             else -> null
         }

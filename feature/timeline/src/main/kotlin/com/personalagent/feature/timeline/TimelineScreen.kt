@@ -26,6 +26,7 @@ fun TimelineScreen(
     onReviewLead: (String) -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenPrivacy: () -> Unit,
+    onOpenMessages: () -> Unit = {},
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -46,6 +47,11 @@ fun TimelineScreen(
                     "Your purchases, patterns and the evidence behind them.",
                     style = MaterialTheme.typography.bodyLarge,
                 )
+            }
+            item {
+                Button(onClick = onOpenMessages, modifier = Modifier.fillMaxWidth()) {
+                    Text("Message your agent")
+                }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

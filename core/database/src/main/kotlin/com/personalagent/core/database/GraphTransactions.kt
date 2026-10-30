@@ -117,6 +117,34 @@ class GraphTransactions(private val db: PersonalAgentDatabase) {
             db.provenance().insertEdges(sources.map { ProvenanceEdgeEntity(relationship.id, it) })
         }
 
+    /**
+     * Appends conversation messages atomically. A message whose topic already exists is skipped, so
+     * proactive sends are idempotent. Merchant-bound messages become derived records with
+     * provenance edges to live observations; their deletion propagates through [deleteObservation].
+     */
+    suspend fun appendAgentMessages(messages: List<Pair<AgentMessageEntity, Set<String>>>) =
+        db.withTransaction {
+            for ((message, sources) in messages) {
+                if (message.topic != null && db.agentMessages().hasTopic(message.topic)) continue
+                if (message.merchantId != null) {
+                    require(message.derivedId == message.id)
+                    requireNotNull(db.merchants().find(message.merchantId))
+                    requireSources(sources)
+                    db.provenance()
+                        .insertRecord(
+                            DerivedRecordEntity(message.id, "AGENT_MESSAGE", message.merchantId)
+                        )
+                } else {
+                    require(message.derivedId == null && sources.isEmpty())
+                }
+                db.agentMessages().insert(message)
+                if (message.merchantId != null) {
+                    db.provenance()
+                        .insertEdges(sources.map { ProvenanceEdgeEntity(message.id, it) })
+                }
+            }
+        }
+
     private suspend fun requireSources(sources: Set<String>) {
         require(sources.isNotEmpty()) { "Derived records require provenance" }
         sources.forEach { id ->

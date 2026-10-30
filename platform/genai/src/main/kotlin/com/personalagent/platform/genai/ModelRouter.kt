@@ -73,19 +73,50 @@ class ModelRouter(
     val available: Boolean
         get() = model != null
 
-    suspend fun summarize(facts: ExplanationFacts, userInitiated: Boolean): String? {
+    suspend fun summarize(facts: ExplanationFacts, userInitiated: Boolean): String? =
+        complete(
+            PayloadClass.EXPLANATION_FACTS,
+            SYSTEM_PROMPT,
+            facts.prompt(),
+            facts,
+            userInitiated,
+        )
+
+    /**
+     * Rewords an answer to the user's own [question] about one merchant from [facts] only. The
+     * question is truncated to [MAX_QUESTION] characters; the output is validated like a summary.
+     */
+    suspend fun answer(question: String, facts: ExplanationFacts, userInitiated: Boolean): String? {
+        val q = question.trim().take(MAX_QUESTION)
+        if (q.isEmpty()) return null
+        return complete(
+            PayloadClass.QUESTION_WITH_FACTS,
+            ANSWER_PROMPT,
+            facts.prompt() + "\nQuestion: " + q,
+            facts,
+            userInitiated,
+        )
+    }
+
+    private suspend fun complete(
+        payload: PayloadClass,
+        system: String,
+        user: String,
+        facts: ExplanationFacts,
+        userInitiated: Boolean,
+    ): String? {
         val model = model ?: return null
         val request =
             EgressRequest(
                 EgressPurpose.RELATIONSHIP_EXPLANATION,
                 DestinationClass.MODEL_PROVIDER,
-                PayloadClass.EXPLANATION_FACTS,
+                payload,
                 userInitiated = userInitiated,
             )
         if (gate.authorize(request) !is EgressDecision.Allow) return null
         val raw =
             try {
-                withTimeoutOrNull(timeout) { model.complete(SYSTEM_PROMPT, facts.prompt()) }
+                withTimeoutOrNull(timeout) { model.complete(system, user) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -100,6 +131,13 @@ class ModelRouter(
                 "sentences for the person they describe. Use only the facts given. Do not add " +
                 "numbers, dates, amounts, places, advice or offers. Do not claim the person " +
                 "visited anywhere; purchases alone do not prove a visit."
+        internal const val ANSWER_PROMPT =
+            "Answer the question about one shopping relationship in one or two short, plain " +
+                "sentences addressed to the reader as \"you\". Use only the facts given; if they " +
+                "do not answer the question, say you don't know. Do not add numbers, dates, " +
+                "amounts, places, advice or offers. Do not claim the reader visited anywhere; " +
+                "purchases alone do not prove a visit."
+        const val MAX_QUESTION: Int = 280
     }
 }
 

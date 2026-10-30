@@ -253,6 +253,61 @@ abstract class RepositoryContract {
         assertNull(updated.negativeEvent)
     }
 
+    @Test
+    fun agentMessagesAreOrderedIdempotentAndDeletedWithTheirEvidence() = runTest {
+        merchants.save(merchant())
+        observations.ingest(source("source-a"))
+        observations.ingest(source("source-b"))
+        val ids = ArrayDeque((1..10).map { "m$it" })
+        val repo =
+            RoomAgentConversationRepository(db, Clock.fixed(now, ZoneOffset.UTC)) {
+                ids.removeFirst()
+            }
+        val nudge =
+            com.personalagent.domain.agent.AgentMessageDraft(
+                com.personalagent.domain.agent.AgentRole.AGENT,
+                com.personalagent.domain.agent.AgentMessageKind.NUDGE,
+                "It's been a while.",
+                "merchant-a",
+                setOf("source-a"),
+                "nudge:n1",
+            )
+        val question =
+            com.personalagent.domain.agent.AgentMessageDraft(
+                com.personalagent.domain.agent.AgentRole.USER,
+                com.personalagent.domain.agent.AgentMessageKind.QUESTION,
+                "How often do I go?",
+            )
+        val answer =
+            nudge.copy(
+                kind = com.personalagent.domain.agent.AgentMessageKind.ANSWER,
+                evidence = setOf("source-b"),
+                topic = null,
+            )
+        repo.append(listOf(question, nudge))
+        repo.append(listOf(nudge, answer))
+        assertEquals(
+            listOf("How often do I go?", "It's been a while.", "It's been a while."),
+            repo.observe().first().map { it.text },
+        )
+        assertEquals(1, repo.observe().first().count { it.topic == "nudge:n1" })
+        // Recomputation clears relationship analysis but keeps conversation history.
+        GraphTransactions(db).clearAnalysis("merchant-a")
+        assertEquals(3, repo.observe().first().size)
+        // Deleting the nudge's evidence deletes the nudge; the answer relies on other evidence.
+        observations.delete("source-a")
+        assertEquals(
+            listOf("m1", "m4"),
+            repo.observe().first().map { it.id.removePrefix("agent-message:") },
+        )
+        // Missing or deleted evidence is rejected atomically.
+        try {
+            repo.append(listOf(question, nudge.copy(topic = "nudge:n2")))
+            fail("Deleted evidence accepted")
+        } catch (_: IllegalArgumentException) {}
+        assertEquals(2, repo.observe().first().size)
+    }
+
     @Before
     fun setUp() {
         db =

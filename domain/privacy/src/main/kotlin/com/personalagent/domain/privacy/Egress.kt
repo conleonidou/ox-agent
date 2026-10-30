@@ -40,6 +40,8 @@ public enum class PayloadClass(public val restricted: Boolean) {
      * purchase: the facts already on screen. No raw text, amounts, timestamps or history.
      */
     EXPLANATION_FACTS(false),
+    /** The user's own question plus one merchant's [EXPLANATION_FACTS]. */
+    QUESTION_WITH_FACTS(false),
 }
 
 /**

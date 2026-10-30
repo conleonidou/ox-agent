@@ -18,6 +18,7 @@ dependencies {
     androidTestImplementation(project(":domain:habits"))
     implementation(project(":core:database"))
     api(project(":domain:lifegraph"))
+    api(project(":domain:agent"))
     testImplementation(project(":data:observations"))
     testImplementation(project(":data:merchants"))
     testImplementation(libs.robolectric)

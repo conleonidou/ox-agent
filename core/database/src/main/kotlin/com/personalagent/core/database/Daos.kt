@@ -116,6 +116,17 @@ interface ProvenanceDao {
 }
 
 @Dao
+interface AgentMessageDao {
+    @Query("SELECT * FROM agent_messages ORDER BY createdAt, rowid")
+    fun observe(): Flow<List<AgentMessageEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(entity: AgentMessageEntity)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM agent_messages WHERE topic = :topic)")
+    suspend fun hasTopic(topic: String): Boolean
+}
+
+@Dao
 interface EgressAuditDao {
     @Insert(onConflict = OnConflictStrategy.ABORT) suspend fun insert(entity: EgressAuditEntity)
 

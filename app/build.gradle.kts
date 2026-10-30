@@ -49,6 +49,7 @@ dependencies {
     androidTestImplementation(libs.compose.test)
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:leads"))
+    implementation(project(":feature:conversation"))
     implementation(project(":feature:timeline"))
     implementation(project(":feature:relationshipdetail"))
     implementation(project(":feature:permissions"))

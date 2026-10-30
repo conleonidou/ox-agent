@@ -57,6 +57,29 @@ class ModelRouterTest {
     }
 
     @Test
+    fun answersSendOnlyTheQuestionAndFactsUnderTheirOwnPayloadClass() = runBlocking {
+        val model = Model { "You haven't bought there in 20 days." }
+        val log = Log()
+        assertEquals(
+            "You haven't bought there in 20 days.",
+            router(model, log = log)
+                .answer("  Do I still go there? ${"x".repeat(400)}", facts, true),
+        )
+        val (system, user) = model.prompts.single()
+        assertEquals(ModelRouter.ANSWER_PROMPT, system)
+        assertEquals(
+            facts.prompt() +
+                "\nQuestion: " +
+                "Do I still go there? ${"x".repeat(400)}".take(ModelRouter.MAX_QUESTION),
+            user,
+        )
+        assertEquals(PayloadClass.QUESTION_WITH_FACTS, log.records.single().first.payloadClass)
+        assertNull(router(model).answer("   ", facts, true))
+        assertNull(router(Model { "Usually every 7 days." }).answer("How often?", facts, true))
+        assertNull(router(model, DeterministicPrivacyGate(clock)).answer("How often?", facts, true))
+    }
+
+    @Test
     fun deniedOrUnauditedRequestsNeverReachTheModel() = runBlocking {
         val model = Model { "Fine." }
         assertNull(router(null).summarize(facts, true))

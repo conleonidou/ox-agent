@@ -41,6 +41,8 @@ include(":domain:privacy")
 
 include(":domain:offers")
 
+include(":domain:agent")
+
 include(":benchmark")
 
 include(":core:database")
@@ -76,3 +78,5 @@ include(":domain:transactions")
 include(":core:ui")
 
 include(":feature:leads")
+
+include(":feature:conversation")

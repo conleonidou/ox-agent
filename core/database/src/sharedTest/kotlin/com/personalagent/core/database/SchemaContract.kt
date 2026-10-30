@@ -32,7 +32,7 @@ abstract class SchemaContract {
             )
             close()
         }
-        migration.runMigrationsAndValidate(name, 3, true, *DatabaseMigrations.ALL).close()
+        migration.runMigrationsAndValidate(name, 4, true, *DatabaseMigrations.ALL).close()
         PersonalAgentDatabase.open(context, name).useDatabase { db ->
             assertEquals("Test cafe", db.merchants().find("m")?.displayName)
             db.merchants()
@@ -45,7 +45,7 @@ abstract class SchemaContract {
     }
 
     @Test
-    fun exportedVersionTwoMigratesToThree(): Unit = runBlocking {
+    fun exportedVersionTwoMigratesToCurrent(): Unit = runBlocking {
         val name = "version-two-migration"
         context.deleteDatabase(name)
         migration.createDatabase(name, 2).apply {
@@ -54,10 +54,32 @@ abstract class SchemaContract {
             )
             close()
         }
-        migration.runMigrationsAndValidate(name, 3, true, *DatabaseMigrations.ALL).close()
+        migration.runMigrationsAndValidate(name, 4, true, *DatabaseMigrations.ALL).close()
         PersonalAgentDatabase.open(context, name).useDatabase { db ->
             assertEquals("Retained", db.merchants().find("m")?.displayName)
             assertTrue(db.leadConsents().observe().first().isEmpty())
+        }
+        context.deleteDatabase(name)
+    }
+
+    @Test
+    fun exportedVersionThreeMigratesToFourAndKeepsConsents(): Unit = runBlocking {
+        val name = "version-three-migration"
+        context.deleteDatabase(name)
+        migration.createDatabase(name, 3).apply {
+            execSQL(
+                "INSERT INTO merchants (id, displayName, normalizedName, category, externalRef, resolutionConfidence, userConfirmed) VALUES ('m', 'Retained', 'RETAINED', NULL, NULL, 1, 0)"
+            )
+            execSQL(
+                "INSERT INTO lead_consents (id, merchantId, recipientId, recipientName, purpose, ciphertext, payloadHash, consentedAt, revokedAt, sample) VALUES ('c', 'm', 'r', 'R', 'P', X'', 'h', '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', 1)"
+            )
+            close()
+        }
+        migration.runMigrationsAndValidate(name, 4, true, *DatabaseMigrations.ALL).close()
+        PersonalAgentDatabase.open(context, name).useDatabase { db ->
+            assertEquals("Retained", db.merchants().find("m")?.displayName)
+            assertNotNull(db.leadConsents().find("c"))
+            assertTrue(db.agentMessages().observe().first().isEmpty())
         }
         context.deleteDatabase(name)
     }
@@ -70,7 +92,7 @@ abstract class SchemaContract {
             execSQL(
                 "INSERT INTO merchants (id, displayName, normalizedName, category, externalRef, resolutionConfidence, userConfirmed) VALUES ('m', 'Preserve', 'PRESERVE', NULL, NULL, 1, 0)"
             )
-            version = 4
+            version = 5
             close()
         }
         var rejected = false

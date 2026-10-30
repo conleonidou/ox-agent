@@ -2,6 +2,8 @@ package com.personalagent.android
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.personalagent.domain.agent.AgentConversation
+import com.personalagent.domain.agent.AgentMessage
 import com.personalagent.domain.lifegraph.*
 import com.personalagent.domain.offers.*
 import com.personalagent.domain.privacy.*
@@ -22,6 +24,8 @@ data class IntelligenceUiState(
     val consentMessage: String? = null,
     /** Advisory model summaries keyed by [summaryKey]; recomputed relationships get new keys. */
     val modelSummaries: Map<String, String> = emptyMap(),
+    val messages: List<AgentMessage> = emptyList(),
+    val agentBusy: Boolean = false,
 )
 
 fun summaryKey(entry: IntelligenceEntry): String =
@@ -47,6 +51,7 @@ constructor(
     private val demo: DemoController,
     private val personalConsents: LeadConsentRepository,
     private val models: ModelRouter,
+    private val personalAgent: AgentConversation,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(IntelligenceUiState())
     val state = mutable.asStateFlow()
@@ -80,6 +85,39 @@ constructor(
         }
     }
 
+    private fun agent() = if (state.value.sample) demo.conversation else personalAgent
+
+    /** Called when the conversation opens: appends any nudge or digest that is due. */
+    fun refreshAgent() {
+        if (state.value.loading) return
+        viewModelScope.launch {
+            try {
+                agent().refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Proactive messages are best-effort; the next refresh retries.
+            }
+        }
+    }
+
+    fun ask(question: String) {
+        if (state.value.agentBusy || question.isBlank()) return
+        val agent = agent()
+        mutable.update { it.copy(agentBusy = true) }
+        viewModelScope.launch {
+            try {
+                agent.ask(question)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // The question stays visible; a failed answer is simply not appended.
+            } finally {
+                mutable.update { it.copy(agentBusy = false) }
+            }
+        }
+    }
+
     private fun observe(sample: Boolean) {
         consentJob?.cancel()
         job?.cancel()
@@ -92,16 +130,18 @@ constructor(
                     combine(
                             (if (sample) demo.repository else repository).observe(),
                             (if (sample) demo.consents else personalConsents).observe(),
-                        ) { entries, consents ->
-                            entries to consents
+                            (if (sample) demo.conversation else personalAgent).observe(),
+                        ) { entries, consents, messages ->
+                            Triple(entries, consents, messages)
                         }
-                        .collect { (entries, consents) ->
+                        .collect { (entries, consents, messages) ->
                             mutable.update {
                                 it.copy(
                                     loading = false,
                                     sample = sample,
                                     entries = entries,
                                     consents = consents,
+                                    messages = messages,
                                     error = null,
                                 )
                             }
