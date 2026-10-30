@@ -19,8 +19,9 @@ import androidx.room.migration.Migration
             EgressAuditEntity::class,
             NegativeEventEntity::class,
             LeadConsentEntity::class,
+            AgentMessageEntity::class,
         ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(StorageConverters::class)
@@ -40,6 +41,8 @@ abstract class PersonalAgentDatabase : RoomDatabase() {
     abstract fun leadConsents(): LeadConsentDao
 
     abstract fun audit(): EgressAuditDao
+
+    abstract fun agentMessages(): AgentMessageDao
 
     companion object {
         /** No destructive fallback: an unsupported upgrade must fail rather than erase memory. */
@@ -74,5 +77,22 @@ object DatabaseMigrations {
                 )
             }
         }
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    val MIGRATION_3_4: Migration =
+        object : Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS agent_messages (id TEXT NOT NULL PRIMARY KEY, derivedId TEXT, role TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, merchantId TEXT, topic TEXT, modelPhrased INTEGER NOT NULL, createdAt TEXT NOT NULL, FOREIGN KEY(derivedId) REFERENCES derived_records(id) ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_agent_messages_derivedId ON agent_messages(derivedId)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_agent_messages_topic ON agent_messages(topic)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_agent_messages_createdAt ON agent_messages(createdAt)"
+                )
+            }
+        }
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

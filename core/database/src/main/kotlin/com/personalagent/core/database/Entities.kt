@@ -201,6 +201,36 @@ data class EgressAuditEntity(
     val campaignId: String?,
 )
 
+/**
+ * A conversation message. Agent messages about a merchant are derived records ([derivedId] = [id])
+ * with provenance edges to their supporting observations, so deleting that evidence deletes the
+ * message. User messages and merchant-free agent messages have no [derivedId].
+ */
+@Entity(
+    tableName = "agent_messages",
+    indices = [Index("derivedId"), Index(value = ["topic"], unique = true), Index("createdAt")],
+    foreignKeys =
+        [
+            ForeignKey(
+                entity = DerivedRecordEntity::class,
+                parentColumns = ["id"],
+                childColumns = ["derivedId"],
+                onDelete = ForeignKey.CASCADE,
+            )
+        ],
+)
+data class AgentMessageEntity(
+    @PrimaryKey val id: String,
+    val derivedId: String?,
+    val role: String,
+    val kind: String,
+    val text: String,
+    val merchantId: String?,
+    val topic: String?,
+    val modelPhrased: Boolean,
+    val createdAt: Instant,
+)
+
 /** Read as a single Room transaction: no mixed generations of features/provenance. */
 data class RelationshipRecord(
     @Embedded val relationship: MerchantRelationshipEntity,
