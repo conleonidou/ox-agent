@@ -63,6 +63,8 @@ class MainActivity : ComponentActivity() {
                 intelligence::optIn,
                 intelligence::withdraw,
                 intelligence::requestSummary,
+                intelligence::refreshAgent,
+                intelligence::ask,
             )
         }
     }

@@ -5,9 +5,15 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.*
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.personalagent.core.model.NegativeEvent
+import com.personalagent.domain.agent.*
 import com.personalagent.domain.lifegraph.HabitRecomputation
+import com.personalagent.domain.lifegraph.IntelligenceEntry
+import com.personalagent.domain.lifegraph.IntelligenceRepository
+import java.time.Clock
 import javax.inject.Provider
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
@@ -37,10 +43,37 @@ class HabitWorkerTest {
         override fun negativeEvents() = flowOf(emptyList<NegativeEvent>())
     }
 
-    private fun worker(fake: Fake, data: Data = Data.EMPTY): HabitRecomputeWorker {
+    /** Counts agent refreshes by counting reads of the intelligence snapshot. */
+    private class Agent {
+        var refreshes = 0
+        val conversation =
+            AgentConversation(
+                object : AgentConversationRepository {
+                    override fun observe() = MutableStateFlow(emptyList<AgentMessage>())
+
+                    override suspend fun append(drafts: List<AgentMessageDraft>) = Unit
+                },
+                object : IntelligenceRepository {
+                    override fun observe() = flow {
+                        refreshes++
+                        emit(emptyList<IntelligenceEntry>())
+                    }
+                },
+                Clock.systemUTC(),
+                sample = false,
+            )
+    }
+
+    private fun worker(
+        fake: Fake,
+        data: Data = Data.EMPTY,
+        agent: Agent = Agent(),
+    ): HabitRecomputeWorker {
         val context = ApplicationProvider.getApplicationContext<Context>()
         return TestListenableWorkerBuilder<HabitRecomputeWorker>(context)
-            .setWorkerFactory(HabitWorkerFactory(Provider { fake }))
+            .setWorkerFactory(
+                HabitWorkerFactory(Provider { fake }, Provider { agent.conversation })
+            )
             .setInputData(data)
             .build()
     }
@@ -54,6 +87,17 @@ class HabitWorkerTest {
         assertEquals("coffee", fake.call)
         worker(fake, workDataOf("pendingOnly" to true)).doWork()
         assertEquals("pending", fake.call)
+    }
+
+    @Test
+    fun agentRefreshesOnlyAfterSuccessfulRecomputation() = runTest {
+        val fake = Fake()
+        val agent = Agent()
+        worker(fake, agent = agent).doWork()
+        assertEquals(1, agent.refreshes)
+        fake.failure = IllegalStateException("storage unavailable")
+        assertEquals(ListenableWorker.Result.retry(), worker(fake, agent = agent).doWork())
+        assertEquals(1, agent.refreshes)
     }
 
     @Test

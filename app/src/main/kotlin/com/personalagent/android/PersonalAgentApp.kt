@@ -11,6 +11,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.personalagent.core.ui.AgentTheme
 import com.personalagent.domain.lifegraph.IntelligenceEntry
+import com.personalagent.feature.conversation.ConversationScreen
 import com.personalagent.feature.leads.LeadReviewScreen
 import com.personalagent.feature.onboarding.OnboardingScreen
 import com.personalagent.feature.permissions.PermissionsScreen
@@ -31,6 +32,8 @@ fun PersonalAgentApp(
     onOptIn: (String, String, String) -> Unit,
     onWithdraw: (String) -> Unit,
     onRequestSummary: (IntelligenceEntry) -> Unit = {},
+    onOpenAgent: () -> Unit = {},
+    onAsk: (String) -> Unit = {},
 ) {
     AgentTheme {
         Scaffold { padding ->
@@ -69,6 +72,17 @@ fun PersonalAgentApp(
                         onOpenMerchant = { nav.navigate("relationship/${Uri.encode(it)}") },
                         onOpenPermissions = { nav.navigate("permissions") },
                         onOpenPrivacy = { nav.navigate("privacy") },
+                        onOpenMessages = { nav.navigate("messages") },
+                    )
+                }
+                composable("messages") {
+                    LaunchedEffect(state.sample, state.loading) { onOpenAgent() }
+                    ConversationScreen(
+                        messages = state.messages,
+                        sample = state.sample,
+                        busy = state.agentBusy,
+                        onSend = onAsk,
+                        onBack = { nav.popBackStack() },
                     )
                 }
                 composable("relationship/{merchantId}") { entry ->

@@ -8,6 +8,9 @@ class DemoController @Inject constructor() {
     val consents: com.personalagent.domain.privacy.LeadConsentRepository
         get() = error("Sample unavailable")
 
+    val conversation: com.personalagent.domain.agent.AgentConversation
+        get() = error("Sample unavailable")
+
     val available = false
     val repository =
         object : IntelligenceRepository {

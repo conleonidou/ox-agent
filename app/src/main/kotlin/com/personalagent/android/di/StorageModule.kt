@@ -3,17 +3,21 @@ package com.personalagent.android.di
 import android.content.Context
 import com.personalagent.android.BuildConfig
 import com.personalagent.android.HabitWorkScheduler
+import com.personalagent.android.explanationFacts
 import com.personalagent.core.database.PersonalAgentDatabase
 import com.personalagent.core.security.KeystoreSummaryCipher
 import com.personalagent.data.campaigns.RoomEgressAuditLog
 import com.personalagent.data.campaigns.RoomLeadConsentRepository
 import com.personalagent.data.merchants.RoomMerchantRepository
 import com.personalagent.data.observations.RoomObservationRepository
+import com.personalagent.data.relationships.RoomAgentConversationRepository
 import com.personalagent.data.relationships.RoomHabitRecomputation
 import com.personalagent.data.relationships.RoomIntelligenceRepository
 import com.personalagent.data.relationships.RoomMerchantEventRepository
 import com.personalagent.data.relationships.RoomPurchaseSink
 import com.personalagent.data.relationships.RoomRelationshipRepository
+import com.personalagent.domain.agent.AgentConversation
+import com.personalagent.domain.agent.AnswerPhraser
 import com.personalagent.domain.lifegraph.*
 import com.personalagent.domain.privacy.*
 import com.personalagent.domain.transactions.*
@@ -48,6 +52,28 @@ object StorageModule {
         ModelRouter(
             ModelBackends.model,
             AuditedPrivacyGate(ModelBackends.gate(clock), RoomEgressAuditLog(db, clock)),
+        )
+
+    /** Answers may be reworded by the local model only after the user asks a question. */
+    @Provides
+    fun phraser(models: ModelRouter): AnswerPhraser = AnswerPhraser { question, entry ->
+        models.answer(question, entry.explanationFacts(), userInitiated = true)
+    }
+
+    @Provides
+    @Singleton
+    fun agent(
+        db: PersonalAgentDatabase,
+        intelligence: IntelligenceRepository,
+        clock: Clock,
+        phraser: AnswerPhraser,
+    ): AgentConversation =
+        AgentConversation(
+            RoomAgentConversationRepository(db, clock),
+            intelligence,
+            clock,
+            sample = false,
+            phraser = phraser,
         )
 
     @Provides

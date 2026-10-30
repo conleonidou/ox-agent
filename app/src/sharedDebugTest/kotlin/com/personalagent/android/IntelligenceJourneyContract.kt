@@ -16,6 +16,14 @@ abstract class IntelligenceJourneyContract {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(text))
     }
 
+    /**
+     * Waits for content inside the lazy timeline. On small screens a loading indicator can sit
+     * below the viewport and never be composed, so waiting for it to disappear proves nothing.
+     */
+    private fun awaitScrollTo(text: String) {
+        compose.waitUntil(15000) { runCatching { scrollTo(text) }.isSuccess }
+    }
+
     private fun awaitText(text: String) {
         compose.waitUntil(15000) {
             compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
@@ -30,10 +38,7 @@ abstract class IntelligenceJourneyContract {
         scrollTo("Explore Coffee Lab sample")
         compose.onNodeWithText("Explore Coffee Lab sample").performClick()
         awaitText("Coffee Lab sample")
-        compose.waitUntil(15000) {
-            compose.onAllNodesWithText("Loading local memory…").fetchSemanticsNodes().isEmpty()
-        }
-        scrollTo("Coffee Lab")
+        awaitScrollTo("Coffee Lab")
         compose.onNodeWithText("Coffee Lab").assertIsDisplayed().performClick()
         compose.onNodeWithText("Regular customer · Lapsed").assertIsDisplayed()
         scrollTo("Gap at evaluation: 35 days")
@@ -57,10 +62,7 @@ abstract class IntelligenceJourneyContract {
         awaitText("No relationships yet")
         scrollTo("Explore Coffee Lab sample")
         compose.onNodeWithText("Explore Coffee Lab sample").performClick()
-        compose.waitUntil(15000) {
-            compose.onAllNodesWithText("Loading local memory…").fetchSemanticsNodes().isEmpty()
-        }
-        scrollTo("8 purchases in the last 90 days")
+        awaitScrollTo("8 purchases in the last 90 days")
         compose.onNodeWithText("8 purchases in the last 90 days").assertIsDisplayed()
         runBlocking {
             val entry =

@@ -9,6 +9,8 @@ import com.personalagent.data.campaigns.RoomLeadConsentRepository
 import com.personalagent.data.merchants.RoomMerchantRepository
 import com.personalagent.data.observations.RoomObservationRepository
 import com.personalagent.data.relationships.*
+import com.personalagent.domain.agent.AgentConversation
+import com.personalagent.domain.agent.AnswerPhraser
 import com.personalagent.domain.merchantresolver.*
 import com.personalagent.domain.transactions.*
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,13 +25,31 @@ import kotlinx.coroutines.withContext
 
 /** Explicit, separate sample store: never imports into or deletes personal memory. */
 @Singleton
-class DemoController @Inject constructor(@ApplicationContext context: Context) {
+class DemoController
+@Inject
+constructor(
+    @ApplicationContext context: Context,
+    // Hilt injects the model-backed phraser; tests constructing the sample directly get none.
+    private val phraser: AnswerPhraser = AnswerPhraser { _, _ -> null },
+) {
     val available = true
     private val db by lazy { PersonalAgentDatabase.open(context, "coffee-lab-sample.db") }
     val consents by lazy {
         RoomLeadConsentRepository(db, KeystoreSummaryCipher(), Clock.systemUTC())
     }
     val repository by lazy { RoomIntelligenceRepository(db) }
+    /** The sample conversation runs at the fixture's fixed evaluation time, in the sample store. */
+    val conversation by lazy {
+        val clock =
+            Clock.fixed(SyntheticFixtures.bundled("coffee-lab-weekly").endAt, ZoneOffset.UTC)
+        AgentConversation(
+            RoomAgentConversationRepository(db, clock),
+            repository,
+            clock,
+            sample = true,
+            phraser = phraser,
+        )
+    }
     private val lock = Mutex()
 
     suspend fun load() =

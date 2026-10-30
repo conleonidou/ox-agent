@@ -78,3 +78,5 @@ include(":domain:transactions")
 include(":core:ui")
 
 include(":feature:leads")
+
+include(":feature:conversation")

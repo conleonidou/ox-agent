@@ -2,6 +2,7 @@ package com.personalagent.android
 
 import android.content.Context
 import androidx.work.*
+import com.personalagent.domain.agent.AgentConversation
 import com.personalagent.domain.lifegraph.HabitRecomputation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.TimeUnit
@@ -14,6 +15,7 @@ class HabitRecomputeWorker(
     context: Context,
     params: WorkerParameters,
     private val habits: HabitRecomputation,
+    private val agent: AgentConversation? = null,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result =
         try {
@@ -23,6 +25,8 @@ class HabitRecomputeWorker(
                 inputData.getBoolean("pendingOnly", false) -> habits.recomputePending()
                 else -> habits.recomputeAll()
             }
+            // Fresh relationships may make a nudge or digest due; deterministic and idempotent.
+            agent?.refresh()
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -31,15 +35,19 @@ class HabitRecomputeWorker(
         }
 }
 
-class HabitWorkerFactory @Inject constructor(private val habits: Provider<HabitRecomputation>) :
-    WorkerFactory() {
+class HabitWorkerFactory
+@Inject
+constructor(
+    private val habits: Provider<HabitRecomputation>,
+    private val agent: Provider<AgentConversation>,
+) : WorkerFactory() {
     override fun createWorker(
         appContext: Context,
         workerClassName: String,
         workerParameters: WorkerParameters,
     ): ListenableWorker? =
         if (workerClassName == HabitRecomputeWorker::class.java.name)
-            HabitRecomputeWorker(appContext, workerParameters, habits.get())
+            HabitRecomputeWorker(appContext, workerParameters, habits.get(), agent.get())
         else null
 }
 
