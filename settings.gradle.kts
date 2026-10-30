@@ -41,6 +41,8 @@ include(":domain:privacy")
 
 include(":domain:offers")
 
+include(":domain:agent")
+
 include(":benchmark")
 
 include(":core:database")
