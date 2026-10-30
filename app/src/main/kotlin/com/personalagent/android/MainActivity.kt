@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
                 ::openAccessSettings,
                 intelligence::optIn,
                 intelligence::withdraw,
+                intelligence::requestSummary,
             )
         }
     }

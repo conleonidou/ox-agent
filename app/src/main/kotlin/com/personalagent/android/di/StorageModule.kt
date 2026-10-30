@@ -5,6 +5,7 @@ import com.personalagent.android.BuildConfig
 import com.personalagent.android.HabitWorkScheduler
 import com.personalagent.core.database.PersonalAgentDatabase
 import com.personalagent.core.security.KeystoreSummaryCipher
+import com.personalagent.data.campaigns.RoomEgressAuditLog
 import com.personalagent.data.campaigns.RoomLeadConsentRepository
 import com.personalagent.data.merchants.RoomMerchantRepository
 import com.personalagent.data.observations.RoomObservationRepository
@@ -16,6 +17,8 @@ import com.personalagent.data.relationships.RoomRelationshipRepository
 import com.personalagent.domain.lifegraph.*
 import com.personalagent.domain.privacy.*
 import com.personalagent.domain.transactions.*
+import com.personalagent.platform.genai.ModelBackends
+import com.personalagent.platform.genai.ModelRouter
 import com.personalagent.platform.notifications.NotificationRuntime
 import dagger.Module
 import dagger.Provides
@@ -37,6 +40,15 @@ object StorageModule {
         cipher: SummaryCipher,
         clock: Clock,
     ): LeadConsentRepository = RoomLeadConsentRepository(db, cipher, clock)
+
+    /** Release: no backend, so the router never asks the gate or contacts anything. */
+    @Provides
+    @Singleton
+    fun modelRouter(db: PersonalAgentDatabase, clock: Clock): ModelRouter =
+        ModelRouter(
+            ModelBackends.model,
+            AuditedPrivacyGate(ModelBackends.gate(clock), RoomEgressAuditLog(db, clock)),
+        )
 
     @Provides
     @Singleton

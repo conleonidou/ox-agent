@@ -93,6 +93,8 @@ class PrivacyGateTest {
                         DestinationClass.ANALYTICS,
                         PRIVACY_SAFE_METRIC,
                     ) -> !c
+                    Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, EXPLANATION_FACTS) ->
+                        !c && request.userInitiated
                     else -> request.destination == LOCAL_ONLY && request.purpose == LOCAL_PREVIEW
                 }
             val expectAsk =
@@ -291,6 +293,7 @@ class PrivacyGateTest {
     fun modelProvidersAndToolActionsAreDisabled() {
         for (payload in PayloadClass.entries.filterNot { it.restricted }) {
             for (purpose in EgressPurpose.entries) {
+                if (purpose == RELATIONSHIP_EXPLANATION && payload == EXPLANATION_FACTS) continue
                 assertEquals(
                     Deny(MODEL_PROVIDER_EGRESS_DISABLED),
                     allProtocols.evaluate(
@@ -305,6 +308,61 @@ class PrivacyGateTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun modelExplanationAllowsOnlyMinimalFactsOnUserAction() {
+        val explain = EgressRequest(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, EXPLANATION_FACTS)
+        val debug =
+            DeterministicPrivacyGate(clock, setOf(EgressProtocol.LOCAL_MODEL_EXPLANATION_V1))
+        assertEquals(
+            Allow(MINIMAL_EXPLANATION_FACTS),
+            debug.evaluate(explain.copy(userInitiated = true)),
+        )
+        assertEquals(Deny(USER_ACTION_REQUIRED), debug.evaluate(explain))
+        assertEquals(
+            Deny(CAMPAIGN_NOT_PERMITTED),
+            debug.evaluate(explain.copy(userInitiated = true, campaignId = "c")),
+        )
+        assertEquals(
+            Deny(PROTOCOL_NOT_ENABLED),
+            production.evaluate(explain.copy(userInitiated = true)),
+        )
+        // Enabling explanation never opens any other destination or payload.
+        for (request in requests()) {
+            val expected =
+                request.purpose == RELATIONSHIP_EXPLANATION &&
+                    request.destination == MODEL_PROVIDER &&
+                    request.payloadClass == EXPLANATION_FACTS &&
+                    request.userInitiated &&
+                    request.campaignId == null
+            val local = request.destination == LOCAL_ONLY && request.purpose == LOCAL_PREVIEW
+            assertEquals(request.toString(), expected || local, debug.evaluate(request) is Allow)
+        }
+        for (payload in restricted) {
+            assertEquals(
+                Deny(RESTRICTED_PAYLOAD_LOCAL_ONLY),
+                debug.evaluate(
+                    EgressRequest(
+                        RELATIONSHIP_EXPLANATION,
+                        MODEL_PROVIDER,
+                        payload,
+                        userInitiated = true,
+                    )
+                ),
+            )
+        }
+        assertEquals(
+            Deny(UNSUPPORTED_COMBINATION),
+            debug.evaluate(
+                EgressRequest(
+                    RELATIONSHIP_EXPLANATION,
+                    MERCHANT,
+                    EXPLANATION_FACTS,
+                    userInitiated = true,
+                )
+            ),
+        )
     }
 
     @Test

@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.personalagent.domain.lifegraph.*
 import com.personalagent.domain.offers.*
 import com.personalagent.domain.privacy.*
+import com.personalagent.platform.genai.ExplanationFacts
+import com.personalagent.platform.genai.ModelRouter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.*
@@ -18,7 +20,24 @@ data class IntelligenceUiState(
     val consents: List<LeadConsent> = emptyList(),
     val consentBusy: Boolean = false,
     val consentMessage: String? = null,
+    /** Advisory model summaries keyed by [summaryKey]; recomputed relationships get new keys. */
+    val modelSummaries: Map<String, String> = emptyMap(),
 )
+
+fun summaryKey(entry: IntelligenceEntry): String =
+    "${entry.relationship.id}@${entry.relationship.updatedAt}"
+
+fun IntelligenceEntry.explanationFacts(): ExplanationFacts {
+    val r = relationship
+    return ExplanationFacts(
+        merchant.displayName.take(80),
+        com.personalagent.core.ui.stateLabel(r.state),
+        r.features.eventCount30d,
+        r.features.eventCount90d,
+        r.features.eventCount365d,
+        java.time.Duration.between(r.lastSeenAt, r.updatedAt).toDays(),
+    )
+}
 
 @HiltViewModel
 class IntelligenceViewModel
@@ -27,12 +46,14 @@ constructor(
     private val repository: IntelligenceRepository,
     private val demo: DemoController,
     private val personalConsents: LeadConsentRepository,
+    private val models: ModelRouter,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(IntelligenceUiState())
     val state = mutable.asStateFlow()
     val sampleAvailable = demo.available
     private var job: Job? = null
     private var consentJob: Job? = null
+    private val requestedSummaries = mutableSetOf<String>()
 
     init {
         showPersonal()
@@ -46,9 +67,23 @@ constructor(
 
     fun retry() = observe(state.value.sample)
 
+    /** Called when the user opens a relationship; at most one model request per evaluation. */
+    fun requestSummary(entry: IntelligenceEntry) {
+        if (!models.available) return
+        val key = summaryKey(entry)
+        if (!requestedSummaries.add(key)) return
+        viewModelScope.launch {
+            val summary = models.summarize(entry.explanationFacts(), userInitiated = true)
+            if (summary != null) {
+                mutable.update { it.copy(modelSummaries = it.modelSummaries + (key to summary)) }
+            }
+        }
+    }
+
     private fun observe(sample: Boolean) {
         consentJob?.cancel()
         job?.cancel()
+        requestedSummaries.clear()
         mutable.value = IntelligenceUiState(sample = sample)
         job =
             viewModelScope.launch {

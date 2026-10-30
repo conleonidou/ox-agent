@@ -4,11 +4,13 @@ import android.net.Uri
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.personalagent.core.ui.AgentTheme
+import com.personalagent.domain.lifegraph.IntelligenceEntry
 import com.personalagent.feature.leads.LeadReviewScreen
 import com.personalagent.feature.onboarding.OnboardingScreen
 import com.personalagent.feature.permissions.PermissionsScreen
@@ -28,6 +30,7 @@ fun PersonalAgentApp(
     onOpenAccessSettings: () -> Unit,
     onOptIn: (String, String, String) -> Unit,
     onWithdraw: (String) -> Unit,
+    onRequestSummary: (IntelligenceEntry) -> Unit = {},
 ) {
     AgentTheme {
         Scaffold { padding ->
@@ -69,11 +72,14 @@ fun PersonalAgentApp(
                     )
                 }
                 composable("relationship/{merchantId}") { entry ->
+                    val found =
+                        state.entries.find {
+                            it.merchant.id == entry.arguments?.getString("merchantId")
+                        }
+                    LaunchedEffect(found?.let(::summaryKey)) { found?.let(onRequestSummary) }
                     RelationshipDetailScreen(
-                        entry =
-                            state.entries.find {
-                                it.merchant.id == entry.arguments?.getString("merchantId")
-                            },
+                        entry = found,
+                        modelSummary = found?.let { state.modelSummaries[summaryKey(it)] },
                         loading = state.loading,
                         error = state.error,
                         sample = state.sample,
