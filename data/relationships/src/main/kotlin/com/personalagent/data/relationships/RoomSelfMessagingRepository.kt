@@ -1,6 +1,6 @@
 package com.personalagent.data.relationships
 
-import androidx.room.withTransaction
+import com.personalagent.core.database.GraphTransactions
 import com.personalagent.core.database.PersonalAgentDatabase
 import com.personalagent.core.database.SmsConsentEntity
 import com.personalagent.domain.agent.PhoneNumbers
@@ -32,7 +32,7 @@ class RoomSelfMessagingRepository(
         require(PhoneNumbers.normalize(phoneNumber) == phoneNumber) { "Normalize the number first" }
         val now = clock.instant()
         val id = "sms-consent:${UUID.randomUUID()}"
-        db.withTransaction {
+        GraphTransactions(db).atomic {
             db.smsConsents().revokeAll(now)
             db.smsConsents()
                 .insert(SmsConsentEntity(id, cipher.encrypt(phoneNumber, id), now, null))
