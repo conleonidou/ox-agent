@@ -12,4 +12,8 @@ The agent's conversation with the user. Pure Kotlin/JVM, and fully functional wi
     - **Single reliable match:** a grounded factual answer.
 - **`AgentConversation`** runs `refresh()` (nudges and the digest that are due) and `ask(question)`. An optional `AnswerPhraser` may reword a grounded answer, and the message records that it did. The phraser is never consulted for unmatched, ambiguous or weak-evidence questions.
 - **Every agent message concerns at most one merchant** and carries its supporting observation IDs. Storage (`RoomAgentConversationRepository`) makes those messages provenance-backed derived records, so deleting their evidence deletes them.
-- **No delivery here.** Messages are shown in-app (`feature:conversation`). Delivering them off the phone (SMS, PR-015) must pass the Privacy Gate.
+- **Notifications (`AgentNotifications`, PR-016).**
+  - **Posting:** after you opt in, nudges, digest lines and notes are shown once each as an on-device notification thread, through the `MessagePoster` port.
+  - **Replies:** a reply typed into the notification is asked like an in-app question, and the answer is shown in the same thread.
+  - **Stays on the phone,** so no Privacy Gate protocol is involved.
+  - **Delivery off the phone** (SMS, messaging services) would have to pass the Privacy Gate. The PR-015 SMS attempt was closed unmerged.

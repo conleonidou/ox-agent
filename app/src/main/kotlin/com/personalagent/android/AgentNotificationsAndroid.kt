@@ -51,7 +51,9 @@ class AgentNotificationPrefs @Inject constructor(@ApplicationContext context: Co
 
 /**
  * Renders the agent conversation as one MessagingStyle notification from "OX Agent", with an inline
- * reply and a long-lived conversation shortcut. The lock screen shows only a content-free version.
+ * reply and a long-lived conversation shortcut. The notification is private: on a secure lock
+ * screen Android shows the content-free public version when the user hides sensitive notifications
+ * system-wide, and the full thread otherwise (the owner chose to follow the phone's setting).
  */
 class AgentNotificationPoster(private val context: Context, private val sample: Boolean) :
     MessagePoster {

@@ -28,7 +28,7 @@ fun PrivacyCenterScreen(
         HorizontalDivider()
         Text("Agent notifications", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Off unless you turn it on. OX Agent messages you in your notifications when a routine changes and with a weekly summary, and you can reply right from the notification. Messages are created and shown on this phone only. The lock screen shows only \"New message from OX Agent\".",
+            "Off unless you turn it on. OX Agent messages you in your notifications when a routine changes and with a weekly summary, and you can reply right from the notification. Messages are created and shown on this phone only. On the lock screen, Android follows your phone's sensitive-notifications setting: turn off \"Sensitive notifications\" (Settings › Notifications) to see only \"New message from OX Agent\" there.",
             style = MaterialTheme.typography.bodyMedium,
         )
         if (notificationsOn) {

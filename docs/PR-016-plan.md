@@ -13,7 +13,9 @@ The agent's outside-the-app channel becomes **on-device conversation notificatio
 
 - **Permission:** the app may request `POST_NOTIFICATIONS`, a runtime permission on Android 13+.
 - **Opt-in:** agent notifications are **off by default** and turned on explicitly in the Privacy Center. On older Android versions, where no runtime permission exists, the in-app switch is still required.
-- **Lock screen:** content is **hidden**; it shows "New message from OX Agent" (`VISIBILITY_PRIVATE` with a public version).
+- **Lock screen:** the notification is private (`VISIBILITY_PRIVATE`) with a public version that says only "New message from OX Agent".
+  - Emulator testing showed Android uses that public version only when the phone's **sensitive notifications** setting is off; Android ships with it on.
+  - The owner chose to **follow the phone's setting**, rather than `VISIBILITY_SECRET`, which would hide OX Agent from secure lock screens entirely. The Privacy Center explains how to hide content.
 - **Stays on the phone:** no networking, no carrier, no server. Notifications are on-device display, not egress, so no Privacy Gate protocol is added.
 
 ## Design
