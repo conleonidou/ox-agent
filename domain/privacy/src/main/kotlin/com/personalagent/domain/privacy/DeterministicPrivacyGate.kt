@@ -64,12 +64,33 @@ public class DeterministicPrivacyGate(
                 if (request.campaignId != null) Deny(CAMPAIGN_NOT_PERMITTED)
                 else Allow(CLASSIFIED_SAFE_METRIC)
             EgressProtocol.REVIEWED_SUMMARY_DELIVERY_V1 -> reviewedDelivery(request)
+            EgressProtocol.SELF_SMS_V1 -> selfMessaging(request)
             EgressProtocol.LOCAL_MODEL_EXPLANATION_V1 ->
                 when {
                     request.campaignId != null -> Deny(CAMPAIGN_NOT_PERMITTED)
                     !request.userInitiated -> Deny(USER_ACTION_REQUIRED)
                     else -> Allow(MINIMAL_EXPLANATION_FACTS)
                 }
+        }
+    }
+
+    /**
+     * A standing, revocable opt-in for the user's own number. Not digest-bound (each message is
+     * new), but bound to exactly this purpose, destination and payload class; no other consent
+     * qualifies.
+     */
+    private fun selfMessaging(request: EgressRequest): EgressDecision {
+        if (request.campaignId != null) return Deny(CAMPAIGN_NOT_PERMITTED)
+        val consent = request.consent ?: return Deny(OPT_IN_REQUIRED)
+        return when {
+            consent.scope != ConsentScope.SELF_MESSAGING -> Deny(CONSENT_MISMATCH)
+            consent.revokedAt != null -> Deny(CONSENT_REVOKED)
+            consent.purpose != request.purpose ||
+                consent.destination != request.destination ||
+                consent.payloadClass != request.payloadClass ||
+                consent.campaignId != null -> Deny(CONSENT_MISMATCH)
+            consent.grantedAt.isAfter(clock.instant()) -> Deny(CONSENT_MISMATCH)
+            else -> Allow(SELF_MESSAGING_OPT_IN)
         }
     }
 
@@ -114,6 +135,7 @@ public class DeterministicPrivacyGate(
             Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, EXPLANATION_FACTS),
             Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, QUESTION_WITH_FACTS) ->
                 EgressProtocol.LOCAL_MODEL_EXPLANATION_V1
+            Triple(AGENT_MESSAGE_DELIVERY, USER_SMS, AGENT_MESSAGE) -> EgressProtocol.SELF_SMS_V1
             else -> null
         }
 

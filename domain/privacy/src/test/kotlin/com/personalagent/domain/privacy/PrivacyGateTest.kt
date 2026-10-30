@@ -460,16 +460,97 @@ class PrivacyGateTest {
     }
 
     @Test
-    fun consentForOnePurposeDoesNotChangeOtherDecisions() {
-        val consent = exactConsent()
+    fun consentForOnePurposeNeverWidensOtherDecisions() {
+        fun rank(d: EgressDecision) =
+            when (d) {
+                is Deny -> 0
+                is AskUser -> 1
+                is Allow -> 2
+            }
+        val foreign =
+            listOf(
+                exactConsent(),
+                selfConsent(),
+                exactConsent().copy(scope = ConsentScope.LOCAL_PREVIEW),
+            )
         for (request in requests()) {
-            if (request.purpose == MERCHANT_DELIVERY) continue
+            for (consent in foreign) {
+                if (request.purpose == consent.purpose) continue
+                val without = allProtocols.evaluate(request)
+                val with = allProtocols.evaluate(request.copy(consent = consent))
+                assertTrue("$request $consent", rank(with) <= rank(without))
+                // Purposes that never read consent are unaffected by it entirely.
+                if (request.purpose !in setOf(AGENT_MESSAGE_DELIVERY, MERCHANT_DELIVERY)) {
+                    assertEquals(request.toString(), without, with)
+                }
+            }
+        }
+    }
+
+    private fun selfConsent(
+        scope: ConsentScope = ConsentScope.SELF_MESSAGING,
+        grantedAt: Instant = now.minus(Duration.ofDays(30)),
+    ) =
+        EgressConsent(
+            "sms-receipt",
+            scope,
+            AGENT_MESSAGE_DELIVERY,
+            USER_SMS,
+            AGENT_MESSAGE,
+            "",
+            null,
+            grantedAt,
+            null,
+        )
+
+    @Test
+    fun selfMessagingRequiresAnActiveOptInForExactlyThisChannel() {
+        val sms = DeterministicPrivacyGate(clock, setOf(EgressProtocol.SELF_SMS_V1))
+        val send =
+            EgressRequest(AGENT_MESSAGE_DELIVERY, USER_SMS, AGENT_MESSAGE, consent = selfConsent())
+        // A standing opt-in: no user action or freshness window, since messages are proactive.
+        assertEquals(Allow(SELF_MESSAGING_OPT_IN), sms.evaluate(send))
+        assertEquals(Deny(PROTOCOL_NOT_ENABLED), production.evaluate(send))
+        assertEquals(Deny(OPT_IN_REQUIRED), sms.evaluate(send.copy(consent = null)))
+        assertEquals(Deny(CAMPAIGN_NOT_PERMITTED), sms.evaluate(send.copy(campaignId = "c")))
+        assertEquals(
+            Deny(CONSENT_REVOKED),
+            sms.evaluate(send.copy(consent = selfConsent().copy(revokedAt = now))),
+        )
+        assertEquals(
+            Deny(CONSENT_MISMATCH),
+            sms.evaluate(send.copy(consent = selfConsent(grantedAt = now.plusSeconds(1)))),
+        )
+        for (other in listOf(ConsentScope.LOCAL_PREVIEW, ConsentScope.EXACT_DELIVERY)) {
             assertEquals(
-                request.toString(),
-                allProtocols.evaluate(request),
-                allProtocols.evaluate(request.copy(consent = consent)),
+                Deny(CONSENT_MISMATCH),
+                sms.evaluate(send.copy(consent = selfConsent(other))),
             )
         }
+        assertEquals(
+            Deny(CONSENT_MISMATCH),
+            sms.evaluate(send.copy(consent = selfConsent().copy(payloadClass = EXPLANATION_FACTS))),
+        )
+        // The opt-in never carries other payloads or destinations.
+        for (payload in PayloadClass.entries - AGENT_MESSAGE) {
+            val decision = sms.evaluate(send.copy(payloadClass = payload))
+            assertTrue("$payload", decision is Deny)
+        }
+        for (destination in DestinationClass.entries - USER_SMS - LOCAL_ONLY) {
+            assertTrue("$destination", sms.evaluate(send.copy(destination = destination)) is Deny)
+        }
+        // A self-messaging opt-in cannot authorize merchant delivery of a reviewed summary.
+        val merchant =
+            delivery(
+                selfConsent()
+                    .copy(
+                        purpose = MERCHANT_DELIVERY,
+                        destination = MERCHANT,
+                        payloadClass = REVIEWED_SUMMARY,
+                        payloadDigest = digest,
+                    )
+            )
+        assertTrue(allProtocols.evaluate(merchant) is Deny)
     }
 
     @Test

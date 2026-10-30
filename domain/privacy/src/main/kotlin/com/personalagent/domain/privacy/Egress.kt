@@ -12,6 +12,8 @@ public enum class EgressPurpose {
     MODEL_TOOL_ACTION,
     /** Plain-language phrasing of one relationship by a model; advisory only. */
     RELATIONSHIP_EXPLANATION,
+    /** Texting the agent's own messages to the user's opted-in number (PR-015). */
+    AGENT_MESSAGE_DELIVERY,
 }
 
 /** Class of recipient; never a concrete host or URL. */
@@ -21,6 +23,8 @@ public enum class DestinationClass {
     MERCHANT,
     ANALYTICS,
     MODEL_PROVIDER,
+    /** The user's own phone number via SMS; the carrier can read the content. */
+    USER_SMS,
 }
 
 /** Classification of what would be disclosed; the gate never sees the payload itself. */
@@ -42,12 +46,15 @@ public enum class PayloadClass(public val restricted: Boolean) {
     EXPLANATION_FACTS(false),
     /** The user's own question plus one merchant's [EXPLANATION_FACTS]. */
     QUESTION_WITH_FACTS(false),
+    /** One validated agent message (nudge, digest line or answer) about at most one merchant. */
+    AGENT_MESSAGE(false),
 }
 
 /**
  * Reviewed wire protocols a remote decision can be bound to. None is enabled in production until
  * its transport, payload schema and recipient contract are reviewed. CI rejects references outside
- * domain:privacy and tests, except LOCAL_MODEL_EXPLANATION_V1 in platform:genai debug sources.
+ * domain:privacy and tests, except LOCAL_MODEL_EXPLANATION_V1 in platform:genai debug sources and
+ * SELF_SMS_V1 in platform:sms main sources.
  */
 public enum class EgressProtocol {
     ANONYMOUS_CAMPAIGN_ELIGIBILITY_V1,
@@ -56,6 +63,8 @@ public enum class EgressProtocol {
     PRIVACY_SAFE_METRIC_V1,
     /** Debug-only loopback model (PR-013); see platform:genai. */
     LOCAL_MODEL_EXPLANATION_V1,
+    /** SMS to the user's own opted-in number; enabled only by platform:sms (PR-015). */
+    SELF_SMS_V1,
 }
 
 /** Stable reason codes persisted in the egress audit. Never rename an existing entry. */
@@ -86,6 +95,8 @@ public enum class EgressReason {
     UNKNOWN_DESTINATION,
     UNKNOWN_PAYLOAD,
     MINIMAL_EXPLANATION_FACTS,
+    OPT_IN_REQUIRED,
+    SELF_MESSAGING_OPT_IN,
 }
 
 public enum class ConsentScope {
@@ -93,6 +104,8 @@ public enum class ConsentScope {
     LOCAL_PREVIEW,
     /** Fresh approval for one exact purpose, destination, payload and digest. */
     EXACT_DELIVERY,
+    /** Standing opt-in to receive the agent's own messages at the user's own number. */
+    SELF_MESSAGING,
 }
 
 /** Typed projection of a consent receipt; the gate re-checks every binding. */
