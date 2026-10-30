@@ -12,6 +12,8 @@ import java.time.ZoneOffset
 import org.junit.Assert.*
 import org.junit.Test
 
+private val MODEL_PAYLOADS = setOf(EXPLANATION_FACTS, QUESTION_WITH_FACTS)
+
 class PrivacyGateTest {
     private val now = Instant.parse("2026-10-29T10:00:00Z")
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
@@ -93,7 +95,8 @@ class PrivacyGateTest {
                         DestinationClass.ANALYTICS,
                         PRIVACY_SAFE_METRIC,
                     ) -> !c
-                    Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, EXPLANATION_FACTS) ->
+                    Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, EXPLANATION_FACTS),
+                    Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, QUESTION_WITH_FACTS) ->
                         !c && request.userInitiated
                     else -> request.destination == LOCAL_ONLY && request.purpose == LOCAL_PREVIEW
                 }
@@ -293,7 +296,7 @@ class PrivacyGateTest {
     fun modelProvidersAndToolActionsAreDisabled() {
         for (payload in PayloadClass.entries.filterNot { it.restricted }) {
             for (purpose in EgressPurpose.entries) {
-                if (purpose == RELATIONSHIP_EXPLANATION && payload == EXPLANATION_FACTS) continue
+                if (purpose == RELATIONSHIP_EXPLANATION && payload in MODEL_PAYLOADS) continue
                 assertEquals(
                     Deny(MODEL_PROVIDER_EGRESS_DISABLED),
                     allProtocols.evaluate(
@@ -321,6 +324,10 @@ class PrivacyGateTest {
         )
         assertEquals(Deny(USER_ACTION_REQUIRED), debug.evaluate(explain))
         assertEquals(
+            Allow(MINIMAL_EXPLANATION_FACTS),
+            debug.evaluate(explain.copy(payloadClass = QUESTION_WITH_FACTS, userInitiated = true)),
+        )
+        assertEquals(
             Deny(CAMPAIGN_NOT_PERMITTED),
             debug.evaluate(explain.copy(userInitiated = true, campaignId = "c")),
         )
@@ -333,7 +340,7 @@ class PrivacyGateTest {
             val expected =
                 request.purpose == RELATIONSHIP_EXPLANATION &&
                     request.destination == MODEL_PROVIDER &&
-                    request.payloadClass == EXPLANATION_FACTS &&
+                    request.payloadClass in MODEL_PAYLOADS &&
                     request.userInitiated &&
                     request.campaignId == null
             val local = request.destination == LOCAL_ONLY && request.purpose == LOCAL_PREVIEW
