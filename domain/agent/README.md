@@ -12,4 +12,7 @@ The agent's conversation with the user. Pure Kotlin/JVM, and fully functional wi
     - **Single reliable match:** a grounded factual answer.
 - **`AgentConversation`** runs `refresh()` (nudges and the digest that are due) and `ask(question)`. An optional `AnswerPhraser` may reword a grounded answer, and the message records that it did. The phraser is never consulted for unmatched, ambiguous or weak-evidence questions.
 - **Every agent message concerns at most one merchant** and carries its supporting observation IDs. Storage (`RoomAgentConversationRepository`) makes those messages provenance-backed derived records, so deleting their evidence deletes them.
-- **No delivery here.** Messages are shown in-app (`feature:conversation`). Delivering them off the phone (SMS, PR-015) must pass the Privacy Gate.
+- **SMS (`AgentSms`, PR-015).**
+  - **Outbound:** with the user's active opt-in, nudges and digest lines created after the opt-in are texted to their own number. Each text is tagged `[OX] `, passes the audited Privacy Gate (`SELF_SMS_V1`), and is sent once.
+  - **Inbound:** texts are accepted only from that number. Tagged echoes are ignored, `STOP` opts out, and anything else is asked and the answer texted back.
+  - **Never texted:** history from before the opt-in, in-app answers, and the sample. `platform:sms` is the Android adapter.

@@ -22,6 +22,7 @@ fun ConversationScreen(
     busy: Boolean,
     onSend: (String) -> Unit,
     onBack: () -> Unit,
+    texting: Boolean = false,
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     val list = rememberLazyListState()
@@ -34,6 +35,8 @@ fun ConversationScreen(
             Text("Your agent", style = MaterialTheme.typography.headlineMedium)
             Text(
                 if (sample) "Fictional sample conversation · kept separate from your memory."
+                else if (texting)
+                    "Also texted to your number; your carrier can read texts. Ask about any merchant."
                 else "On this phone only. Ask about any merchant in your timeline.",
                 style = MaterialTheme.typography.bodySmall,
             )

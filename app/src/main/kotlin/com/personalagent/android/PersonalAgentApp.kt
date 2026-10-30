@@ -85,6 +85,7 @@ fun PersonalAgentApp(
                         busy = state.agentBusy,
                         onSend = onAsk,
                         onBack = { nav.popBackStack() },
+                        texting = !state.sample && state.smsNumber != null,
                     )
                 }
                 composable("relationship/{merchantId}") { entry ->
