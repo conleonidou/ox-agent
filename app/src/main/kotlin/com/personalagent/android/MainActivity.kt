@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,7 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import com.personalagent.domain.agent.PhoneNumbers
 import com.personalagent.platform.notifications.NotificationAccess
+import com.personalagent.platform.sms.SmsPermissions
 import dagger.hilt.android.AndroidEntryPoint
 import java.time.Clock
 import javax.inject.Inject
@@ -42,6 +45,27 @@ class MainActivity : ComponentActivity() {
     }
 
     private val intelligence: IntelligenceViewModel by viewModels()
+    private var pendingSmsNumber: String? = null
+    private val smsPermissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            val number = pendingSmsNumber
+            pendingSmsNumber = null
+            if (number != null && result.values.all { it }) intelligence.enableSms(number)
+            else intelligence.smsUnavailable("Texts need permission to send and receive SMS.")
+        }
+
+    /** Validates first, so the system permission prompt only appears for a usable number. */
+    private fun enableSms(number: String) {
+        if (PhoneNumbers.normalize(number) == null) {
+            intelligence.smsUnavailable("Enter your own phone number, for example +357 99 123456.")
+        } else if (SmsPermissions.granted(this)) {
+            intelligence.enableSms(number)
+        } else {
+            pendingSmsNumber = number
+            smsPermissions.launch(SmsPermissions.REQUIRED)
+        }
+    }
+
     internal lateinit var navigation: NavHostController
         private set
 
@@ -65,6 +89,8 @@ class MainActivity : ComponentActivity() {
                 intelligence::requestSummary,
                 intelligence::refreshAgent,
                 intelligence::ask,
+                ::enableSms,
+                intelligence::disableSms,
             )
         }
     }

@@ -21,6 +21,8 @@ for path in (root / "domain/privacy/src/main").rglob("*.kt"):
 # may name EgressProtocol. The single approved exception (PR-013) is the debug-only loopback model
 # backend, which may enable LOCAL_MODEL_EXPLANATION_V1 and nothing else.
 MODEL_DEBUG = ("platform", "genai", "src", "debug")
+# PR-015: the SMS adapter is the only place that may enable SELF_SMS_V1 or touch SmsManager.
+SMS_MAIN = ("platform", "sms", "src", "main")
 for path in root.rglob("*.kt"):
     rel = path.relative_to(root)
     if "build" in path.parts or any(part in path.parts for part in TEST_PARTS) or rel.parts[:2] == ("domain", "privacy"):
@@ -29,6 +31,11 @@ for path in root.rglob("*.kt"):
     if rel.parts[:4] == MODEL_DEBUG:
         text = re.sub(r"^import com\.personalagent\.domain\.privacy\.EgressProtocol$", "", text, flags=re.M)
         text = text.replace("EgressProtocol.LOCAL_MODEL_EXPLANATION_V1", "")
+    if rel.parts[:4] == SMS_MAIN:
+        text = re.sub(r"^import com\.personalagent\.domain\.privacy\.EgressProtocol$", "", text, flags=re.M)
+        text = text.replace("EgressProtocol.SELF_SMS_V1", "")
+    elif re.search(r"\bSmsManager\b|android\.telephony\.Sms", path.read_text()):
+        errors.append(f"SMS API used outside platform:sms: {rel}")
     if re.search(r"\bEgressProtocol\b", text):
         errors.append(f"Egress protocol referenced outside domain:privacy: {rel}")
 for path in (root / "domain").glob("*/build.gradle.kts"):
@@ -41,9 +48,17 @@ for path in root.rglob("AndroidManifest.xml"):
     manifest = ET.parse(path).getroot()
     permissions = [p.get("{http://schemas.android.com/apk/res/android}name") for p in manifest.findall("uses-permission")]
     # PR-013: only the app's debug manifest may request INTERNET, for the loopback model.
-    allowed = ["android.permission.INTERNET"] if path.relative_to(root).as_posix() == "app/src/debug/AndroidManifest.xml" else []
+    allowed = {
+        "app/src/debug/AndroidManifest.xml": ["android.permission.INTERNET"],
+        "platform/sms/src/main/AndroidManifest.xml": ["android.permission.SEND_SMS", "android.permission.RECEIVE_SMS"],
+    }.get(path.relative_to(root).as_posix(), [])
     if permissions and permissions != allowed:
         errors.append(f"Unexpected source permission: {path.relative_to(root)}")
+    for receiver in manifest.findall("application/receiver"):
+        ns = "{http://schemas.android.com/apk/res/android}"
+        actions = [a.get(ns + "name") for a in receiver.findall("intent-filter/action")]
+        if not (path.relative_to(root).as_posix() == "platform/sms/src/main/AndroidManifest.xml" and receiver.get(ns + "name") == "com.personalagent.platform.sms.AgentSmsReceiver" and receiver.get(ns + "permission") == "android.permission.BROADCAST_SMS" and actions == ["android.provider.Telephony.SMS_RECEIVED"]):
+            errors.append(f"Unexpected or unprotected receiver: {path.relative_to(root)}")
     for service in manifest.findall("application/service"):
         ns = "{http://schemas.android.com/apk/res/android}"
         if not (path.relative_to(root).as_posix() == "platform/notifications/src/main/AndroidManifest.xml" and service.get(ns + "name") == "com.personalagent.platform.notifications.PersonalAgentNotificationListener" and service.get(ns + "permission") == "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" and service.get(ns + "exported") == "false"):

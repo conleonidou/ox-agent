@@ -59,6 +59,8 @@ include(":platform:integrity")
 
 include(":platform:genai")
 
+include(":platform:sms")
+
 include(":feature:onboarding")
 
 include(":feature:timeline")

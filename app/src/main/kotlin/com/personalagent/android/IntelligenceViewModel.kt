@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.personalagent.domain.agent.AgentConversation
 import com.personalagent.domain.agent.AgentMessage
+import com.personalagent.domain.agent.AgentSms
+import com.personalagent.domain.agent.SelfMessagingRepository
 import com.personalagent.domain.lifegraph.*
 import com.personalagent.domain.offers.*
 import com.personalagent.domain.privacy.*
@@ -26,6 +28,9 @@ data class IntelligenceUiState(
     val modelSummaries: Map<String, String> = emptyMap(),
     val messages: List<AgentMessage> = emptyList(),
     val agentBusy: Boolean = false,
+    /** The opted-in number for agent texts (personal memory only); null when SMS is off. */
+    val smsNumber: String? = null,
+    val smsMessage: String? = null,
 )
 
 fun summaryKey(entry: IntelligenceEntry): String =
@@ -52,6 +57,8 @@ constructor(
     private val personalConsents: LeadConsentRepository,
     private val models: ModelRouter,
     private val personalAgent: AgentConversation,
+    private val sms: AgentSms,
+    private val optIns: SelfMessagingRepository,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(IntelligenceUiState())
     val state = mutable.asStateFlow()
@@ -62,6 +69,46 @@ constructor(
 
     init {
         showPersonal()
+        viewModelScope.launch {
+            try {
+                optIns.observe().collect { c ->
+                    mutable.update { it.copy(smsNumber = c?.phoneNumber) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutable.update { it.copy(smsMessage = "Could not read SMS settings.") }
+            }
+        }
+    }
+
+    /** Called once the SMS permissions are granted. Sends a confirmation text. */
+    fun enableSms(number: String) = smsAction {
+        if (sms.optIn(number)) "Texts are on. Check your messages for a confirmation."
+        else "Enter your own phone number, for example +357 99 123456."
+    }
+
+    fun disableSms() = smsAction {
+        optIns.optOut()
+        "Texts are off. Your number was removed."
+    }
+
+    fun smsUnavailable(reason: String) {
+        mutable.update { it.copy(smsMessage = reason) }
+    }
+
+    private fun smsAction(block: suspend () -> String) {
+        viewModelScope.launch {
+            val message =
+                try {
+                    block()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    "Could not update texts. Try again."
+                }
+            mutable.update { it.copy(smsMessage = message) }
+        }
     }
 
     fun showPersonal() = observe(false)
@@ -93,6 +140,8 @@ constructor(
         viewModelScope.launch {
             try {
                 agent().refresh()
+                // Only personal memory is ever texted; the fictional sample never is.
+                if (!state.value.sample) sms.deliverPending()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -122,7 +171,13 @@ constructor(
         consentJob?.cancel()
         job?.cancel()
         requestedSummaries.clear()
-        mutable.value = IntelligenceUiState(sample = sample)
+        mutable.update {
+            IntelligenceUiState(
+                sample = sample,
+                smsNumber = it.smsNumber,
+                smsMessage = it.smsMessage,
+            )
+        }
         job =
             viewModelScope.launch {
                 try {
@@ -149,12 +204,15 @@ constructor(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    mutable.value =
+                    mutable.update {
                         IntelligenceUiState(
                             loading = false,
                             sample = sample,
                             error = "Could not load local relationships. Try again.",
+                            smsNumber = it.smsNumber,
+                            smsMessage = it.smsMessage,
                         )
+                    }
                 }
             }
     }

@@ -69,6 +69,44 @@ class HabitWorkerTest {
                 Clock.systemUTC(),
                 sample = false,
             )
+
+        /** No opt-in: delivery is a no-op that still exercises the real AgentSms path. */
+        val sms =
+            AgentSms(
+                conversation,
+                object : AgentConversationRepository {
+                    override fun observe() = MutableStateFlow(emptyList<AgentMessage>())
+
+                    override suspend fun append(drafts: List<AgentMessageDraft>) = Unit
+
+                    override suspend fun unsent(
+                        kinds: Set<AgentMessageKind>,
+                        since: java.time.Instant,
+                    ) = emptyList<AgentMessage>()
+
+                    override suspend fun markSent(id: String) = Unit
+                },
+                object : SelfMessagingRepository {
+                    override fun observe() = MutableStateFlow<SelfMessagingConsent?>(null)
+
+                    override suspend fun active(): SelfMessagingConsent? = null
+
+                    override suspend fun optIn(phoneNumber: String) = error("unused")
+
+                    override suspend fun optOut() = Unit
+                },
+                com.personalagent.domain.privacy.AuditedPrivacyGate(
+                    com.personalagent.domain.privacy.DeterministicPrivacyGate(Clock.systemUTC()),
+                    object : com.personalagent.domain.privacy.EgressAuditLog {
+                        override suspend fun record(
+                            request: com.personalagent.domain.privacy.EgressRequest,
+                            decision: com.personalagent.domain.privacy.EgressDecision,
+                        ) = Unit
+                    },
+                ),
+                { _, _ -> error("nothing to send") },
+                Clock.systemUTC(),
+            )
     }
 
     private fun worker(
@@ -79,7 +117,11 @@ class HabitWorkerTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         return TestListenableWorkerBuilder<HabitRecomputeWorker>(context)
             .setWorkerFactory(
-                HabitWorkerFactory(Provider { fake }, Provider { agent.conversation })
+                HabitWorkerFactory(
+                    Provider { fake },
+                    Provider { agent.conversation },
+                    Provider { agent.sms },
+                )
             )
             .setInputData(data)
             .build()

@@ -87,6 +87,26 @@ public class AgentSms(
         return sendAll(consent, messages.unsent(PROACTIVE, consent.grantedAt))
     }
 
+    /** Opts in and texts a confirmation (also shown in-app), then any already pending messages. */
+    public suspend fun optIn(phoneNumber: String): Boolean {
+        val normalized = PhoneNumbers.normalize(phoneNumber) ?: return false
+        val consent = optIns.optIn(normalized)
+        messages.append(
+            listOf(
+                AgentMessageDraft(
+                    AgentRole.AGENT,
+                    AgentMessageKind.NOTE,
+                    "I'll text you at this number from now on. Reply with a question any time, " +
+                        "or STOP to turn texts off.",
+                    topic = "sms-opt-in:${consent.id}",
+                )
+            )
+        )
+        sendAll(consent, messages.unsent(setOf(AgentMessageKind.NOTE), consent.grantedAt))
+        deliverPending()
+        return true
+    }
+
     /** Handles an SMS received by this phone. Only the opted-in number is ever answered. */
     public suspend fun onInbound(from: String, body: String) {
         val consent = optIns.active() ?: return

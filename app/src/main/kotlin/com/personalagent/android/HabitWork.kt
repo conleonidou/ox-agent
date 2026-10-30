@@ -3,6 +3,7 @@ package com.personalagent.android
 import android.content.Context
 import androidx.work.*
 import com.personalagent.domain.agent.AgentConversation
+import com.personalagent.domain.agent.AgentSms
 import com.personalagent.domain.lifegraph.HabitRecomputation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.TimeUnit
@@ -16,6 +17,7 @@ class HabitRecomputeWorker(
     params: WorkerParameters,
     private val habits: HabitRecomputation,
     private val agent: AgentConversation? = null,
+    private val deliver: suspend () -> Unit = {},
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result =
         try {
@@ -27,6 +29,8 @@ class HabitRecomputeWorker(
             }
             // Fresh relationships may make a nudge or digest due; deterministic and idempotent.
             agent?.refresh()
+            // Texts new nudges/digest lines if the user opted in to SMS; a no-op otherwise.
+            deliver()
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -40,15 +44,22 @@ class HabitWorkerFactory
 constructor(
     private val habits: Provider<HabitRecomputation>,
     private val agent: Provider<AgentConversation>,
+    private val sms: Provider<AgentSms>,
 ) : WorkerFactory() {
     override fun createWorker(
         appContext: Context,
         workerClassName: String,
         workerParameters: WorkerParameters,
     ): ListenableWorker? =
-        if (workerClassName == HabitRecomputeWorker::class.java.name)
-            HabitRecomputeWorker(appContext, workerParameters, habits.get(), agent.get())
-        else null
+        when (workerClassName) {
+            HabitRecomputeWorker::class.java.name ->
+                HabitRecomputeWorker(appContext, workerParameters, habits.get(), agent.get()) {
+                    sms.get().deliverPending()
+                }
+            SmsInboundWorker::class.java.name ->
+                SmsInboundWorker(appContext, workerParameters, sms.get())
+            else -> null
+        }
 }
 
 @Singleton

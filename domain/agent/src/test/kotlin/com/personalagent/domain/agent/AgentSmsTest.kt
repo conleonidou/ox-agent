@@ -196,6 +196,21 @@ class AgentSmsTest {
     }
 
     @Test
+    fun optingInConfirmsBySmsAndRejectsInvalidNumbers() = runBlocking {
+        val store = Store()
+        val optIns = OptIns(null)
+        val phone = Phone()
+        val agent = sms(store, optIns, phone)
+        assertFalse(agent.optIn("not a number"))
+        assertNull(optIns.consent)
+        assertTrue(agent.optIn("+357 99 123456"))
+        assertEquals("+35799123456", optIns.consent?.phoneNumber)
+        assertEquals(1, phone.texts.size)
+        assertTrue(phone.texts.single().second.startsWith("[OX] I'll text you at this number"))
+        assertEquals(AgentMessageKind.NOTE, store.flow.value.single().kind)
+    }
+
+    @Test
     fun phoneNumbersNormalizeAndMatchConservatively() {
         assertEquals("+35799123456", PhoneNumbers.normalize(" +357 (99) 123-456 "))
         assertEquals("99123456", PhoneNumbers.normalize("99 123 456"))

@@ -1,6 +1,7 @@
 package com.personalagent.android.di
 
 import android.content.Context
+import com.personalagent.android.AppSmsRuntime
 import com.personalagent.android.BuildConfig
 import com.personalagent.android.HabitWorkScheduler
 import com.personalagent.android.explanationFacts
@@ -16,14 +17,21 @@ import com.personalagent.data.relationships.RoomIntelligenceRepository
 import com.personalagent.data.relationships.RoomMerchantEventRepository
 import com.personalagent.data.relationships.RoomPurchaseSink
 import com.personalagent.data.relationships.RoomRelationshipRepository
+import com.personalagent.data.relationships.RoomSelfMessagingRepository
 import com.personalagent.domain.agent.AgentConversation
+import com.personalagent.domain.agent.AgentConversationRepository
+import com.personalagent.domain.agent.AgentSms
 import com.personalagent.domain.agent.AnswerPhraser
+import com.personalagent.domain.agent.SelfMessagingRepository
 import com.personalagent.domain.lifegraph.*
 import com.personalagent.domain.privacy.*
 import com.personalagent.domain.transactions.*
 import com.personalagent.platform.genai.ModelBackends
 import com.personalagent.platform.genai.ModelRouter
 import com.personalagent.platform.notifications.NotificationRuntime
+import com.personalagent.platform.sms.AndroidSmsSender
+import com.personalagent.platform.sms.SmsGate
+import com.personalagent.platform.sms.SmsRuntime
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -62,19 +70,48 @@ object StorageModule {
 
     @Provides
     @Singleton
+    fun conversationStore(db: PersonalAgentDatabase, clock: Clock): AgentConversationRepository =
+        RoomAgentConversationRepository(db, clock)
+
+    @Provides
+    @Singleton
     fun agent(
-        db: PersonalAgentDatabase,
+        messages: AgentConversationRepository,
         intelligence: IntelligenceRepository,
         clock: Clock,
         phraser: AnswerPhraser,
     ): AgentConversation =
-        AgentConversation(
-            RoomAgentConversationRepository(db, clock),
-            intelligence,
+        AgentConversation(messages, intelligence, clock, sample = false, phraser = phraser)
+
+    @Provides
+    @Singleton
+    fun optIns(
+        db: PersonalAgentDatabase,
+        cipher: SummaryCipher,
+        clock: Clock,
+    ): SelfMessagingRepository = RoomSelfMessagingRepository(db, cipher, clock)
+
+    /** Personal memory only; every text passes the audited Privacy Gate with the active opt-in. */
+    @Provides
+    @Singleton
+    fun agentSms(
+        @ApplicationContext context: Context,
+        agent: AgentConversation,
+        messages: AgentConversationRepository,
+        optIns: SelfMessagingRepository,
+        db: PersonalAgentDatabase,
+        clock: Clock,
+    ): AgentSms =
+        AgentSms(
+            agent,
+            messages,
+            optIns,
+            AuditedPrivacyGate(SmsGate.gate(clock), RoomEgressAuditLog(db, clock)),
+            AndroidSmsSender(context),
             clock,
-            sample = false,
-            phraser = phraser,
         )
+
+    @Provides fun smsRuntime(runtime: AppSmsRuntime): SmsRuntime = runtime
 
     @Provides
     @Singleton

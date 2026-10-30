@@ -34,6 +34,8 @@ fun PersonalAgentApp(
     onRequestSummary: (IntelligenceEntry) -> Unit = {},
     onOpenAgent: () -> Unit = {},
     onAsk: (String) -> Unit = {},
+    onEnableSms: (String) -> Unit = {},
+    onDisableSms: () -> Unit = {},
 ) {
     AgentTheme {
         Scaffold { padding ->
@@ -116,7 +118,15 @@ fun PersonalAgentApp(
                         onBack = { nav.popBackStack() },
                     )
                 }
-                composable("privacy") { PrivacyCenterScreen(onBack = { nav.popBackStack() }) }
+                composable("privacy") {
+                    PrivacyCenterScreen(
+                        smsNumber = state.smsNumber,
+                        smsMessage = state.smsMessage,
+                        onEnableSms = onEnableSms,
+                        onDisableSms = onDisableSms,
+                        onBack = { nav.popBackStack() },
+                    )
+                }
             }
         }
     }
