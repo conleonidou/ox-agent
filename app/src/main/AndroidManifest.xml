@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <!-- PR-016: on-device agent notifications, off until the user opts in. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:name=".PersonalAgentApplication"
         android:allowBackup="false"
@@ -18,5 +20,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Inline replies typed into agent notifications; reachable only via the app's own PendingIntent. -->
+        <receiver android:name=".AgentReplyReceiver" android:exported="false" />
     </application>
 </manifest>

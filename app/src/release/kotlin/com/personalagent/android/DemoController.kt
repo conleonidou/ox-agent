@@ -11,6 +11,8 @@ class DemoController @Inject constructor() {
     val conversation: com.personalagent.domain.agent.AgentConversation
         get() = error("Sample unavailable")
 
+    val notifications: com.personalagent.domain.agent.AgentNotifications? = null
+
     val available = false
     val repository =
         object : IntelligenceRepository {

@@ -1,6 +1,8 @@
 package com.personalagent.android.di
 
 import android.content.Context
+import com.personalagent.android.AgentNotificationPoster
+import com.personalagent.android.AgentNotificationPrefs
 import com.personalagent.android.BuildConfig
 import com.personalagent.android.HabitWorkScheduler
 import com.personalagent.android.explanationFacts
@@ -17,6 +19,8 @@ import com.personalagent.data.relationships.RoomMerchantEventRepository
 import com.personalagent.data.relationships.RoomPurchaseSink
 import com.personalagent.data.relationships.RoomRelationshipRepository
 import com.personalagent.domain.agent.AgentConversation
+import com.personalagent.domain.agent.AgentConversationRepository
+import com.personalagent.domain.agent.AgentNotifications
 import com.personalagent.domain.agent.AnswerPhraser
 import com.personalagent.domain.lifegraph.*
 import com.personalagent.domain.privacy.*
@@ -62,18 +66,35 @@ object StorageModule {
 
     @Provides
     @Singleton
+    fun conversationStore(db: PersonalAgentDatabase, clock: Clock): AgentConversationRepository =
+        RoomAgentConversationRepository(db, clock)
+
+    @Provides
+    @Singleton
     fun agent(
-        db: PersonalAgentDatabase,
+        messages: AgentConversationRepository,
         intelligence: IntelligenceRepository,
         clock: Clock,
         phraser: AnswerPhraser,
     ): AgentConversation =
-        AgentConversation(
-            RoomAgentConversationRepository(db, clock),
-            intelligence,
+        AgentConversation(messages, intelligence, clock, sample = false, phraser = phraser)
+
+    /** On-device notifications for personal memory; posts nothing until the user opts in. */
+    @Provides
+    @Singleton
+    fun agentNotifications(
+        @ApplicationContext context: Context,
+        agent: AgentConversation,
+        messages: AgentConversationRepository,
+        prefs: AgentNotificationPrefs,
+        clock: Clock,
+    ): AgentNotifications =
+        AgentNotifications(
+            agent,
+            messages,
+            prefs.personal,
+            AgentNotificationPoster(context, sample = false),
             clock,
-            sample = false,
-            phraser = phraser,
         )
 
     @Provides

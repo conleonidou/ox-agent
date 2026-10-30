@@ -71,6 +71,29 @@ class HabitWorkerTest {
                 Clock.systemUTC(),
                 sample = false,
             )
+
+        /** Off: posting is a no-op that still runs the real AgentNotifications path. */
+        val notifications =
+            AgentNotifications(
+                conversation,
+                object : AgentConversationRepository {
+                    override fun observe() = MutableStateFlow(emptyList<AgentMessage>())
+
+                    override suspend fun append(drafts: List<AgentMessageDraft>) = Unit
+
+                    override suspend fun unnotified(
+                        kinds: Set<AgentMessageKind>,
+                        since: java.time.Instant,
+                    ) = emptyList<AgentMessage>()
+
+                    override suspend fun markNotified(id: String) = Unit
+
+                    override suspend fun recent(limit: Int) = emptyList<AgentMessage>()
+                },
+                { null },
+                { _, _ -> error("nothing to show") },
+                Clock.systemUTC(),
+            )
     }
 
     private fun worker(
@@ -81,7 +104,12 @@ class HabitWorkerTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         return TestListenableWorkerBuilder<HabitRecomputeWorker>(context)
             .setWorkerFactory(
-                HabitWorkerFactory(Provider { fake }, Provider { agent.conversation })
+                HabitWorkerFactory(
+                    Provider { fake },
+                    Provider { agent.conversation },
+                    Provider { agent.notifications },
+                    Provider { error("sample unused") },
+                )
             )
             .setInputData(data)
             .build()
