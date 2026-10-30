@@ -56,7 +56,9 @@ class MainActivity : ComponentActivity() {
 
     /** Validates first, so the system permission prompt only appears for a usable number. */
     private fun enableSms(number: String) {
-        if (PhoneNumbers.normalize(number) == null) {
+        if (!SmsPermissions.supported(this)) {
+            intelligence.smsUnavailable("This device can't send or receive texts.")
+        } else if (PhoneNumbers.normalize(number) == null) {
             intelligence.smsUnavailable("Enter your own phone number, for example +357 99 123456.")
         } else if (SmsPermissions.granted(this)) {
             intelligence.enableSms(number)

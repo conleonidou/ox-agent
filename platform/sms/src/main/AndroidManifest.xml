@@ -2,6 +2,8 @@
     <!-- PR-015: two-way SMS with the user's own opted-in number. Runtime permissions, off by default. -->
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!-- Texts are optional: devices without telephony install and work without them. -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <application>
         <receiver android:name="com.personalagent.platform.sms.AgentSmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
             <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED" /></intent-filter>

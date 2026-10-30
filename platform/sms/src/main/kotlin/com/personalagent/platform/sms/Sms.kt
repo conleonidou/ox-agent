@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Telephony
 import android.telephony.SmsManager
 import com.personalagent.domain.agent.SmsSender
@@ -26,6 +27,12 @@ interface SmsRuntimeOwner {
 
 object SmsPermissions {
     val REQUIRED = arrayOf(Manifest.permission.SEND_SMS, Manifest.permission.RECEIVE_SMS)
+
+    fun supported(context: Context): Boolean =
+        context.packageManager.hasSystemFeature(
+            if (Build.VERSION.SDK_INT >= 33) PackageManager.FEATURE_TELEPHONY_MESSAGING
+            else PackageManager.FEATURE_TELEPHONY
+        )
 
     fun granted(context: Context): Boolean =
         REQUIRED.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
