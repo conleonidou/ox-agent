@@ -1,169 +1,166 @@
-# OX Agent for iPhone — architecture plan (proposal)
+# OX Agent for iPhone: React Native architecture plan
 
-Status: **proposal, for the owner's approval**. Nothing here is implemented. It refines RFC v0.4 for a second platform and must not weaken any guardrail in `AGENTS.md`. Approving it is the explicit architecture decision that guardrail 11 requires for the language and code-sharing choice.
+Status: **direction approved by the owner on 31 October 2026**:
 
-## 1. Goal
+> Do the full React Native for iOS development, keep the Android MVP as Lessons Learned.
 
-Run OX Agent on the owner's iPhone, installed directly from Xcode or TestFlight without App Store publication. It should keep the same privacy model as Android:
+This document turns that decision into a buildable plan. Slices start only after the owner approves this plan in PR #9. It refines RFC v0.4 for iOS and must not weaken any privacy guardrail. Guardrail 11 is amended in `AGENTS.md` in the same PR.
 
-- personal intelligence stays on the device;
-- deterministic logic is authoritative;
-- the model is optional and advisory;
-- every egress goes through the Privacy Gate.
+## 1. Decision
 
-## 2. Constraints carried over from Android
+- **iPhone app:** React Native with **Expo**, written in **TypeScript (strict)**, in a new top-level `mobile/` directory of this repository.
+- **Shared code:** UI and the deterministic core are both TypeScript. The Kotlin core is **ported, not shared**.
+- **Android MVP:** the Kotlin app (PR-001 to PR-016) is **frozen as the reference implementation** and summarised in [Android MVP lessons learned](android-mvp-lessons-learned.md).
+  - It receives only security or build fixes.
+  - Its tests become **golden fixtures** that the TypeScript port must reproduce exactly.
+- **Native code:** Swift, only through **Expo Modules**, and only for platform capabilities JavaScript cannot reach: App Intents, Foundation Models, crypto.
+- **Still forbidden:** Rust, C++, JNI and UniFFI.
+- **Android React Native build:** not a goal now. The design keeps it possible later.
 
-| Guardrail | Consequence on iOS |
+## 2. Guardrails, restated for React Native
+
+| Guardrail | How the React Native app satisfies it |
 | --- | --- |
-| 1 Local-first | No server, no cloud sync of the Life Graph, no aggregator that receives transactions. |
-| 2 Deterministic first | Parsing, merchant resolution, habits, negative events, campaigns and privacy stay deterministic, and ideally the **same code** as Android. |
-| 3–4 Gate is the authority | The same typed Privacy Gate, with the same deny-by-default matrix and the same tests. |
-| 5 No hidden networking | iOS has no install-time internet permission. CI must still reject networking code outside reviewed modules. |
-| 6–8 Provenance, uncertainty, deletion | Same storage model: observations, derived records, provenance edges, cascading deletion. |
-| 11 Language | **This document is the decision point** (section 5). |
-| 12 Optional model | Apple Foundation Models behind the existing `ModelRouter` and `TextModel` contract, with deterministic fallback. |
-| 13 Credentials outside models | Keychain and Secure Enclave keys held by platform code, never passed to the model. |
+| 1 Local-first | No backend, accounts, cloud sync, crash reporting or analytics SDK. The Life Graph lives in on-device SQLite. |
+| 2 Deterministic first | Parsing, resolution, habits, negative events, campaigns, the gate and the composer are pure TypeScript in `mobile/src/core`, with no React and no I/O. |
+| 3–4 Gate is the authority | A TypeScript port of the typed Privacy Gate, with the same enums, deny-by-default order and **exhaustive matrix tests**, checked against Kotlin-generated decisions. |
+| 5 No hidden networking | iOS has no install-time internet permission, so this is enforced in code and CI (section 7). **Expo over-the-air updates are disabled**, because they are server-supplied code. No `fetch`, `XMLHttpRequest` or `WebSocket` outside a reviewed module, and none exists today. |
+| 6–8 Provenance, uncertainty, deletion | The same schema shape: observations, derived records, provenance edges, cascading deletion and tombstones. Ported repository and migration tests. |
+| 9 Campaign DSL | A port of the typed DSL with the strict decoder, malicious-rule tests and fuzz loop. |
+| 10 Consent | The same purpose-, destination- and payload-bound consent model. |
+| 12 Optional model | `ModelRouter` and `TextModel` in TypeScript. Apple Foundation Models through a Swift Expo module, **on-device only**, still gated, validated, with deterministic fallback. |
+| 13 Credentials outside models | Keys live in the Keychain and Secure Enclave, behind native code, and never reach JavaScript as raw keys or the model. |
 
-## 3. iOS platform realities
+## 3. iOS platform realities (unchanged from the earlier draft)
 
-### 3.1 Where purchases come from (the main difference)
+- **No notification reading.** iOS cannot read other apps' notifications.
+  - **Primary input:** a Shortcuts **"Wallet transaction"** automation (iOS 17+) calling an OX Agent **App Intent** with merchant, amount and card. It is local, Apple Pay only, and the user sets the automation up once with a guided screen.
+  - **Secondary input:** manual entry and the share sheet.
+  - **Rejected:** open banking (server and third party) and FinanceKit (effectively US-only).
+- **Model:** Apple Foundation Models on the iPhone itself, on iOS 26 Apple Intelligence devices. Private Cloud Compute is never used.
+- **Messaging:** local notifications with a text-input reply, as in PR-016. Lock-screen content follows iOS **Show Previews**, matching the owner's PR-016 choice.
+- **Background:** iOS decides when the daily recompute and nudge check runs. App Intent invocations recompute immediately.
 
-Android observes **bank notifications** through `NotificationListenerService`. **iOS gives apps no way to read other apps' notifications**, so the core Android input does not port.
+## 4. Architecture
 
-| Source | Coverage | Local? | Verdict |
-| --- | --- | --- | --- |
-| **Shortcuts "Wallet transaction" automation** (iOS 17+) runs an OX Agent App Intent with merchant, amount and card | Apple Pay taps only, not physical card or online use | Yes | **Primary source** |
-| Manual entry and share sheet (receipt text) | Anything the user enters | Yes | Secondary source |
-| FinanceKit | Apple Card, Apple Cash and Savings only; entitlement; effectively US-only | Yes | Not useful in Cyprus |
-| Open banking (PSD2) via an aggregator | Full bank coverage | **No**: server plus third party | Rejected (guardrails 1 and 5) |
+```
+mobile/                              Expo app (TypeScript strict, development builds only)
+  app/                               expo-router screens: Onboarding, Timeline, Relationship detail,
+                                     Agent chat, Privacy Center, Wallet setup
+  src/core/                          PURE deterministic core: no React, no I/O, no Date.now()
+    model/                           Observation, Merchant, MerchantEvent, Relationship, NegativeEvent
+    privacy/                         EgressRequest, EgressDecision, DeterministicPrivacyGate, AuditedPrivacyGate
+    transactions/                    Wallet-intent validator (replaces the Android notification grammar)
+    merchants/                       Normalization + deterministic resolver (0.80 threshold unchanged)
+    habits/                          RelationshipEngine, NegativeEventEngine
+    offers/                          Campaign DSL, decoder, evaluator, LocalEvidence
+    agent/                           AgentComposer, AgentConversation, AgentNotifications
+    time.ts, money.ts                Injected Clock; integer minor units, decimal accumulation
+  src/data/                          SQLite repositories (expo-sqlite), migrations, GraphTransactions
+  src/platform/                      Adapters to native modules and Expo APIs (notifications, secure storage)
+  modules/
+    ox-wallet-intent/                Swift: App Intent "Record Apple Pay purchase" → app storage
+    ox-foundation-models/            Swift: LanguageModelSession, on-device only → TextModel
+    ox-crypto/                       Swift: CryptoKit AES-GCM + Keychain key (SummaryCipher)
+  test/golden/                       JSON fixtures exported from the Kotlin reference
+```
 
-Consequences:
+Rules:
 
-- **New signal source.** The App Intent receives structured fields, not notification text. It adds `SignalSource.WALLET_SHORTCUT`, and a deterministic validator replaces the notification grammar. Unresolved merchants go to the existing resolver and stay unresolved when ambiguous (guardrail 7).
-- **Automation setup is manual.** iOS does not let an app create the automation itself. The user creates it once; we can provide a shared Shortcut and a guided setup screen.
-- **Coverage is narrower than Android.** Routines show up only for merchants paid with Apple Pay. The UI must say so rather than imply full coverage.
+- **The core is pure.** `src/core` imports nothing from React, Expo, `src/data` or `src/platform`. Time and IDs are injected. Lint enforces this, mirroring the Kotlin `domain:*` boundary.
+- **Numbers.** Amounts are integer minor units. Scores and averages use the same decimal-accumulation approach the Kotlin code adopted after PR-009's 0.79999… boundary bug. Thresholds are never "fixed" by lowering them.
+- **Storage.**
+  - **SQLite via `expo-sqlite`.** The schema mirrors Room v5: observations with tombstones, merchants and aliases, events, relationships and features, derived records, provenance edges with cascading delete, negative events, lead consents, egress audit and agent messages.
+  - **Migrations** are explicit and versioned, with no destructive fallback.
+  - **The file** gets Data Protection `completeUntilFirstUserAuthentication` and is excluded from iCloud backup.
+- **Navigation and UI** follow the `vercel-react-native-skills` guidance:
+  - native stack and tabs (`expo-router`);
+  - FlashList for every list;
+  - `Pressable`;
+  - native menus and modals;
+  - `expo-image`;
+  - Reanimated animations on transform and opacity only;
+  - safe-area `contentInsetAdjustmentBehavior`;
+  - no falsy `&&` rendering;
+  - text always inside `<Text>`.
+- **Debug model access.** The simulator and debug builds may use the on-device Foundation Models module. No loopback `fm serve` path is needed on iOS.
 
-### 3.2 Model
+## 5. Parity with the Android reference
 
-**Apple Foundation Models** run on the device itself: iOS 26 on Apple Intelligence devices, iPhone 15 Pro and newer. This is the same model the owner already runs with `fm serve` on the Mac. On iPhone no network hop is needed, so the debug loopback exception does not apply.
+1. **Export.** A Kotlin export task in the frozen Android project (JVM tests, no app changes) writes **golden fixtures** to `mobile/test/golden/`:
+   - parser and validator cases;
+   - merchant normalization and resolution;
+   - relationship features and states;
+   - negative events;
+   - every Privacy Gate matrix decision;
+   - campaign decoder accept/reject reasons;
+   - composer output for the Coffee Lab fixture.
+2. **Check.** The TypeScript test suite (Jest) must reproduce every fixture exactly. CI fails on any difference.
+3. **Diverge deliberately.** Intentional divergences, such as Wallet input replacing notification parsing, are listed explicitly in the fixture manifest and reviewed.
 
-- The adapter calls only the on-device model. Private Cloud Compute is never used, matching the Android `system`-only pin.
-- It plugs in as a `TextModel` implemented in Swift and passed into the shared `ModelRouter`, which keeps the same Privacy Gate classification (`MODEL_PROVIDER`), validation, timeout and fallback.
-- Gate policy question for approval: an on-device model never leaves the phone. Keeping it classified as `MODEL_PROVIDER` (gated and audited) is the safer default and keeps one code path. Recommendation: **keep it gated**.
+## 6. Installing on the owner's iPhone
 
-### 3.3 Messaging the user
+Prerequisites on the Mac:
 
-This is the iOS counterpart of PR-016:
+- **Xcode** from the Mac App Store, with the iOS platform, then `sudo xcode-select -s /Applications/Xcode.app`. **Not installed yet:** only the Command Line Tools are present.
+- **CocoaPods** (installed by Expo prebuild tooling, or `brew install cocoapods`).
+- **A Node LTS release.** v23 is present; Expo recommends an even-numbered LTS.
 
-- local notifications (`UNUserNotificationCenter`);
-- a text-input reply action (`UNTextInputNotificationAction`);
-- **communication notifications** (the agent's name and avatar) via `INSendMessageIntent`, which needs the Communication Notifications capability and may require the paid developer program;
-- lock screen: iOS **Show Previews** (Always / When Unlocked / Never) plays the role of Android's sensitive-notifications setting, matching the owner's PR-016 decision to follow the phone's setting.
+Install routes:
 
-### 3.4 Background work
-
-`BGAppRefreshTask` runs the daily recomputation and nudge check **when iOS chooses**, typically about daily but not at a fixed time. App Intent invocations (new transactions) also trigger recomputation immediately.
-
-### 3.5 Storage and secrets
-
-- **Database:** SQLite through Room's Kotlin Multiplatform support (preferred, since it shares the schema, migrations and provenance transactions with Android) or SQLDelight. The file is protected with Data Protection class `completeUntilFirstUserAuthentication`.
-- **`SummaryCipher`:** AES-GCM via CryptoKit, with the key in the Keychain, matching Android Keystore semantics.
-- **Backups:** excluded from iCloud backup, matching `allowBackup=false` on Android.
-
-## 4. Installing without the App Store
-
-| Route | Cost | Install lasts | Notes |
-| --- | --- | --- | --- |
-| Xcode + free Apple ID (Personal Team) | Free | 7 days, then rebuild | Up to 3 apps; some capabilities unavailable (likely communication notifications) |
-| Apple Developer Program + Xcode or TestFlight | 99 USD/year | 1 year; TestFlight builds 90 days | All capabilities; over-the-air installs; internal testers need no review |
-
-Requirements:
-
-- a Mac with Xcode (available);
-- **Developer Mode** enabled on the iPhone (Settings › Privacy & Security);
-- an Apple Intelligence-capable iPhone for the model features. The app works without one; the summaries are simply absent.
-
-## 5. Code-sharing options (guardrail 11 decision)
-
-The deterministic core is about 2,400 lines of pure Kotlin in `core:model` and `domain:*`. Measured JVM-only dependencies:
-
-| Dependency | Used in | Multiplatform replacement |
+| Route | Cost | Install lasts |
 | --- | --- | --- |
-| `java.time` (`Instant`, `Clock`, `Duration`, zones, formatter) | model, lifegraph, transactions, habits, privacy, offers, agent | `kotlin.time` (`Instant`, `Clock`, `Duration`) plus `kotlinx-datetime` for zones |
-| `java.security.MessageDigest` (SHA-256) | transactions, privacy | A small `expect`/`actual` (CryptoKit on iOS) or a vetted multiplatform hash library |
-| `java.text.Normalizer` | transactions, merchantresolver | `expect`/`actual` (Foundation string folding on iOS) with shared golden tests |
-| `java.util.Locale` | transactions, merchantresolver, agent | Kotlin's locale-invariant `lowercase()`/`uppercase()` |
-| `java.util.UUID` | model, habits | `kotlin.uuid.Uuid` |
+| `npx expo run:ios --device` with a free Apple ID (Personal Team) | Free | 7 days, then rebuild |
+| EAS internal distribution or TestFlight with the Apple Developer Program | 99 USD/year | 1 year; TestFlight builds 90 days |
 
-### Options
+Notes:
 
-| | A. Kotlin Multiplatform core + SwiftUI | B. Swift rewrite | C. React Native / Expo | D. Rust core |
-| --- | --- | --- | --- | --- |
-| Single source of truth for deterministic rules | **Yes** | No (two copies) | Only if the core stays Kotlin or Rust underneath | Yes |
-| New language or runtime | None for the core; Swift for UI | Swift | TypeScript plus the JS runtime | Rust plus FFI (UniFFI) |
-| Guardrail 11 impact | Smallest (same language) | Medium | Large | Largest (explicitly deferred) |
-| Native iOS integrations (App Intents, notifications, Foundation Models, BGTask) | Native Swift | Native Swift | Native modules needed anyway | Native Swift |
-| Android impact | Domain modules become multiplatform; Android code unchanged | None | UI rewrite or two UIs | Core rewrite |
-| Test reuse | Existing JVM tests run against shared code | Must be ported | Partial | Must be ported |
-| Effort to first iPhone build | Medium | High | High | Highest |
+- **Expo Go cannot be used**, because of the custom native modules. The app runs as a **development build**.
+- **Developer Mode** must be on (Settings › Privacy & Security).
+- **Communication notifications and some App Intent features** may need the paid program.
 
-**Recommendation: A, Kotlin Multiplatform for `core:model` and `domain:*`, with a SwiftUI app.**
+## 7. CI and repository checks
 
-- **One implementation** of the Privacy Gate, habits, provenance rules and agent composer is the strongest privacy guarantee. Two copies drift, and a drifted gate is a security bug.
-- **It keeps Kotlin**, so guardrail 11 changes the least. The JNI, UniFFI, C++ and Rust bans are untouched, because Kotlin/Native needs none of them.
-- **iOS-only capabilities** stay in idiomatic Swift, behind the existing ports: `TextModel`, `MessagePoster`, `SummaryCipher`, repositories.
+- **`ios.yml` on macOS:**
+  - `tsc --noEmit`;
+  - ESLint, including core-purity import rules;
+  - Jest, including golden parity;
+  - `expo prebuild` and an `xcodebuild` simulator build;
+  - Swift module unit tests.
+- **`scripts/check_mobile.py`,** run on every PR:
+  - **Rejects dependencies:** analytics, crash reporting, ads or remote config (Firebase, Sentry, Amplitude, Segment, …), `expo-updates` (or requires `updates.enabled=false`), and HTTP clients (axios, …).
+  - **Rejects network code:** `fetch(`, `XMLHttpRequest`, `WebSocket` or `URLSession` outside an explicitly reviewed module (none exists).
+  - **Rejects remote code:** `eval` or dynamic remote code loading.
+  - **Requires** a lockfile and pinned dependency versions.
+  - **Requires** App Transport Security without arbitrary loads.
+- **Existing Android CI** keeps running unchanged on the frozen app.
 
-**React Native / Expo** (option C) would give one TypeScript UI for both platforms, and the `vercel-react-native-skills` guidance would then apply. But the trusted core would still have to live in Kotlin or Rust underneath, through native modules. It adds a JavaScript runtime and a third language, and it would mean rewriting the existing Compose UI. It is not recommended now; it could be revisited if UI duplication becomes the main cost.
+## 8. Delivery slices (each its own PR, reviewed like PR-010 to PR-016)
 
-## 6. Proposed structure (option A)
+| Slice | Content | Done when |
+| --- | --- | --- |
+| **RN-0** | Expo app scaffold in `mobile/` (TypeScript strict, expo-router, development build), `check_mobile.py`, the `ios.yml` workflow, OTA updates disabled | CI green; app launches in the iOS simulator |
+| **RN-1** | Pure core: model, injected clock and IDs, **Privacy Gate** with exhaustive matrix and golden parity | Every Kotlin gate decision reproduced |
+| **RN-2** | Merchant normalization and resolver, relationship and negative-event engines, Coffee Lab fixture | Golden parity for features, states and negative events |
+| **RN-3** | SQLite storage: schema, migrations, provenance, cascading deletion, audit, `ox-crypto` module | Repository contract tests ported and passing |
+| **RN-4** | UI: timeline, relationship detail with explanations, sample mode, Privacy Center | Sample visible on the owner's iPhone |
+| **RN-5** | Agent: composer, conversation, chat screen, local notifications with inline reply | The PR-014 and PR-016 behaviors reproduced |
+| **RN-6** | `ox-wallet-intent` App Intent, Wallet automation setup, `WALLET_SHORTCUT` validator | A real Apple Pay purchase becomes an observation |
+| **RN-7** | `ox-foundation-models` module behind `ModelRouter`, gated and validated | Summaries and answers from the on-device model; fallback without it |
+| Later | Campaign DSL port, lead preview, React Native Android build if wanted | Each separately approved |
 
-```
-shared (Kotlin Multiplatform: android, iosArm64, iosSimulatorArm64)
-  core:model, domain:lifegraph, domain:privacy, domain:offers,
-  domain:habits, domain:merchantresolver, domain:agent
-  domain:transactions → Android notification grammar stays androidMain;
-                        the shared parts (normalization, hashing) move to commonMain
-  core:database (Room KMP) → shared schema, migrations, GraphTransactions
+## 9. Decisions still needed from the owner
 
-android (unchanged UI and platform code)
-  app, feature:*, platform:notifications, platform:genai, core:security
+1. **Approve this plan** and the guardrail 11 amendment in this PR.
+2. **Install Xcode**, which only the owner can do (App Store sign-in).
+3. **Signing route:** free Apple ID (7-day installs) first, or the Apple Developer Program now.
+4. **Apple Pay Shortcuts automation** as the primary input, accepting Apple Pay-only coverage.
+5. **Keep the on-device model gated** by the Privacy Gate (recommended).
 
-ios (new Xcode project, SwiftUI)
-  OXAgent app        → screens equivalent to the timeline, relationship detail, chat, Privacy Center
-  WalletIntent       → App Intent "Record Apple Pay purchase" (Shortcuts automation)
-  FoundationModels   → TextModel implementation (on-device only)
-  Notifications      → MessagePoster with communication notifications and reply
-  Security           → SummaryCipher (CryptoKit + Keychain)
-  Background         → BGAppRefreshTask → recompute → AgentNotifications.postPending()
-```
+## 10. Risks
 
-## 7. Delivery slices (each its own PR, reviewed like PR-010 to PR-016)
-
-1. **iOS-0: multiplatform core, no iOS UI.** Convert `core:model` and `domain:*` to Kotlin Multiplatform, replace the JVM-only APIs listed above, and keep every existing test green on the JVM. Add `iosSimulatorArm64` compilation and run the shared tests on a macOS CI runner. The Android app must behave identically, with no schema change.
-2. **iOS-1: SwiftUI shell plus sample.** An Xcode project consuming the shared framework, showing the Coffee Lab fixture through the shared pipeline: timeline, relationship detail, explanations. Installed on the owner's iPhone with a free Apple ID.
-3. **iOS-2: storage.** Room Kotlin Multiplatform (or SQLDelight) on iOS with the same schema and migrations, Data Protection, CryptoKit `SummaryCipher`, and deletion propagation tests on the iOS simulator.
-4. **iOS-3: Apple Pay input.** The App Intent, the `WALLET_SHORTCUT` source and validator, guided automation setup, and honest coverage messaging.
-5. **iOS-4: on-device model.** A Foundation Models `TextModel` (on-device only), gated and validated as on Android.
-6. **iOS-5: agent messaging.** Local communication notifications with inline reply, and `BGAppRefreshTask` scheduling.
-
-CI additions:
-
-- a macOS job for shared iOS tests and the Xcode build;
-- checks that reject networking frameworks (`URLSession`, `Network`) outside reviewed iOS modules, mirroring `checkRepository`.
-
-## 8. Decisions requested from the owner
-
-1. **Approve option A** (Kotlin Multiplatform core plus SwiftUI) as the guardrail 11 decision, or choose B, C or D.
-2. **Approve the Apple Pay Shortcuts automation** as the primary iOS input, accepting Apple Pay-only coverage. Open banking stays out because it would need a server and a third party.
-3. **Keep the on-device model gated** by the Privacy Gate (recommended), or treat it as local processing.
-4. **Signing route:** start with the free Personal Team (7-day installs), or join the Apple Developer Program for TestFlight and communication notifications.
-5. **Order:** start iOS-0 now, or after PR-016 merges and real Cyprus bank sources are validated on Android.
-
-## 9. Risks and open questions
-
-- **Kotlin/Native and Room KMP maturity.** Build times and Room's iOS support need a spike in iOS-0 and iOS-2. SQLDelight is the fallback.
-- **The `Normalizer` replacement** must give identical merchant normalization on both platforms. Shared golden tests are required before iOS-3.
-- **Apple Pay-only coverage** may make routines look sparser than on Android. The confidence thresholds must not be lowered to compensate (guardrail 7).
-- **Background timing** is less predictable than WorkManager, so nudges may arrive later than on Android.
-- **Free provisioning** expires every 7 days, and some capabilities need the paid program.
-- **macOS CI** costs more than Linux runners.
+- **Port fidelity of security-critical rules.** Mitigated by golden fixtures for every gate decision and engine output, but subtle drift (floating point, Unicode normalization, time zones) remains the top risk.
+- **Supply chain.** The JavaScript dependency tree is large. Mitigated by the allowlist mindset in `check_mobile.py`, the lockfile, pinned versions and no OTA updates.
+- **Expo and Apple feature coverage.** App Intents and Foundation Models need custom Swift modules, and some capabilities need the paid program.
+- **Apple Pay-only coverage and iOS background timing.** Routines may look sparser, and nudges may arrive later than on Android. Thresholds must not be lowered to compensate.
+- **Two codebases during transition.** The Android MVP is frozen, not maintained in parallel, which limits the drift risk to the golden fixtures.
