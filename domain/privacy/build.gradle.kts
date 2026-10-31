@@ -6,3 +6,5 @@ dependencies {
 }
 
 dependencies { api(libs.coroutines.core) }
+
+dependencies { testImplementation(project(":core:testing")) }

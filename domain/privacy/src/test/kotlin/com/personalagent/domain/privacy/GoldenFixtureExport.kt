@@ -1,21 +1,19 @@
 package com.personalagent.domain.privacy
 
+import com.personalagent.core.testing.GoldenFixtures
 import com.personalagent.domain.privacy.DestinationClass.*
 import com.personalagent.domain.privacy.EgressPurpose.*
 import com.personalagent.domain.privacy.PayloadClass.*
-import java.io.File
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
-import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
  * Golden fixtures for the React Native port (docs/ios-architecture-plan.md, section 5). The Kotlin
  * gate is the reference: the TypeScript gate must reproduce every decision in
- * mobile/test/golden/privacy-gate.json. Regenerate with `OX_EXPORT_GOLDEN=1`; otherwise this test
- * fails when the committed fixture no longer matches the Kotlin gate.
+ * mobile/test/golden/privacy-gate.json (see GoldenFixtures for regeneration and drift checks).
  */
 class GoldenFixtureExport {
     private val now = Instant.parse("2026-10-29T10:00:00Z")
@@ -111,7 +109,7 @@ class GoldenFixtureExport {
             is EgressDecision.Deny -> "DENY"
         }
 
-    private fun generate(): String {
+    private fun generate(): Map<String, Any?> {
         val built =
             gates.map { (_, protocols, age) -> DeterministicPrivacyGate(clock, protocols, age) }
         val cases = mutableListOf<List<Any?>>()
@@ -222,49 +220,11 @@ class GoldenFixtureExport {
                 "cases" to cases,
                 "proposals" to proposalRows,
             )
-        return json(doc, 0) + "\n"
+        return doc
     }
-
-    /**
-     * Minimal deterministic JSON writer: one case per line keeps diffs reviewable. Cases store enum
-     * indices (see "enums" and "caseFields") to keep the fixture small.
-     */
-    private fun json(v: Any?, depth: Int): String =
-        when (v) {
-            null -> "null"
-            is String ->
-                "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
-            is Boolean,
-            is Int,
-            is Long -> v.toString()
-            is Map<*, *> -> {
-                val pad = "  ".repeat(depth + 1)
-                v.entries.joinToString(",\n", "{\n", "\n" + "  ".repeat(depth) + "}") {
-                    pad + json(it.key, 0) + ": " + json(it.value, depth + 1)
-                }
-            }
-            is List<*> ->
-                if (v.all { it is List<*> }) {
-                    val pad = "  ".repeat(depth + 1)
-                    v.joinToString(",\n", "[\n", "\n" + "  ".repeat(depth) + "]") {
-                        pad + json(it, 0)
-                    }
-                } else v.joinToString(", ", "[", "]") { json(it, 0) }
-            else -> error("Unsupported ${v::class}")
-        }
 
     @Test
     fun goldenFixtureMatchesTheKotlinGate() {
-        val file = File("../../mobile/test/golden/privacy-gate.json")
-        val generated = generate()
-        if (System.getenv("OX_EXPORT_GOLDEN") == "1") {
-            file.parentFile.mkdirs()
-            file.writeText(generated)
-        }
-        assertEquals(
-            "mobile/test/golden/privacy-gate.json is stale; regenerate with OX_EXPORT_GOLDEN=1",
-            generated,
-            file.readText(),
-        )
+        GoldenFixtures.check("privacy-gate.json", generate())
     }
 }
