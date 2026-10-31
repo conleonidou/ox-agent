@@ -70,6 +70,16 @@ class ResolverGoldenExport {
             "--Coffee--Lab--",
             "123 456",
             "A".repeat(512),
+            // Java's `$` also matches before a final line terminator; the TypeScript port must too.
+            "Coffee Lab TERM #12\u0085",
+            "Coffee Lab STORE #7\u2028",
+            "Coffee Lab TERM #12\r\n",
+            "Coffee Lab TERM #12 \u0085x",
+            // Java's regex `\s` is ASCII-only; JavaScript's also matches U+FEFF and U+00A0.
+            "PAYPAL﻿*Coffee Lab",
+            "SQ * Blue Kite",
+            "Coffee Lab﻿TERM #1",
+            "Coffee Lab TERM #1",
         )
 
     private val alphabet: List<String> =
