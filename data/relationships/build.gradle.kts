@@ -21,6 +21,7 @@ dependencies {
     api(project(":domain:agent"))
     testImplementation(project(":data:observations"))
     testImplementation(project(":data:merchants"))
+    testImplementation(project(":core:testing"))
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.coroutines.test)
