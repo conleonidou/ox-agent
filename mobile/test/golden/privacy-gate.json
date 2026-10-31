@@ -12,108 +12,111 @@
     "scopes": ["LOCAL_PREVIEW", "EXACT_DELIVERY"],
     "decisions": ["ALLOW", "ASK_USER", "DENY"]
   },
-  "gates": [{
-  "name": "production",
-  "protocols": [
-
+  "gates": [
+    {
+      "name": "production",
+      "protocols": [],
+      "maxConsentAgeMillis": 900000
+    },
+    {
+      "name": "all",
+      "protocols": ["ANONYMOUS_CAMPAIGN_ELIGIBILITY_V1", "LOCAL_MODEL_EXPLANATION_V1", "OFFER_ACTIVATION_V1", "PRIVACY_SAFE_METRIC_V1", "REVIEWED_SUMMARY_DELIVERY_V1"],
+      "maxConsentAgeMillis": 900000
+    },
+    {
+      "name": "explanation",
+      "protocols": ["LOCAL_MODEL_EXPLANATION_V1"],
+      "maxConsentAgeMillis": 900000
+    },
+    {
+      "name": "strict",
+      "protocols": ["ANONYMOUS_CAMPAIGN_ELIGIBILITY_V1", "LOCAL_MODEL_EXPLANATION_V1", "OFFER_ACTIVATION_V1", "PRIVACY_SAFE_METRIC_V1", "REVIEWED_SUMMARY_DELIVERY_V1"],
+      "maxConsentAgeMillis": 0
+    }
   ],
-  "maxConsentAgeMillis": 900000
-}, {
-  "name": "all",
-  "protocols": ["ANONYMOUS_CAMPAIGN_ELIGIBILITY_V1", "LOCAL_MODEL_EXPLANATION_V1", "OFFER_ACTIVATION_V1", "PRIVACY_SAFE_METRIC_V1", "REVIEWED_SUMMARY_DELIVERY_V1"],
-  "maxConsentAgeMillis": 900000
-}, {
-  "name": "explanation",
-  "protocols": ["LOCAL_MODEL_EXPLANATION_V1"],
-  "maxConsentAgeMillis": 900000
-}, {
-  "name": "strict",
-  "protocols": ["ANONYMOUS_CAMPAIGN_ELIGIBILITY_V1", "LOCAL_MODEL_EXPLANATION_V1", "OFFER_ACTIVATION_V1", "PRIVACY_SAFE_METRIC_V1", "REVIEWED_SUMMARY_DELIVERY_V1"],
-  "maxConsentAgeMillis": 0
-}],
   "campaigns": [null, "campaign-1", "bad id"],
   "digests": [null, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],
   "consents": [null, {
-  "receiptId": "receipt",
-  "scope": "EXACT_DELIVERY",
-  "purpose": "MERCHANT_DELIVERY",
-  "destination": "MERCHANT",
-  "payloadClass": "REVIEWED_SUMMARY",
-  "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "campaignId": null,
-  "grantedAtMillis": 1793267940000,
-  "revokedAtMillis": null
-}, {
-  "receiptId": "receipt",
-  "scope": "EXACT_DELIVERY",
-  "purpose": "MERCHANT_DELIVERY",
-  "destination": "MERCHANT",
-  "payloadClass": "REVIEWED_SUMMARY",
-  "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "campaignId": null,
-  "grantedAtMillis": 1793267100000,
-  "revokedAtMillis": null
-}, {
-  "receiptId": "receipt",
-  "scope": "EXACT_DELIVERY",
-  "purpose": "MERCHANT_DELIVERY",
-  "destination": "MERCHANT",
-  "payloadClass": "REVIEWED_SUMMARY",
-  "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "campaignId": null,
-  "grantedAtMillis": 1793267099999,
-  "revokedAtMillis": null
-}, {
-  "receiptId": "receipt",
-  "scope": "EXACT_DELIVERY",
-  "purpose": "MERCHANT_DELIVERY",
-  "destination": "MERCHANT",
-  "payloadClass": "REVIEWED_SUMMARY",
-  "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "campaignId": null,
-  "grantedAtMillis": 1793268001000,
-  "revokedAtMillis": null
-}, {
-  "receiptId": "receipt",
-  "scope": "EXACT_DELIVERY",
-  "purpose": "MERCHANT_DELIVERY",
-  "destination": "MERCHANT",
-  "payloadClass": "REVIEWED_SUMMARY",
-  "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "campaignId": null,
-  "grantedAtMillis": 1793267940000,
-  "revokedAtMillis": 1793268000000
-}, {
-  "receiptId": "receipt",
-  "scope": "EXACT_DELIVERY",
-  "purpose": "MERCHANT_DELIVERY",
-  "destination": "MERCHANT",
-  "payloadClass": "REVIEWED_SUMMARY",
-  "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "campaignId": null,
-  "grantedAtMillis": 1793267940000,
-  "revokedAtMillis": null
-}, {
-  "receiptId": "receipt",
-  "scope": "EXACT_DELIVERY",
-  "purpose": "MERCHANT_DELIVERY",
-  "destination": "MERCHANT",
-  "payloadClass": "REVIEWED_SUMMARY",
-  "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "campaignId": "campaign-1",
-  "grantedAtMillis": 1793267940000,
-  "revokedAtMillis": null
-}, {
-  "receiptId": "receipt",
-  "scope": "LOCAL_PREVIEW",
-  "purpose": "LOCAL_PREVIEW",
-  "destination": "LOCAL_ONLY",
-  "payloadClass": "REVIEWED_SUMMARY",
-  "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "campaignId": null,
-  "grantedAtMillis": 1793267940000,
-  "revokedAtMillis": null
-}],
+      "receiptId": "receipt",
+      "scope": "EXACT_DELIVERY",
+      "purpose": "MERCHANT_DELIVERY",
+      "destination": "MERCHANT",
+      "payloadClass": "REVIEWED_SUMMARY",
+      "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "campaignId": null,
+      "grantedAtMillis": 1793267940000,
+      "revokedAtMillis": null
+    }, {
+      "receiptId": "receipt",
+      "scope": "EXACT_DELIVERY",
+      "purpose": "MERCHANT_DELIVERY",
+      "destination": "MERCHANT",
+      "payloadClass": "REVIEWED_SUMMARY",
+      "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "campaignId": null,
+      "grantedAtMillis": 1793267100000,
+      "revokedAtMillis": null
+    }, {
+      "receiptId": "receipt",
+      "scope": "EXACT_DELIVERY",
+      "purpose": "MERCHANT_DELIVERY",
+      "destination": "MERCHANT",
+      "payloadClass": "REVIEWED_SUMMARY",
+      "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "campaignId": null,
+      "grantedAtMillis": 1793267099999,
+      "revokedAtMillis": null
+    }, {
+      "receiptId": "receipt",
+      "scope": "EXACT_DELIVERY",
+      "purpose": "MERCHANT_DELIVERY",
+      "destination": "MERCHANT",
+      "payloadClass": "REVIEWED_SUMMARY",
+      "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "campaignId": null,
+      "grantedAtMillis": 1793268001000,
+      "revokedAtMillis": null
+    }, {
+      "receiptId": "receipt",
+      "scope": "EXACT_DELIVERY",
+      "purpose": "MERCHANT_DELIVERY",
+      "destination": "MERCHANT",
+      "payloadClass": "REVIEWED_SUMMARY",
+      "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "campaignId": null,
+      "grantedAtMillis": 1793267940000,
+      "revokedAtMillis": 1793268000000
+    }, {
+      "receiptId": "receipt",
+      "scope": "EXACT_DELIVERY",
+      "purpose": "MERCHANT_DELIVERY",
+      "destination": "MERCHANT",
+      "payloadClass": "REVIEWED_SUMMARY",
+      "payloadDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "campaignId": null,
+      "grantedAtMillis": 1793267940000,
+      "revokedAtMillis": null
+    }, {
+      "receiptId": "receipt",
+      "scope": "EXACT_DELIVERY",
+      "purpose": "MERCHANT_DELIVERY",
+      "destination": "MERCHANT",
+      "payloadClass": "REVIEWED_SUMMARY",
+      "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "campaignId": "campaign-1",
+      "grantedAtMillis": 1793267940000,
+      "revokedAtMillis": null
+    }, {
+      "receiptId": "receipt",
+      "scope": "LOCAL_PREVIEW",
+      "purpose": "LOCAL_PREVIEW",
+      "destination": "LOCAL_ONLY",
+      "payloadClass": "REVIEWED_SUMMARY",
+      "payloadDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "campaignId": null,
+      "grantedAtMillis": 1793267940000,
+      "revokedAtMillis": null
+    }],
   "caseFields": ["gate", "purpose", "destination", "payload", "campaign", "userInitiated", "digest", "consent", "decision", "reason"],
   "cases": [
     [0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
