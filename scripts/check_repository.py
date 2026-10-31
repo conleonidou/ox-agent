@@ -16,7 +16,10 @@ MODEL_DEBUG = ('platform', 'genai', 'src', 'debug')
 LOOPBACK = 'http://127.0.0.1:1976/'
 errors = []
 for path in root.rglob('*'):
-    if not path.is_file() or any(p in {'.git', '.gradle', '.kotlin', 'build', '.idea'} for p in path.parts):
+    if not path.is_file() or any(p in {'.git', '.gradle', '.kotlin', 'build', '.idea', 'node_modules'} for p in path.parts):
+        continue
+    # Generated native projects of the React Native app (git-ignored; see check_mobile.py).
+    if path.relative_to(root).parts[:2] in {('mobile', 'ios'), ('mobile', 'android'), ('mobile', '.expo')}:
         continue
     if path.name == 'local.properties' or path.suffix not in {'.kt', '.kts', '.xml', '.json', '.toml', '.md', '.yml', '.properties'}:
         continue
