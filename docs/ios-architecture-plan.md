@@ -142,7 +142,8 @@ Notes:
 | **RN-0** | Expo app scaffold in `mobile/` (TypeScript strict, expo-router, development build), `check_mobile.py`, the `ios.yml` workflow, OTA updates disabled | CI green; app launches in the iOS simulator |
 | **RN-1** | Pure core: model, injected clock and IDs, **Privacy Gate** with exhaustive matrix and golden parity | Every Kotlin gate decision reproduced |
 | **RN-2** | Merchant normalization and resolver, relationship and negative-event engines, Coffee Lab fixture | Golden parity for features, states and negative events |
-| **RN-3** | SQLite storage: schema, migrations, provenance, cascading deletion, audit, `ox-crypto` module | Repository contract tests ported and passing |
+| **RN-3** | SQLite storage: schema, migrations, provenance, cascading deletion, audit | Repository contract tests ported and passing; Room-recorded operation log reproduced |
+| **RN-3b** | Native storage module: exclude the Life Graph file from iCloud backup; `ox-crypto` (CryptoKit AES-GCM, Keychain key) for lead-consent ciphertext | Verified on device; must land before RN-6 brings real purchases |
 | **RN-4** | UI: timeline, relationship detail with explanations, sample mode, Privacy Center | Sample visible on the owner's iPhone |
 | **RN-5** | Agent: composer, conversation, chat screen, local notifications with inline reply | The PR-014 and PR-016 behaviors reproduced |
 | **RN-6** | `ox-wallet-intent` App Intent, Wallet automation setup, `WALLET_SHORTCUT` validator | A real Apple Pay purchase becomes an observation |

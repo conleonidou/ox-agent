@@ -21,6 +21,7 @@ export type Merchant = Readonly<{
   displayName: string;
   normalizedName: string;
   category: string | null;
+  externalRef?: string | null;
   resolutionConfidence: number;
   userConfirmed?: boolean;
 }>;
@@ -86,4 +87,97 @@ export type NegativeEvent = Readonly<{
 /** Confidence scores are finite and within [0, 1]. */
 export function requireConfidence(value: number): void {
   if (!Number.isFinite(value) || value < 0 || value > 1) throw new RangeError(`Invalid confidence ${value}`);
+}
+
+export const SIGNAL_SOURCES = ['SYNTHETIC', 'TRANSACTION_NOTIFICATION', 'USER_CONFIRMED'] as const;
+export type SignalSource = (typeof SIGNAL_SOURCES)[number];
+
+export const SENSITIVITIES = ['PUBLIC', 'PERSONAL', 'SENSITIVE'] as const;
+export type Sensitivity = (typeof SENSITIVITIES)[number];
+
+/** A normalized local signal. Raw text never enters storage; only normalized key/value pairs. */
+export type ObservationCandidate = Readonly<{
+  id: string;
+  source: SignalSource;
+  occurredAtMillis: number;
+  sourcePackage: string | null;
+  normalized: Readonly<Record<string, string>>;
+  confidence: number;
+  sensitivity: Sensitivity;
+}>;
+
+export type Observation = Readonly<{ candidate: ObservationCandidate; receivedAtMillis: number }>;
+
+// Validation mirrors the Kotlin constructors (core:model), which make invalid values unrepresentable.
+
+const MIN_INSTANT = -62_135_596_800_000; // 0001-01-01T00:00:00Z
+const MAX_INSTANT = 253_402_300_800_000; // +10000-01-01T00:00:00Z (exclusive)
+
+function require(condition: boolean, message = 'Invalid value'): void {
+  if (!condition) throw new RangeError(message);
+}
+
+/** Kotlin's String.isBlank(): empty or only Char.isWhitespace characters. */
+export function isBlank(value: string): boolean {
+  return /^[\p{Z}\t\n\x0B\f\r\x1C-\x1F]*$/u.test(value);
+}
+
+export function requireInstant(millis: number): void {
+  require(Number.isInteger(millis) && millis >= MIN_INSTANT && millis < MAX_INSTANT, `Invalid instant ${millis}`);
+}
+
+function requireIds(ids: readonly string[]): void {
+  require(ids.length > 0 && ids.every((id) => !isBlank(id)), 'Invalid observation IDs');
+}
+
+export function validateObservationCandidate(c: ObservationCandidate): void {
+  require(!isBlank(c.id) && SIGNAL_SOURCES.includes(c.source) && SENSITIVITIES.includes(c.sensitivity));
+  requireInstant(c.occurredAtMillis);
+  requireConfidence(c.confidence);
+}
+
+export function validateMerchant(m: Merchant): void {
+  require(!isBlank(m.id) && !isBlank(m.displayName) && !isBlank(m.normalizedName));
+  requireConfidence(m.resolutionConfidence);
+}
+
+export function validateAlias(a: MerchantAlias): void {
+  require(!isBlank(a.normalizedAlias) && !isBlank(a.merchantId) && Number.isInteger(a.version ?? 1) && (a.version ?? 1) > 0);
+}
+
+export function validateEvent(e: MerchantEvent): void {
+  require(!isBlank(e.id) && !isBlank(e.merchantId) && EVENT_TYPES.includes(e.eventType));
+  requireInstant(e.occurredAtMillis);
+  requireConfidence(e.confidence);
+  requireIds(e.observationIds);
+  const amount = e.amountMinor ?? null;
+  const currency = e.currency ?? null;
+  require((amount === null) === (currency === null));
+  require(amount === null || (Number.isSafeInteger(amount) && amount >= 0));
+  require(currency === null || /^[A-Z]{3}$/.test(currency));
+}
+
+export function validateRelationship(r: MerchantRelationship): void {
+  require(!isBlank(r.id) && !isBlank(r.merchantId));
+  [r.firstSeenAtMillis, r.lastSeenAtMillis, r.updatedAtMillis].forEach(requireInstant);
+  require(r.firstSeenAtMillis <= r.lastSeenAtMillis && r.updatedAtMillis >= r.lastSeenAtMillis);
+  requireConfidence(r.confidence);
+  requireIds(r.observationIds);
+  const f = r.features;
+  require(f.eventCount30d >= 0 && f.eventCount90d >= f.eventCount30d && f.eventCount365d >= f.eventCount90d);
+  require(f.medianIntervalHours === null || (Number.isFinite(f.medianIntervalHours) && f.medianIntervalHours > 0));
+  require(f.intervalMadHours === null || (Number.isFinite(f.intervalMadHours) && f.intervalMadHours >= 0));
+  require(f.dominantDayOfWeek === null || (Number.isInteger(f.dominantDayOfWeek) && f.dominantDayOfWeek >= 1 && f.dominantDayOfWeek <= 7));
+  requireConfidence(f.regularityScore);
+}
+
+export function validateNegativeEvent(n: NegativeEvent): void {
+  require(!isBlank(n.id) && !isBlank(n.merchantId));
+  requireInstant(n.expectedAtMillis);
+  requireInstant(n.evaluatedAtMillis);
+  require(n.expectedAtMillis <= n.evaluatedAtMillis);
+  require(Number.isFinite(n.expectedIntervalHours) && n.expectedIntervalHours > 0);
+  require(Number.isFinite(n.gapHours) && n.gapHours >= 0);
+  requireConfidence(n.confidence);
+  requireIds(n.observationIds);
 }
