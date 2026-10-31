@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Full-bleed white background: iOS applies its own rounded mask. -->
+  <rect width="1024" height="1024" fill="#FFFFFF"/>
+
+  <!-- O -->
+  <circle cx="350" cy="512" r="190" fill="#000000"/>
+  <circle cx="350" cy="512" r="112" fill="#FFFFFF"/>
+
+  <!-- X -->
+  <path d="M 550 325
+           L 640 325
+           L 735 455
+           L 830 325
+           L 920 325
+           L 785 512
+           L 920 699
+           L 830 699
+           L 735 569
+           L 640 699
+           L 550 699
+           L 685 512
+           Z"
+        fill="#000000"/>
+</svg>
