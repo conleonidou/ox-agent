@@ -32,7 +32,7 @@ abstract class SchemaContract {
             )
             close()
         }
-        migration.runMigrationsAndValidate(name, 4, true, *DatabaseMigrations.ALL).close()
+        migration.runMigrationsAndValidate(name, 5, true, *DatabaseMigrations.ALL).close()
         PersonalAgentDatabase.open(context, name).useDatabase { db ->
             assertEquals("Test cafe", db.merchants().find("m")?.displayName)
             db.merchants()
@@ -54,7 +54,7 @@ abstract class SchemaContract {
             )
             close()
         }
-        migration.runMigrationsAndValidate(name, 4, true, *DatabaseMigrations.ALL).close()
+        migration.runMigrationsAndValidate(name, 5, true, *DatabaseMigrations.ALL).close()
         PersonalAgentDatabase.open(context, name).useDatabase { db ->
             assertEquals("Retained", db.merchants().find("m")?.displayName)
             assertTrue(db.leadConsents().observe().first().isEmpty())
@@ -63,7 +63,7 @@ abstract class SchemaContract {
     }
 
     @Test
-    fun exportedVersionThreeMigratesToFourAndKeepsConsents(): Unit = runBlocking {
+    fun exportedVersionThreeMigratesToCurrentAndKeepsConsents(): Unit = runBlocking {
         val name = "version-three-migration"
         context.deleteDatabase(name)
         migration.createDatabase(name, 3).apply {
@@ -75,11 +75,30 @@ abstract class SchemaContract {
             )
             close()
         }
-        migration.runMigrationsAndValidate(name, 4, true, *DatabaseMigrations.ALL).close()
+        migration.runMigrationsAndValidate(name, 5, true, *DatabaseMigrations.ALL).close()
         PersonalAgentDatabase.open(context, name).useDatabase { db ->
             assertEquals("Retained", db.merchants().find("m")?.displayName)
             assertNotNull(db.leadConsents().find("c"))
             assertTrue(db.agentMessages().observe().first().isEmpty())
+        }
+        context.deleteDatabase(name)
+    }
+
+    @Test
+    fun exportedVersionFourMigratesToFiveAndKeepsConversation(): Unit = runBlocking {
+        val name = "version-four-migration"
+        context.deleteDatabase(name)
+        migration.createDatabase(name, 4).apply {
+            execSQL(
+                "INSERT INTO agent_messages (id, derivedId, role, kind, text, merchantId, topic, modelPhrased, createdAt) VALUES ('q', NULL, 'USER', 'QUESTION', 'Hello?', NULL, NULL, 0, '2026-01-01T00:00:00Z')"
+            )
+            close()
+        }
+        migration.runMigrationsAndValidate(name, 5, true, *DatabaseMigrations.ALL).close()
+        PersonalAgentDatabase.open(context, name).useDatabase { db ->
+            val kept = db.agentMessages().find("q")
+            assertEquals("Hello?", kept?.text)
+            assertNull(kept?.notifiedAt)
         }
         context.deleteDatabase(name)
     }
@@ -92,7 +111,7 @@ abstract class SchemaContract {
             execSQL(
                 "INSERT INTO merchants (id, displayName, normalizedName, category, externalRef, resolutionConfidence, userConfirmed) VALUES ('m', 'Preserve', 'PRESERVE', NULL, NULL, 1, 0)"
             )
-            version = 5
+            version = 6
             close()
         }
         var rejected = false

@@ -229,6 +229,8 @@ data class AgentMessageEntity(
     val topic: String?,
     val modelPhrased: Boolean,
     val createdAt: Instant,
+    /** When this message was shown as an OX Agent notification (PR-016); null if never. */
+    val notifiedAt: Instant? = null,
 )
 
 /** Read as a single Room transaction: no mixed generations of features/provenance. */

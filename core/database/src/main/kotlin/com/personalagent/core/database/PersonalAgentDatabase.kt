@@ -21,7 +21,7 @@ import androidx.room.migration.Migration
             LeadConsentEntity::class,
             AgentMessageEntity::class,
         ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @TypeConverters(StorageConverters::class)
@@ -94,5 +94,11 @@ object DatabaseMigrations {
                 )
             }
         }
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    val MIGRATION_4_5: Migration =
+        object : Migration(4, 5) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE agent_messages ADD COLUMN notifiedAt TEXT")
+            }
+        }
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

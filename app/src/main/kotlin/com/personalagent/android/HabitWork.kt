@@ -3,6 +3,7 @@ package com.personalagent.android
 import android.content.Context
 import androidx.work.*
 import com.personalagent.domain.agent.AgentConversation
+import com.personalagent.domain.agent.AgentNotifications
 import com.personalagent.domain.lifegraph.HabitRecomputation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.TimeUnit
@@ -16,6 +17,7 @@ class HabitRecomputeWorker(
     params: WorkerParameters,
     private val habits: HabitRecomputation,
     private val agent: AgentConversation? = null,
+    private val notifications: AgentNotifications? = null,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result =
         try {
@@ -27,6 +29,8 @@ class HabitRecomputeWorker(
             }
             // Fresh relationships may make a nudge or digest due; deterministic and idempotent.
             agent?.refresh()
+            // Shows new nudges/digest lines if the user turned agent notifications on.
+            notifications?.postPending()
             Result.success()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -35,20 +39,60 @@ class HabitRecomputeWorker(
         }
 }
 
+/** Answers a reply typed into an agent notification (sample replies go to the sample). */
+class AgentReplyWorker(
+    context: Context,
+    params: WorkerParameters,
+    private val personal: AgentNotifications,
+    private val sample: () -> AgentNotifications?,
+) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val text = inputData.getString(TEXT) ?: return Result.failure()
+        val target = if (inputData.getBoolean(SAMPLE, false)) sample() else personal
+        return try {
+            target?.onReply(text)
+            Result.success()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            Result.failure()
+        }
+    }
+
+    companion object {
+        const val TEXT = "text"
+        const val SAMPLE = "sample"
+    }
+}
+
 class HabitWorkerFactory
 @Inject
 constructor(
     private val habits: Provider<HabitRecomputation>,
     private val agent: Provider<AgentConversation>,
+    private val notifications: Provider<AgentNotifications>,
+    private val demo: Provider<DemoController>,
 ) : WorkerFactory() {
     override fun createWorker(
         appContext: Context,
         workerClassName: String,
         workerParameters: WorkerParameters,
     ): ListenableWorker? =
-        if (workerClassName == HabitRecomputeWorker::class.java.name)
-            HabitRecomputeWorker(appContext, workerParameters, habits.get(), agent.get())
-        else null
+        when (workerClassName) {
+            HabitRecomputeWorker::class.java.name ->
+                HabitRecomputeWorker(
+                    appContext,
+                    workerParameters,
+                    habits.get(),
+                    agent.get(),
+                    notifications.get(),
+                )
+            AgentReplyWorker::class.java.name ->
+                AgentReplyWorker(appContext, workerParameters, notifications.get()) {
+                    demo.get().notifications
+                }
+            else -> null
+        }
 }
 
 @Singleton

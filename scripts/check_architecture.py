@@ -41,9 +41,17 @@ for path in root.rglob("AndroidManifest.xml"):
     manifest = ET.parse(path).getroot()
     permissions = [p.get("{http://schemas.android.com/apk/res/android}name") for p in manifest.findall("uses-permission")]
     # PR-013: only the app's debug manifest may request INTERNET, for the loopback model.
-    allowed = ["android.permission.INTERNET"] if path.relative_to(root).as_posix() == "app/src/debug/AndroidManifest.xml" else []
+    allowed = {
+        "app/src/debug/AndroidManifest.xml": ["android.permission.INTERNET"],
+        # PR-016: on-device agent notifications, opt-in and runtime-granted.
+        "app/src/main/AndroidManifest.xml": ["android.permission.POST_NOTIFICATIONS"],
+    }.get(path.relative_to(root).as_posix(), [])
     if permissions and permissions != allowed:
         errors.append(f"Unexpected source permission: {path.relative_to(root)}")
+    for receiver in manifest.findall("application/receiver"):
+        ns = "{http://schemas.android.com/apk/res/android}"
+        if not (path.relative_to(root).as_posix() == "app/src/main/AndroidManifest.xml" and receiver.get(ns + "name") == ".AgentReplyReceiver" and receiver.get(ns + "exported") == "false" and not receiver.findall("intent-filter")):
+            errors.append(f"Unexpected or exported receiver: {path.relative_to(root)}")
     for service in manifest.findall("application/service"):
         ns = "{http://schemas.android.com/apk/res/android}"
         if not (path.relative_to(root).as_posix() == "platform/notifications/src/main/AndroidManifest.xml" and service.get(ns + "name") == "com.personalagent.platform.notifications.PersonalAgentNotificationListener" and service.get(ns + "permission") == "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" and service.get(ns + "exported") == "false"):

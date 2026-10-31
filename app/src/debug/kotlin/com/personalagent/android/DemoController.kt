@@ -10,6 +10,7 @@ import com.personalagent.data.merchants.RoomMerchantRepository
 import com.personalagent.data.observations.RoomObservationRepository
 import com.personalagent.data.relationships.*
 import com.personalagent.domain.agent.AgentConversation
+import com.personalagent.domain.agent.AgentNotifications
 import com.personalagent.domain.agent.AnswerPhraser
 import com.personalagent.domain.merchantresolver.*
 import com.personalagent.domain.transactions.*
@@ -28,9 +29,10 @@ import kotlinx.coroutines.withContext
 class DemoController
 @Inject
 constructor(
-    @ApplicationContext context: Context,
+    @ApplicationContext private val context: Context,
     // Hilt injects the model-backed phraser; tests constructing the sample directly get none.
     private val phraser: AnswerPhraser = AnswerPhraser { _, _ -> null },
+    private val prefs: AgentNotificationPrefs? = null,
 ) {
     val available = true
     private val db by lazy { PersonalAgentDatabase.open(context, "coffee-lab-sample.db") }
@@ -39,16 +41,24 @@ constructor(
     }
     val repository by lazy { RoomIntelligenceRepository(db) }
     /** The sample conversation runs at the fixture's fixed evaluation time, in the sample store. */
+    private val sampleClock by lazy {
+        Clock.fixed(SyntheticFixtures.bundled("coffee-lab-weekly").endAt, ZoneOffset.UTC)
+    }
+    private val messages by lazy { RoomAgentConversationRepository(db, sampleClock) }
     val conversation by lazy {
-        val clock =
-            Clock.fixed(SyntheticFixtures.bundled("coffee-lab-weekly").endAt, ZoneOffset.UTC)
-        AgentConversation(
-            RoomAgentConversationRepository(db, clock),
-            repository,
-            clock,
-            sample = true,
-            phraser = phraser,
-        )
+        AgentConversation(messages, repository, sampleClock, sample = true, phraser = phraser)
+    }
+    /** Debug only: the fictional sample can notify on its own, clearly labelled channel. */
+    val notifications: AgentNotifications? by lazy {
+        prefs?.let {
+            AgentNotifications(
+                conversation,
+                messages,
+                it.sample,
+                AgentNotificationPoster(context, sample = true),
+                sampleClock,
+            )
+        }
     }
     private val lock = Mutex()
 

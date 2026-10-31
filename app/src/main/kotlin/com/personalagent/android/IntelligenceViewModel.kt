@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.personalagent.domain.agent.AgentConversation
 import com.personalagent.domain.agent.AgentMessage
+import com.personalagent.domain.agent.AgentNotifications
 import com.personalagent.domain.lifegraph.*
 import com.personalagent.domain.offers.*
 import com.personalagent.domain.privacy.*
@@ -26,6 +27,8 @@ data class IntelligenceUiState(
     val modelSummaries: Map<String, String> = emptyMap(),
     val messages: List<AgentMessage> = emptyList(),
     val agentBusy: Boolean = false,
+    val notificationsOn: Boolean = false,
+    val notificationsMessage: String? = null,
 )
 
 fun summaryKey(entry: IntelligenceEntry): String =
@@ -52,6 +55,9 @@ constructor(
     private val personalConsents: LeadConsentRepository,
     private val models: ModelRouter,
     private val personalAgent: AgentConversation,
+    private val personalNotifications: AgentNotifications,
+    private val notificationPrefs: AgentNotificationPrefs,
+    private val clock: java.time.Clock,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(IntelligenceUiState())
     val state = mutable.asStateFlow()
@@ -61,6 +67,7 @@ constructor(
     private val requestedSummaries = mutableSetOf<String>()
 
     init {
+        mutable.update { it.copy(notificationsOn = notificationPrefs.enabledSince() != null) }
         showPersonal()
     }
 
@@ -86,6 +93,46 @@ constructor(
     }
 
     private fun agent() = if (state.value.sample) demo.conversation else personalAgent
+
+    private fun notifications() =
+        if (state.value.sample) demo.notifications else personalNotifications
+
+    /** Called after the notification permission is granted (or not needed). */
+    fun enableNotifications() {
+        notificationPrefs.enable(clock.instant())
+        mutable.update {
+            it.copy(
+                notificationsOn = true,
+                notificationsMessage = "On. OX Agent will message you in your notifications.",
+            )
+        }
+        viewModelScope.launch {
+            try {
+                agent().refresh()
+                notifications()?.welcome()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutable.update {
+                    it.copy(
+                        notificationsMessage =
+                            "Turned on, but the first message could not be shown."
+                    )
+                }
+            }
+        }
+    }
+
+    fun disableNotifications() {
+        notificationPrefs.disable()
+        mutable.update {
+            it.copy(notificationsOn = false, notificationsMessage = "Agent notifications are off.")
+        }
+    }
+
+    fun notificationsUnavailable(reason: String) {
+        mutable.update { it.copy(notificationsMessage = reason) }
+    }
 
     /** Called when the conversation opens: appends any nudge or digest that is due. */
     fun refreshAgent() {
@@ -122,7 +169,13 @@ constructor(
         consentJob?.cancel()
         job?.cancel()
         requestedSummaries.clear()
-        mutable.value = IntelligenceUiState(sample = sample)
+        mutable.update {
+            IntelligenceUiState(
+                sample = sample,
+                notificationsOn = it.notificationsOn,
+                notificationsMessage = it.notificationsMessage,
+            )
+        }
         job =
             viewModelScope.launch {
                 try {
@@ -149,12 +202,15 @@ constructor(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    mutable.value =
+                    mutable.update {
                         IntelligenceUiState(
                             loading = false,
                             sample = sample,
                             error = "Could not load local relationships. Try again.",
+                            notificationsOn = it.notificationsOn,
+                            notificationsMessage = it.notificationsMessage,
                         )
+                    }
                 }
             }
     }

@@ -7,7 +7,6 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -15,79 +14,6 @@ import org.junit.Test
 
 class AgentConversationTest {
     private val now = Instant.parse("2026-03-27T08:00:00Z")
-
-    private fun entry(
-        id: String,
-        name: String,
-        state: RelationshipState = RelationshipState.REGULAR,
-        severity: NegativeEventSeverity? = null,
-        confidence: Double = .9,
-        daysAgo: Long = 35,
-    ): IntelligenceEntry {
-        val last = now.minus(Duration.ofDays(daysAgo))
-        val obs = (1..3).map { "$id-obs-$it" }
-        return IntelligenceEntry(
-            Merchant(id, name, name.uppercase(), resolutionConfidence = .9),
-            MerchantRelationship(
-                "rel-$id",
-                id,
-                last.minus(Duration.ofDays(60)),
-                last,
-                RelationshipType.REGULAR,
-                state,
-                confidence,
-                now,
-                RelationshipFeatures(0, 8, 8, 168.0, 6.0, 5, .8),
-                obs.toSet(),
-            ),
-            emptyList(),
-            obs.map {
-                Observation(
-                    ObservationCandidate(it, SignalSource.SYNTHETIC, last, null, emptyMap(), .9),
-                    last,
-                )
-            },
-            severity?.let {
-                NegativeEvent(
-                    "neg-$id",
-                    id,
-                    last.plus(Duration.ofDays(7)),
-                    now,
-                    168.0,
-                    672.0,
-                    .9,
-                    it,
-                    setOf("$id-neg"),
-                )
-            },
-        )
-    }
-
-    private class Store : AgentConversationRepository {
-        val flow = MutableStateFlow<List<AgentMessage>>(emptyList())
-        var at = Instant.parse("2026-03-27T08:00:00Z")
-
-        override fun observe() = flow
-
-        override suspend fun append(drafts: List<AgentMessageDraft>) {
-            val topics = flow.value.mapNotNull { it.topic }.toMutableSet()
-            flow.value +=
-                drafts
-                    .filter { it.topic == null || topics.add(it.topic) }
-                    .mapIndexed { i, d ->
-                        AgentMessage(
-                            "m${flow.value.size + i}",
-                            d.role,
-                            d.kind,
-                            d.text,
-                            d.merchantId,
-                            d.topic,
-                            d.modelPhrased,
-                            at,
-                        )
-                    }
-        }
-    }
 
     private fun conversation(
         entries: List<IntelligenceEntry>,

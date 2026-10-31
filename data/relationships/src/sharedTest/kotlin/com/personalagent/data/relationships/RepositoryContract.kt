@@ -308,6 +308,38 @@ abstract class RepositoryContract {
         assertEquals(2, repo.observe().first().size)
     }
 
+    @Test
+    fun notifiedMessagesAreTrackedOnceAndThreadIsOldestFirst() = runTest {
+        val repo = RoomAgentConversationRepository(db, Clock.fixed(now, ZoneOffset.UTC))
+        val kind = com.personalagent.domain.agent.AgentMessageKind.DIGEST
+        repo.append(
+            (1..3).map {
+                com.personalagent.domain.agent.AgentMessageDraft(
+                    com.personalagent.domain.agent.AgentRole.AGENT,
+                    kind,
+                    "Line $it",
+                )
+            } +
+                com.personalagent.domain.agent.AgentMessageDraft(
+                    com.personalagent.domain.agent.AgentRole.USER,
+                    com.personalagent.domain.agent.AgentMessageKind.QUESTION,
+                    "Hi?",
+                )
+        )
+        assertEquals(listOf("Line 2", "Line 3", "Hi?"), repo.recent(3).map { it.text })
+        val pending =
+            repo.unnotified(
+                setOf(kind, com.personalagent.domain.agent.AgentMessageKind.QUESTION),
+                now,
+            )
+        assertEquals(listOf("Line 1", "Line 2", "Line 3"), pending.map { it.text })
+        assertTrue(repo.unnotified(setOf(kind), now.plusNanos(1)).isEmpty())
+        repo.markNotified(pending.first().id)
+        repo.markNotified(pending.first().id)
+        assertEquals(listOf("Line 2", "Line 3"), repo.unnotified(setOf(kind), now).map { it.text })
+        assertEquals(now, db.agentMessages().find(pending.first().id)!!.notifiedAt)
+    }
+
     @Before
     fun setUp() {
         db =
