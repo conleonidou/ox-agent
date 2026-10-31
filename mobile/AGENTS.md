@@ -29,4 +29,18 @@ npx expo run:ios     # development build in the iOS simulator
 python3 ../scripts/check_mobile.py
 ```
 
+## Design system: monochrome, shadcn/ui conventions
+
+- **Black, white and grey only** (owner decision, 31 October 2026), in light and dark mode. No accent, status or brand colors. Destructive actions are emphasised by weight and wording, not red.
+- **Semantic tokens only.** Use `useTheme()` from `src/ui`: `background`, `foreground`, `card`, `muted`, `mutedForeground`, `border`, `primary`, `secondary` and the rest, following shadcn/ui's neutral theme.
+  - **Raw colors** are allowed only in `src/ui/theme.ts`; ESLint rejects hex, `rgb()`/`hsl()`/`oklch()` and color names elsewhere.
+  - **A test** fails if any token is not a pure grey.
+- **Components follow shadcn/ui's vocabulary and rules,** reimplemented in React Native, because shadcn/ui itself is web-only (DOM and Tailwind):
+  - Card is composed as `CardHeader`/`CardTitle`/`CardDescription`/`CardContent`/`CardFooter`;
+  - use `Badge` instead of custom labels and `Separator` instead of ad-hoc lines;
+  - lay out with `gap`, not margins between siblings;
+  - prefer component variants over one-off styles.
+- **The shadcn skill** (`.claude/skills/shadcn`) is the design reference. Its CLI (`npx shadcn …`) does not apply to this Expo app.
+- **Native navigation chrome** (headers, large titles) uses iOS defaults, which are already monochrome. Setting a custom `headerStyle` background hides the large title on iOS 27.
+
 Follow the `vercel-react-native-skills` guidance for UI: FlashList, Pressable, native navigators, expo-image, and Reanimated on transform and opacity only.

@@ -1,34 +1,55 @@
 import { Stack } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import {
+  Badge,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Separator,
+  Text,
+  spacing,
+  useTheme,
+} from '@/ui';
 
 export default function Home() {
+  const theme = useTheme();
   return (
     <>
       <Stack.Screen options={{ title: 'OX Agent' }} />
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-        <Text style={styles.eyebrow}>LOCAL MEMORY</Text>
-        <Text style={styles.title}>What My Agent Knows</Text>
-        <Text style={styles.body}>
-          Your purchases, patterns and the evidence behind them stay on this iPhone. Nothing is
-          sent anywhere.
-        </Text>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Coming next</Text>
-          <Text style={styles.body}>
-            The deterministic core, on-device storage and the Coffee Lab sample arrive in the next
-            slices.
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={{ backgroundColor: theme.background }}
+        contentContainerStyle={styles.content}>
+        <View style={styles.intro}>
+          <Text variant="eyebrow">Local memory</Text>
+          <Text variant="title">What My Agent Knows</Text>
+          <Text variant="muted">
+            Your purchases, patterns and the evidence behind them stay on this iPhone. Nothing is
+            sent anywhere.
           </Text>
         </View>
+        <Card>
+          <CardHeader>
+            <Badge variant="outline">On this iPhone</Badge>
+            <CardTitle>Coming next</CardTitle>
+            <CardDescription>The agent is being built in small, reviewed steps.</CardDescription>
+          </CardHeader>
+          <Separator />
+          <CardContent>
+            <Text>The deterministic core and Privacy Gate</Text>
+            <Text>On-device storage with evidence and deletion</Text>
+            <Text>The Coffee Lab sample, then your Apple Pay purchases</Text>
+          </CardContent>
+        </Card>
       </ScrollView>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 16 },
-  eyebrow: { fontSize: 12, fontWeight: '600', letterSpacing: 1, color: '#2E6B62' },
-  title: { fontSize: 28, fontWeight: '700' },
-  body: { fontSize: 17, lineHeight: 24 },
-  card: { padding: 20, borderRadius: 16, backgroundColor: '#E3EFEA', gap: 8 },
-  cardTitle: { fontSize: 20, fontWeight: '600' },
+  content: { padding: spacing[5], gap: spacing[6] },
+  intro: { gap: spacing[2] },
 });

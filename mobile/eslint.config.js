@@ -6,6 +6,22 @@ module.exports = defineConfig([
   expoConfig,
   { ignores: ['dist/*', 'ios/*', 'android/*'] },
   {
+    // Owner rule: black, white and grey only, via semantic tokens (shadcn/ui convention).
+    // Raw color values are allowed only in the theme definition.
+    files: ['src/app/**/*.{ts,tsx}', 'src/ui/**/*.{ts,tsx}'],
+    ignores: ['src/ui/theme.ts', 'src/ui/theme.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "Literal[value=/^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklch|oklab|color)\\(.*|white|black|red|green|blue|yellow|orange|purple|pink|teal|cyan|magenta|lime|indigo|violet|brown|gold|navy|maroon|olive|gray|grey|silver)$/i]",
+          message: 'Use a semantic color token from src/ui/theme.ts (monochrome design system).',
+        },
+      ],
+    },
+  },
+  {
     // Guardrail 2: the deterministic core is pure TypeScript. No UI, platform, storage or network.
     files: ['src/core/**/*.ts'],
     rules: {

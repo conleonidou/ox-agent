@@ -51,3 +51,19 @@ Implemented on 31 October 2026 on `claude/rn-0-expo-scaffold`, built on the plan
 ## Next
 
 RN-1: port the Privacy Gate and core model to TypeScript with golden fixtures exported from the Kotlin reference.
+
+## Addendum: monochrome design system and the shadcn/ui skill (owner request)
+
+- **The skill.** The owner asked for the shadcn/ui skill. `pnpm dlx skills add shadcn/ui` was run through `npx pnpm@10` (pnpm isn't installed globally) with `--skill shadcn --agent claude-code`. It installed only the `shadcn` skill to `.claude/skills/shadcn`, pinned by hash in `skills-lock.json`.
+  - All files were reviewed before use: documentation plus one read-only coverage script; no network calls or hidden actions.
+  - The package's second skill (Radix→Base UI migration) was not installed.
+- **Web-only library.** shadcn/ui requires React DOM, Tailwind CSS and Radix/Base UI, and its CLI supports only web templates. So it is used as the **design reference**, with its components reimplemented natively.
+  - **Tokens:** shadcn's neutral semantic tokens in `mobile/src/ui/theme.ts`, light and dark, all pure greys. `destructive` is black or white, not red.
+  - **Components:** `Text` variants, full `Card` composition, `Badge` (default/secondary/outline) and `Separator`.
+  - **Rules:** semantic colors only, compose instead of ad-hoc markup, `gap` for spacing.
+- **Enforcement.**
+  - `theme.test.ts` fails if any token isn't grey. It was mutation-tested: a red `destructive` token fails.
+  - ESLint rejects hex/`rgb`/`hsl`/`oklch` values and color names in `src/app` and `src/ui` outside the theme file. It was mutation-tested: a blue hex value and `"red"` are both rejected.
+- **App icon and splash.** Both regenerated as the OX Agent hexagon glyph (from the Android app) in white on black and black on transparent. They were drawn with a small pure-Python PNG writer, with no new dependency.
+- **iOS 27 header finding.** Setting a custom `headerStyle` background hid the large navigation title. Native header chrome (already monochrome) is kept instead; this is documented in `mobile/AGENTS.md`.
+- **Verified in the simulator** (iPhone 18 Pro) after a clean prebuild and rebuild: [light](screenshots/RN-0-monochrome-light.png) and [dark](screenshots/RN-0-monochrome-dark.png).
