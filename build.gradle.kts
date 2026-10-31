@@ -14,12 +14,12 @@ plugins {
 spotless {
     kotlin {
         target("**/src/**/*.kt")
-        targetExclude("**/build/**", "**/.gradle/**")
+        targetExclude("**/build/**", "**/.gradle/**", "**/node_modules/**", "mobile/**")
         ktfmt("0.58").kotlinlangStyle()
     }
     kotlinGradle {
         target("**/*.gradle.kts")
-        targetExclude("**/build/**", "**/.gradle/**")
+        targetExclude("**/build/**", "**/.gradle/**", "**/node_modules/**", "mobile/**")
         ktfmt("0.58").kotlinlangStyle()
     }
 }

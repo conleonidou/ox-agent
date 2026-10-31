@@ -1,0 +1,71 @@
+"""Privacy and supply-chain checks for the React Native iPhone app (mobile/).
+
+Guardrails 1, 5 and 9: no hidden networking, no analytics or crash reporting, no server-supplied
+code (Expo OTA updates), and a pinned, locked dependency tree. Supplements review; not a full audit.
+"""
+from pathlib import Path
+import json
+import re
+
+root = Path(__file__).resolve().parents[1]
+mobile = root / "mobile"
+errors = []
+
+# Dependencies that would add telemetry, remote code, ads or an HTTP client.
+FORBIDDEN_PACKAGES = re.compile(
+    r"^(?:expo-updates|@expo/updates.*|firebase|@firebase/.*|@react-native-firebase/.*|"
+    r"@sentry/.*|sentry-.*|@bugsnag/.*|@datadog/.*|appcenter.*|@segment/.*|segment-.*|"
+    r"@amplitude/.*|amplitude-.*|mixpanel.*|posthog.*|@posthog/.*|onesignal.*|react-native-onesignal|"
+    r"axios|superagent|got|node-fetch|cross-fetch|ky|undici|socket\.io.*|@apollo/client|graphql-request|"
+    r"react-native-google-mobile-ads|expo-ads-.*|@react-native-async-storage/.*)$"
+)
+# Network or dynamic-code APIs that may not appear in our sources (no reviewed exception exists yet).
+FORBIDDEN_CODE = {
+    "fetch(": re.compile(r"(?<![\w.])fetch\s*\("),
+    "XMLHttpRequest": re.compile(r"\bXMLHttpRequest\b"),
+    "WebSocket": re.compile(r"\bWebSocket\b"),
+    "URLSession": re.compile(r"\bURLSession\b"),
+    "NWConnection": re.compile(r"\bNWConnection\b"),
+    "eval(": re.compile(r"(?<![\w.])eval\s*\("),
+    "new Function(": re.compile(r"\bnew\s+Function\s*\("),
+    "expo-updates import": re.compile(r"['\"]expo-updates['\"]"),
+}
+SOURCE_DIRS = ["src", "modules"]
+SOURCE_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".swift", ".m", ".mm"}
+
+package = json.loads((mobile / "package.json").read_text())
+for section in ("dependencies", "devDependencies", "optionalDependencies"):
+    for name, version in package.get(section, {}).items():
+        if FORBIDDEN_PACKAGES.match(name):
+            errors.append(f"Forbidden dependency ({section}): {name}")
+        if version in {"*", "latest", ""} or re.match(r"^(?:git|https?|file|github):|/", version):
+            errors.append(f"Unpinned or remote dependency version ({section}): {name}@{version}")
+
+if not (mobile / "package-lock.json").is_file():
+    errors.append("mobile/package-lock.json is required (locked dependency tree)")
+
+expo = json.loads((mobile / "app.json").read_text()).get("expo", {})
+updates = expo.get("updates", {})
+if updates.get("enabled") is not False or "url" in updates:
+    errors.append("app.json must set expo.updates.enabled to false with no update URL (no OTA code)")
+ats = expo.get("ios", {}).get("infoPlist", {}).get("NSAppTransportSecurity", {})
+if ats.get("NSAllowsArbitraryLoads") or ats.get("NSAllowsArbitraryLoadsInWebContent"):
+    errors.append("App Transport Security must not allow arbitrary loads")
+if expo.get("platforms") != ["ios"]:
+    errors.append("app.json platforms must be [\"ios\"] until an Android React Native build is approved")
+
+for folder in SOURCE_DIRS:
+    base = mobile / folder
+    if not base.exists():
+        continue
+    for path in base.rglob("*"):
+        if not path.is_file() or path.suffix not in SOURCE_SUFFIXES or "node_modules" in path.parts:
+            continue
+        text = path.read_text()
+        for name, pattern in FORBIDDEN_CODE.items():
+            if pattern.search(text):
+                errors.append(f"Forbidden network/dynamic-code API ({name}): {path.relative_to(root)}")
+
+if errors:
+    raise SystemExit("\n".join(errors))
+print("Mobile privacy and supply-chain checks passed")

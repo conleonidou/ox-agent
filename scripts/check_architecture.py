@@ -5,6 +5,15 @@ import xml.etree.ElementTree as ET
 
 root = Path(__file__).resolve().parents[1]
 errors = []
+
+
+def vendored(path):
+    """Installed third-party packages and generated native projects (git-ignored, not our sources).
+    The React Native app's own rules live in check_mobile.py."""
+    rel = path.relative_to(root).parts
+    return "node_modules" in rel or rel[:2] in {("mobile", "ios"), ("mobile", "android"), ("mobile", ".expo")}
+
+
 for folder in ("domain", "data"):
     for path in (root / folder).rglob("*.kt"):
         if "build" in path.parts or any(part in path.parts for part in ("test", "androidTest", "sharedTest")):
@@ -23,7 +32,7 @@ for path in (root / "domain/privacy/src/main").rglob("*.kt"):
 MODEL_DEBUG = ("platform", "genai", "src", "debug")
 for path in root.rglob("*.kt"):
     rel = path.relative_to(root)
-    if "build" in path.parts or any(part in path.parts for part in TEST_PARTS) or rel.parts[:2] == ("domain", "privacy"):
+    if "build" in path.parts or vendored(path) or any(part in path.parts for part in TEST_PARTS) or rel.parts[:2] == ("domain", "privacy"):
         continue
     text = path.read_text()
     if rel.parts[:4] == MODEL_DEBUG:
@@ -36,7 +45,7 @@ for path in (root / "domain").glob("*/build.gradle.kts"):
     if 'personalagent.jvm' not in content or re.search(r'project\(":(?:app|data|feature|platform|core:database)', content):
         errors.append(f"Invalid domain dependency: {path.relative_to(root)}")
 for path in root.rglob("AndroidManifest.xml"):
-    if "build" in path.parts or any(part in path.parts for part in ("test", "androidTest", "sharedTest")):
+    if "build" in path.parts or vendored(path) or any(part in path.parts for part in ("test", "androidTest", "sharedTest")):
         continue
     manifest = ET.parse(path).getroot()
     permissions = [p.get("{http://schemas.android.com/apk/res/android}name") for p in manifest.findall("uses-permission")]
@@ -73,7 +82,7 @@ if (
     errors.append("Debug network security config must allow cleartext only to 127.0.0.1")
 for path in root.rglob("*.xml"):
     rel = path.relative_to(root)
-    if "build" in path.parts or "res" not in path.parts:
+    if "build" in path.parts or vendored(path) or "res" not in path.parts:
         continue
     if "network-security-config" in path.read_text() and rel.as_posix() != "app/src/debug/res/xml/loopback_model_network_security.xml":
         errors.append(f"Unexpected network security config: {rel}")

@@ -1,0 +1,51 @@
+name: iOS (React Native)
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: mobile
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: mobile/.nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Mobile privacy and supply-chain scan
+        run: python3 ../scripts/check_mobile.py
+      - run: npm ci --no-audit --no-fund
+      - name: Typecheck, lint (core purity) and tests
+        run: npm run check
+  simulator-build:
+    needs: checks
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: mobile/.nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Generate the native iOS project (git-ignored, Continuous Native Generation)
+        run: npx expo prebuild --platform ios --no-install
+      - name: Install pods
+        working-directory: mobile/ios
+        run: pod install
+        env:
+          LANG: en_US.UTF-8
+      - name: Build for the iOS simulator (unsigned)
+        working-directory: mobile/ios
+        run: >-
+          xcodebuild -workspace OXAgent.xcworkspace -scheme OXAgent -configuration Debug
+          -sdk iphonesimulator -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO build
