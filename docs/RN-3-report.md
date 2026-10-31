@@ -79,7 +79,7 @@ Implemented on 31 October 2026 on `claude/rn-3-storage`, built on RN-2 (PR #12).
 - **Synchronous API.** `expo-sqlite`'s synchronous calls keep transactions simple and match Node's driver. The data set is small; RN-4 can move reads off the render path if needed.
 - **Milliseconds.** The app works in epoch milliseconds. Stored instants keep Room's nine-digit format. A stored value with sub-millisecond digits is rejected rather than rounded.
 - **Payload JSON** is compared by value, not byte for byte. Android's `org.json` escapes `/` as `\/`, and JavaScript doesn't. Nothing reads the raw string.
-- **Scope moved to RN-3b** (recorded in the plan): iCloud-backup exclusion of the database file and the `ox-crypto` Swift module. Both need native code. Lead-consent ciphertext has no user until the campaign port. The `lead_consents` table is created now so the schema matches. RN-3b must land before RN-6 brings real purchases.
+- **Scope moved out** (recorded in the plan): iCloud-backup exclusion of the database file went to RN-3b (`ox-storage`). The `ox-crypto` Swift module moved to the lead-preview slice, because lead-consent ciphertext has no user until the campaign port. The `lead_consents` table is created now so the schema matches.
 - **Not ported:**
   - `RoomPurchaseSink` (notification parsing to event) is Android-specific; RN-6 adds the Wallet equivalent.
   - Reactive `Flow`s become snapshot reads; RN-4 adds subscriptions where the UI needs them.
