@@ -1,55 +1,127 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MAX_QUESTION, type AgentMessage } from '@/core/agent';
+import { formatDate } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
-import { Badge, Button, Input, Text, radius, spacing, useTheme } from '@/ui';
+import {
+  Badge,
+  Bubble,
+  BubbleContent,
+  Button,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  Input,
+  Marker,
+  Message,
+  MessageContent,
+  MessageFooter,
+  MessageHeader,
+  Text,
+  spacing,
+  useTheme,
+} from '@/ui';
 
 const LABELS: Partial<Record<AgentMessage['kind'], string>> = { NUDGE: 'Routine change', DIGEST: 'Weekly summary' };
 
-function Bubble({ message }: { message: AgentMessage }) {
-  const theme = useTheme();
+/** "1 Nov 2026" from "1 Nov 2026, 08:43 UTC". */
+const dayOf = (millis: number) => formatDate(millis).split(',')[0]!;
+const timeOf = (millis: number) => formatDate(millis).split(', ')[1]!;
+
+type Row = { kind: 'day'; id: string; label: string } | { kind: 'message'; id: string; message: AgentMessage };
+
+/** Messages with a day marker before the first message of each day. */
+function rows(messages: readonly AgentMessage[]): Row[] {
+  const out: Row[] = [];
+  let day: string | null = null;
+  for (const message of messages) {
+    const label = dayOf(message.createdAtMillis);
+    if (label !== day) {
+      out.push({ kind: 'day', id: `day:${label}`, label });
+      day = label;
+    }
+    out.push({ kind: 'message', id: message.id, message });
+  }
+  return out;
+}
+
+function ChatMessage({ message }: { message: AgentMessage }) {
   if (message.role === 'USER') {
     return (
-      <View style={[styles.bubble, styles.user, { backgroundColor: theme.primary }]} accessibilityLabel={`You: ${message.text}`}>
-        <Text style={{ color: theme.primaryForeground }}>{message.text}</Text>
-      </View>
+      <Message align="end" accessibilityLabel={`You: ${message.text}`}>
+        <MessageContent>
+          <Bubble variant="default" align="end">
+            <BubbleContent inverted>{message.text}</BubbleContent>
+          </Bubble>
+          <MessageFooter style={styles.footerEnd}>
+            <Text variant="muted">{timeOf(message.createdAtMillis)}</Text>
+          </MessageFooter>
+        </MessageContent>
+      </Message>
     );
   }
   const label = LABELS[message.kind];
   return (
-    <View
-      style={[styles.bubble, styles.agent, { backgroundColor: theme.card, borderColor: theme.border }]}
-      accessibilityLabel={`OX Agent${label ? `, ${label}` : ''}: ${message.text}`}>
-      {label ? <Badge variant="secondary">{label}</Badge> : null}
-      <Text>{message.text}</Text>
-      {message.modelPhrased ? <Text variant="muted">Worded by the on-device model from the facts above.</Text> : null}
+    <Message align="start" accessibilityLabel={`OX Agent${label ? `, ${label}` : ''}: ${message.text}`}>
+      <MessageContent>
+        <MessageHeader>
+          <Text variant="eyebrow">OX Agent</Text>
+          {label ? <Badge variant="secondary">{label}</Badge> : null}
+        </MessageHeader>
+        <Bubble variant="outline">
+          <BubbleContent>{message.text}</BubbleContent>
+        </Bubble>
+        <MessageFooter>
+          <Text variant="muted">
+            {message.modelPhrased ? `${timeOf(message.createdAtMillis)} · worded by the on-device model` : timeOf(message.createdAtMillis)}
+          </Text>
+        </MessageFooter>
+      </MessageContent>
+    </Message>
+  );
+}
+
+function Intro() {
+  const { mode } = useLifeGraph();
+  return (
+    <View style={styles.intro}>
+      {mode === 'sample' ? <Badge variant="secondary">Fictional sample · 27 March 2026</Badge> : null}
+      <Marker>Answers come from purchases on this iPhone</Marker>
     </View>
   );
 }
 
-function Empty() {
+function NoMessages() {
   return (
-    <View style={styles.empty}>
-      <Text variant="heading">No messages yet</Text>
-      <Text variant="muted">
-        The agent speaks when a routine changes and once a week. Ask about any merchant in your timeline by its name.
-      </Text>
-    </View>
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia>OX</EmptyMedia>
+        <EmptyTitle>No messages yet</EmptyTitle>
+        <EmptyDescription>
+          Your agent writes when a routine changes and once a week. Ask about a place by the name shown in your timeline.
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   );
 }
 
 export default function Chat() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { mode, messages, refreshConversation, ask } = useLifeGraph();
-  const [draft, setDraft] = useState('');
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { mode, entries, messages, refreshConversation, ask } = useLifeGraph();
+  // A question handed over from a card is prefilled, never sent on the user's behalf.
+  const [draft, setDraft] = useState(typeof q === 'string' ? q.slice(0, MAX_QUESTION) : '');
   const [failed, setFailed] = useState(false);
   // KeyboardAvoidingView measures within its parent; offset it by where the screen starts (below the header).
   const root = useRef<ComponentRef<typeof View>>(null);
-  const list = useRef<FlashListRef<AgentMessage>>(null);
+  const list = useRef<FlashListRef<Row>>(null);
   const [top, setTop] = useState(0);
 
   // Opening the chat appends anything that became due, like the Android conversation screen.
@@ -62,12 +134,15 @@ export default function Chat() {
     void list.current?.scrollToEnd({ animated: true });
   }, [messages.length]);
 
-  const send = () => {
-    if (draft.trim().length === 0) return;
-    const ok = ask(draft);
+  const send = (text: string) => {
+    if (text.trim().length === 0) return;
+    const ok = ask(text);
     setFailed(!ok);
     if (ok) setDraft('');
   };
+
+  // Suggestions name only places the agent knows, so every suggestion gets a grounded answer.
+  const suggestions = entries.slice(0, 3).map((e) => `How am I doing with ${e.merchant.displayName}?`);
 
   return (
     <View ref={root} style={styles.screen} onLayout={() => root.current?.measureInWindow((_x, y) => setTop(y))}>
@@ -75,35 +150,38 @@ export default function Chat() {
         <FlashList
           ref={list}
           contentInsetAdjustmentBehavior="automatic"
-          data={messages}
-          keyExtractor={(m) => m.id}
+          data={rows(messages)}
+          keyExtractor={(row) => row.id}
+          getItemType={(row) => row.kind}
           contentContainerStyle={styles.list}
           maintainVisibleContentPosition={{ startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.2 }}
-          ListHeaderComponent={
-            mode === 'sample' ? (
-              <View style={styles.header}>
-                <Badge variant="secondary">Fictional</Badge>
-                <Text variant="muted">The Coffee Lab sample conversation, at its evaluation time of 27 March 2026.</Text>
-              </View>
-            ) : null
-          }
-          ListEmptyComponent={Empty}
+          ListHeaderComponent={Intro}
+          ListEmptyComponent={NoMessages}
           ItemSeparatorComponent={Gap}
-          renderItem={({ item }) => <Bubble message={item} />}
+          renderItem={({ item }) => (item.kind === 'day' ? <Marker>{item.label}</Marker> : <ChatMessage message={item.message} />)}
         />
         <View style={[styles.composer, { borderColor: theme.border, paddingBottom: Math.max(insets.bottom, spacing[3]) }]}>
+          {suggestions.length > 0 && draft.length === 0 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestions} keyboardShouldPersistTaps="handled">
+              {suggestions.map((s) => (
+                <Button key={s} size="sm" variant="outline" onPress={() => send(s)} accessibilityHint="Sends this question">
+                  {s}
+                </Button>
+              ))}
+            </ScrollView>
+          ) : null}
           {failed ? <Text variant="muted">That message could not be saved. Try again.</Text> : null}
           <View style={styles.row}>
             <Input
               style={styles.input}
               value={draft}
               onChangeText={setDraft}
-              placeholder="Ask about a merchant"
+              placeholder="Ask about a place"
               maxLength={MAX_QUESTION}
               multiline
               accessibilityLabel="Message to your agent"
             />
-            <Button onPress={send} disabled={draft.trim().length === 0} accessibilityLabel="Send">
+            <Button onPress={() => send(draft)} disabled={draft.trim().length === 0} accessibilityLabel="Send">
               Send
             </Button>
           </View>
@@ -120,13 +198,11 @@ function Gap() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   list: { padding: spacing[4] },
-  header: { gap: spacing[2], paddingBottom: spacing[4] },
-  empty: { gap: spacing[2], paddingVertical: spacing[6] },
+  intro: { gap: spacing[2], paddingBottom: spacing[2] },
   gap: { height: spacing[3] },
-  bubble: { maxWidth: '85%', borderRadius: radius.xl, paddingHorizontal: spacing[4], paddingVertical: spacing[3], gap: spacing[2] },
-  agent: { alignSelf: 'flex-start', borderWidth: StyleSheet.hairlineWidth },
-  user: { alignSelf: 'flex-end' },
+  footerEnd: { justifyContent: 'flex-end' },
   composer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing[4], paddingTop: spacing[3], gap: spacing[2] },
+  suggestions: { gap: spacing[2] },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[2] },
   input: { flex: 1, maxHeight: 120 },
 });

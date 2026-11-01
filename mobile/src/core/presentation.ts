@@ -89,6 +89,49 @@ export function explanation(entry: ExplainableRelationship): string {
   return `${base} The learned interval is ${formatInterval(a.expectedIntervalHours)}. ${rule}`;
 }
 
+/** What a relationship state means in everyday words (headline of a timeline card). */
+export function stateSentence(state: RelationshipState): string {
+  switch (state) {
+    case 'NEW':
+      return 'Just getting started';
+    case 'OCCASIONAL':
+      return 'Now and then, no steady rhythm yet';
+    case 'REGULAR':
+      return 'On your usual rhythm';
+    case 'AT_RISK':
+      return 'Your next purchase looks overdue';
+    case 'LAPSED':
+      return 'Looks like you stopped going';
+    case 'RETURNED':
+      return 'Back after a break';
+    case 'DORMANT':
+      return 'Inactive for a long time';
+  }
+}
+
+/**
+ * "Usually every 7 days · last purchase 35 days ago", from the stored analysis only. Days are whole
+ * days up to the evaluation; the precise gap stays in the "Why?" explanation.
+ */
+export function routineSummary(entry: ExplainableRelationship): string {
+  const interval = analysisOf(entry)?.expectedIntervalHours ?? null;
+  const rhythm = interval === null ? 'No usual rhythm yet' : `Usually every ${formatInterval(interval)}`;
+  const r = entry.relationship;
+  const days = Math.max(0, Math.floor((r.updatedAtMillis - r.lastSeenAtMillis) / 86_400_000));
+  const last = days === 0 ? 'last purchase today' : days === 1 ? 'last purchase yesterday' : `last purchase ${days} days ago`;
+  return `${rhythm} · ${last}`;
+}
+
+/**
+ * How sure the agent is, in words, tied to the evidence floor the agent uses before it speaks
+ * (0.8, LocalEvidence): below it, the relationship is shown but never acted on.
+ */
+export function confidenceLabel(value: number): string {
+  if (value >= 0.9) return 'High confidence';
+  if (value >= 0.8) return 'Good confidence';
+  return 'Low confidence · not used for messages';
+}
+
 /** Amounts in minor units as "EUR 4.20"; integer arithmetic, no floating point. */
 export function formatAmount(amountMinor: number | null | undefined, currency: string | null | undefined): string {
   if (amountMinor === null || amountMinor === undefined || !currency) return 'Amount unknown';

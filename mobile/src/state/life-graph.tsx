@@ -10,7 +10,7 @@ import { loadCoffeeLabSample } from '@/data/sample';
 import { OxNotifications, type NotificationAuthorization } from '@/platform/notifications';
 import { OxIntents } from '@/platform/wallet';
 
-import { agent, dailyCheck, handleNativeWork, recorder, store, type Memory } from './memory';
+import { agent, dailyCheck, deleteObservation, handleNativeWork, recorder, store, type Memory } from './memory';
 
 export type MemoryMode = Memory;
 
@@ -39,6 +39,8 @@ type LifeGraph = Snapshot & {
   confirmPlace(normalizedName: string, displayName: string): void;
   /** "Not a place I shop": deletes its purchases. */
   dismissPlace(normalizedName: string): void;
+  /** "Not my purchase": deletes one observation in the shown memory; dependent records follow. */
+  deletePurchase(observationId: string): void;
 };
 
 const LifeGraphContext = createContext<LifeGraph | null>(null);
@@ -164,6 +166,13 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
           recorder().confirmPlace(normalizedName, displayName);
           void dailyCheck().finally(reload);
         } catch {
+          reload();
+        }
+      },
+      deletePurchase: (observationId) => {
+        try {
+          deleteObservation(mode, observationId);
+        } finally {
           reload();
         }
       },
