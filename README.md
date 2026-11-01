@@ -1,39 +1,89 @@
-# OX-Agent on Android MVP
+# OX Agent
 
-PR-001 bootstraps the privacy-first Android MVP specified in RFC v0.4. It contains a navigable application shell and build/test infrastructure. PR-002 adds Room-backed observation, merchant, event and relationship repositories with provenance and deletion invalidation. PR-003 adds deterministic JSON fixture ingestion and replay in the JVM benchmark module. The personal-memory screen shows locally stored relationships, and debug builds offer a separate Coffee Lab sample; PR-009 adds an optional notification adapter for fictional debug sources and a reviewed merchant-lead preview. Real banking sources remain disabled pending validation. PR-006/007 compute relationships and missed expected purchases from stored merchant events.
+A private agent on your iPhone that learns your purchase routines and tells you when one changes. Your memory, the "Life Graph", is built and kept **only on the phone**. Every conclusion is reached by deterministic rules you can inspect, and any on-device model is optional and only rewords what the rules decided. Nothing is sent anywhere.
 
-## Build
+The app is React Native/Expo with strict TypeScript, in [`mobile/`](mobile/). The earlier Kotlin Android MVP is **frozen as the reference implementation** (see [below](#the-android-reference)).
 
-Use JDK 17 and Android SDK platform 36 / build tools 35.0.0. Set ANDROID_HOME or put `sdk.dir=/absolute/path/to/sdk` in an ignored `local.properties` file. The wrapper downloads Gradle 8.13.
+## What it does
 
-```sh
-./gradlew spotlessCheck checkArchitecture checkRepository test lint assembleDebug :app:assembleDebugAndroidTest
-# Optional connected emulator/device:
-./gradlew :app:connectedDebugAndroidTest
+- **Learns routines from Apple Pay.** After you set up a Shortcuts Wallet automation once, each Apple Pay purchase passes its merchant and amount to the app. It records only from setup onward: iOS lets no app read past purchases, messages or other apps' notifications.
+- **Asks before it learns a new place.** A name seen for the first time waits until you confirm it, so the agent never guesses who you paid.
+- **Explains itself.** Each place shows its conclusion in plain words, how confident the agent is, why it thinks so, and the purchases behind it. You can remove any purchase that isn't yours, and the conclusion is recalculated.
+- **Talks to you.** It sends a nudge when a routine lapses, a weekly summary, and answers about any place by name. This happens in the app or as local notifications you can reply to, which you turn on in Privacy.
+- **Has a fictional Coffee Lab sample** you can explore without touching your own memory.
+
+## Privacy architecture
+
+The permanent guardrails are in [`AGENTS.md`](AGENTS.md). In short:
+
+- **Local-first:** observations, relationships, provenance and the conversation live in a SQLite database in `Application Support/LifeGraph`, which is excluded from iCloud and device backups.
+- **Deterministic core:** `mobile/src/core` is pure TypeScript: no React, storage, platform or network imports, and time and IDs are injected. It covers merchant resolution, habit and negative-event engines, the agent composer and the Privacy Gate.
+- **The Privacy Gate denies by default.** Any outbound action needs a typed purpose, destination and payload class, and fresh, exact consent where required. No remote protocol is enabled.
+- **No networking, analytics or remote code.** Expo over-the-air updates are disabled. `scripts/check_mobile.py` rejects network APIs, telemetry SDKs, unpinned dependencies and any remote URL other than the reviewed iCloud shortcut link.
+- **Deletion propagates:** removing a purchase removes everything derived from it.
+
+## Build and run
+
+You need macOS with Xcode, Node 24 (`mobile/.nvmrc`) and CocoaPods. The app uses development builds; Expo Go is not used.
+
+```bash
+cd mobile && npm ci
 ```
 
-The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. Robolectric runs Compose navigation and Hilt injection tests on the host; the instrumentation smoke test also has a separate CI emulator job. No account or model is required.
-
-## Architecture
-
-See [the pre-implementation plan](docs/PR-001-plan.md) for the module tree, dependencies, assumptions and SDK deviation. `app` composes `feature:*`; domain modules are Kotlin/JVM. The three storage data modules use Android library packaging to consume Room; their source stays free of Android framework imports. Features receive immutable data and callbacks, never repositories or NavController. core:ui shares the theme and deterministic presentation helpers. Room infrastructure is implemented in `core:database`; platform:notifications implements the optional system-bound notification listener. `core:testing` supplies a controllable Clock, while the application injects a singleton UTC Clock through Hilt.
-
-The source manifest requests no collection or Internet permissions, disables backup, and disallows cleartext traffic. WorkManager contributes normal scheduling permissions and components through manifest merging. No networking/analytics/model SDK is included. Android Lint runs with warnings as errors (dependency/toolchain update suggestions are informational because upgrades require a separate review), alongside ktfmt and architectural/privacy checks. No blanket lint suppression baseline is used.
-
-PR-008 replaces timeline/detail placeholders with observation-backed relationships. Choose Continue → Continue without access → Explore Coffee Lab sample in a debug build to inspect the deterministic demonstration. The sample uses a separate app-private database, has an explicit fixed evaluation date and never populates personal memory. Release builds omit sample import code and fixture dependencies. Onboarding is not persisted yet.
-
-## Next slice
-
-PR-002 is implemented; see [storage plan](docs/PR-002-plan.md). PR-003 is implemented; see [fixture replay](benchmark/README.md) and [its plan](docs/PR-003-plan.md). PR-004 adds the [deterministic transaction parser](domain/transactions/README.md). PR-005 adds [merchant normalization, scoring and persisted corrections](domain/merchantresolver/README.md). PR-006 adds [relationship features and deterministic habit state](domain/habits/README.md). PR-007 adds [negative-event persistence and background recomputation](docs/PR-007-plan.md). PR-008 adds [explainable personal intelligence screens](docs/PR-008-plan.md) and a fixture-to-UI test. PR-009 implements [notification integration and local lead review](docs/PR-009-plan.md). PR-010 adds the [typed deny-by-default Privacy Gate](domain/privacy/README.md) and payload-free egress audit; no transport exists, and production enables no remote protocol. PR-011 adds a [typed deterministic campaign DSL and local evaluator](domain/offers/README.md); campaigns are data, evaluated on-device, and authorize nothing outbound. PR-013 adds an optional [ModelRouter](platform/genai/README.md): debug builds can add an advisory plain-language summary from Apple Foundation Models on the developer's Mac over loopback; release builds have no model and no networking. PR-014 adds an [in-app agent conversation](domain/agent/README.md): deterministic nudges, a weekly digest and grounded answers to your questions, one merchant per message, deleted with their evidence. PR-016 lets OX Agent message you as an on-device notification conversation with inline reply: off by default, nothing leaves the phone. See [Cyprus source readiness](docs/PR-009-source-support.md) for live-source prerequisites. The section 39 ciphertext column is reserved but unused; the storage plan records how it takes precedence over section 6. Preserve normalized observations, canonical merchants/aliases, relationships/features and provenance separately. Implement encryption before storing raw personal payloads. Do not start notifications until the synthetic pipeline through UI passes its deterministic end-to-end test.
-
-## Storage tests
-
-```sh
-./gradlew :core:model:test :core:testing:test :core:database:testDebugUnitTest :data:relationships:testDebugUnitTest
-# With a connected emulator:
-./gradlew :core:database:connectedDebugAndroidTest :data:relationships:connectedDebugAndroidTest
+```bash
+cd mobile && npx expo run:ios
 ```
 
-The shared suites execute identical repository/schema contracts against host and device SQLite. See [migration policy](core/database/schemas/README.md). The in-memory repository fake lives in core:testing and requires no Android runtime. Raw notification text is not accepted by the repository API. Observation deletion scrubs source contents/timing, invalidates dependent records transactionally and queues affected merchants; PR-007 processes this queue and also recomputes daily to detect absence without new input.
+```bash
+cd mobile && npm run check
+```
 
-In the Coffee Lab sample, scroll to Merchant matches → Review lead for Coffee Lab. Review or edit the summary, record a local opt-in, or withdraw it. This is a fictional partner demonstration; no merchant receives data, and these receipts cannot later be automatically sent.
+```bash
+python3 scripts/check_mobile.py
+```
+
+`npm run check` runs the type check, lint (including the core-purity and monochrome-design rules) and Jest, including **golden parity** against fixtures exported from the Kotlin reference (`mobile/test/golden/`).
+
+Running on your own iPhone needs your Apple signing team in Xcode. To record Apple Pay purchases, follow the in-app **Apple Pay recording** guide; for the optional ready-made shortcut, see [docs/apple-pay-shortcut.md](docs/apple-pay-shortcut.md).
+
+## Status
+
+Delivery follows the slices in the [iOS architecture plan](docs/ios-architecture-plan.md). Each slice has a report in `docs/`.
+
+| Slice | What it delivered |
+| --- | --- |
+| [RN-0](docs/RN-0-report.md) | Expo app, CI and the privacy and supply-chain scan |
+| [RN-1](docs/RN-1-report.md) | Pure core and the Privacy Gate, with golden parity |
+| [RN-2](docs/RN-2-report.md) | Merchant resolver, habit and negative-event engines |
+| [RN-3](docs/RN-3-report.md), [RN-3b](docs/RN-3b-report.md) | SQLite Life Graph (Kotlin schema v5), excluded from backups |
+| [RN-4](docs/RN-4-report.md) | Timeline, explanations, Coffee Lab sample, Privacy Center |
+| [RN-5](docs/RN-5-report.md) | Agent conversation, chat, local notifications with inline reply |
+| [RN-6](docs/RN-6-report.md) | Apple Pay recording through an App Intent, "Building your memory" |
+
+**Next:**
+- **L-1, local merchant subscriptions and lead review.** Part of the approved [lead delivery plan](docs/lead-delivery-plan.md). Real delivery waits for later slices and a pilot merchant.
+- **RN-6b, bank text messages.** The on-device model proposes a purchase and deterministic rules validate it.
+- **RN-7, optional on-device Apple Foundation Models.**
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `mobile/` | The iPhone app: `src/core` (deterministic core), `src/data` (SQLite repositories), `src/app` (screens), `src/ui` (monochrome shadcn-style kit), `modules/` and `intents/` (Swift Expo modules) |
+| `docs/` | Plans and reports for each slice, and the [lessons learned from the Android MVP](docs/android-mvp-lessons-learned.md) |
+| `scripts/` | Repository, architecture and mobile privacy checks |
+| `app/`, `core/`, `data/`, `domain/`, `feature/`, `platform/`, `benchmark/` | The frozen Kotlin Android reference |
+
+## The Android reference
+
+The Kotlin Android MVP (PR-001 to PR-016) was frozen on 31 October 2026. It receives only security and build fixes, and its CI keeps running.
+
+**Its role:** to export the golden fixtures the TypeScript core must reproduce. It will be archived (tagged and removed from `main`) once the last ports that rely on it, the lead preview (L-1) and campaign evaluation, have golden parity.
+
+**Build it** with JDK 17 and Android SDK 36:
+
+```bash
+./gradlew spotlessCheck checkArchitecture checkRepository test lint assembleDebug
+```
+
+Regenerate the golden fixtures with `OX_EXPORT_GOLDEN=1`.
