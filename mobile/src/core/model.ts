@@ -108,6 +108,15 @@ export type ObservationCandidate = Readonly<{
 
 export type Observation = Readonly<{ candidate: ObservationCandidate; receivedAtMillis: number }>;
 
+/** One consistent, observation-backed snapshot for explainable presentation. */
+export type IntelligenceEntry = Readonly<{
+  merchant: Merchant;
+  relationship: MerchantRelationship;
+  events: MerchantEvent[];
+  observations: Observation[];
+  negativeEvent: NegativeEvent | null;
+}>;
+
 // Validation mirrors the Kotlin constructors (core:model), which make invalid values unrepresentable.
 
 const MIN_INSTANT = -62_135_596_800_000; // 0001-01-01T00:00:00Z
@@ -120,6 +129,11 @@ function require(condition: boolean, message = 'Invalid value'): void {
 /** Kotlin's String.isBlank(): empty or only Char.isWhitespace characters. */
 export function isBlank(value: string): boolean {
   return /^[\p{Z}\t\n\x0B\f\r\x1C-\x1F]*$/u.test(value);
+}
+
+/** Kotlin's String.trim(): strips leading and trailing Char.isWhitespace characters. */
+export function trimKotlin(value: string): string {
+  return value.replace(/^[\p{Z}\t\n\x0B\f\r\x1C-\x1F]+|[\p{Z}\t\n\x0B\f\r\x1C-\x1F]+$/gu, '');
 }
 
 export function requireInstant(millis: number): void {

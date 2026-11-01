@@ -2,7 +2,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { IntelligenceEntry } from '@/data/repositories';
+import type { IntelligenceEntry } from '@/core/model';
 import { analysisOf, formatConfidence, formatDate, formatInterval, recency, stateLabel, typeLabel } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
 import {
@@ -65,9 +65,12 @@ function Header() {
           Your purchases, patterns and the evidence behind them stay on this iPhone. Nothing is sent anywhere.
         </Text>
       </View>
-      <Button variant="outline" onPress={() => router.push('/privacy')}>
-        Privacy Center
-      </Button>
+      <View style={styles.actions}>
+        <Button onPress={() => router.push('/chat')}>Message your agent</Button>
+        <Button variant="outline" onPress={() => router.push('/privacy')}>
+          Privacy Center
+        </Button>
+      </View>
       {mode === 'sample' ? (
         <Card>
           <CardHeader>
@@ -141,6 +144,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing[5] },
   header: { gap: spacing[6], paddingBottom: spacing[6] },
   intro: { gap: spacing[2] },
+  actions: { gap: spacing[3] },
   gap: { height: spacing[4] },
   footer: { paddingTop: spacing[6] },
   pressed: { opacity: 0.7 },

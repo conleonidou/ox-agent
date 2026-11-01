@@ -11,8 +11,10 @@ import {
   stateLabel,
   typeLabel,
 } from '../core/presentation';
-import { IntelligenceRepository } from './repositories';
-import { loadCoffeeLabSample, SAMPLE_ID } from './sample';
+import { AgentConversation } from '../core/agent';
+import { fixedClock } from '../core/time';
+import { AgentConversationRepository, IntelligenceRepository } from './repositories';
+import { loadCoffeeLabSample, SAMPLE_EVALUATED_AT, SAMPLE_ID } from './sample';
 import { openLifeGraph } from './schema';
 
 /** The values the Kotlin IntelligenceJourneyContract asserts for the Coffee Lab sample. */
@@ -53,6 +55,27 @@ describe('Coffee Lab sample', () => {
     loadCoffeeLabSample(sql);
     expect(new IntelligenceRepository(sql).snapshot()).toEqual(before);
     expect(sql.all('SELECT id FROM merchant_events')).toHaveLength(8);
+  });
+});
+
+describe('Coffee Lab sample conversation', () => {
+  it('nudges, summarizes and answers like the Android sample, backed by stored evidence', () => {
+    const sql = openLifeGraph(nodeSqlite());
+    loadCoffeeLabSample(sql);
+    let n = 0;
+    const clock = fixedClock(SAMPLE_EVALUATED_AT);
+    const messages = new AgentConversationRepository(sql, clock, () => `m${n++}`);
+    const agent = new AgentConversation(messages, new IntelligenceRepository(sql), clock, true);
+    agent.refresh();
+    agent.refresh();
+    agent.ask('How am I doing with Coffee Lab?');
+    expect(messages.messages().map((m) => [m.role, m.kind, m.text])).toEqual([
+      ['AGENT', 'NUDGE', "It's been 35 days since your last Coffee Lab purchase. You usually buy there about every 7 days."],
+      ['AGENT', 'DIGEST', "Your weekly summary: 1 routine I'm following."],
+      ['AGENT', 'DIGEST', 'Coffee Lab: lapsed, 0 purchases in the last 30 days.'],
+      ['USER', 'QUESTION', 'How am I doing with Coffee Lab?'],
+      ['AGENT', 'ANSWER', 'Coffee Lab: lapsed. 0 purchases in the last 30 days, 8 in 90 and 8 in 365. Last purchase 35 days ago.'],
+    ]);
   });
 });
 

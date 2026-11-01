@@ -2,7 +2,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import type { MerchantEvent } from '@/core/model';
+import type { IntelligenceEntry, MerchantEvent } from '@/core/model';
 import {
   analysisOf,
   dayName,
@@ -16,7 +16,6 @@ import {
   stateLabel,
   typeLabel,
 } from '@/core/presentation';
-import type { IntelligenceEntry } from '@/data/repositories';
 import { useLifeGraph } from '@/state/life-graph';
 import { Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, Separator, Text, spacing, useTheme } from '@/ui';
 
