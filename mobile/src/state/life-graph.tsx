@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
@@ -30,10 +30,13 @@ type Snapshot = {
 export type NotificationState = { enabled: boolean; authorization: NotificationAuthorization | null };
 
 type LifeGraph = Snapshot & {
+  /** The memory this screen shows: personal, or the fictional sample (see MemoryScope). */
   mode: MemoryMode;
+  /** Route params that keep the next screen in this memory, e.g. `{ memory: 'sample' }`. */
+  memoryParams: { memory?: 'sample' };
   notifications: NotificationState;
-  exploreSample(): void;
-  showPersonal(): void;
+  /** Loads the fictional sample into its own store, idempotently; the example screen calls it. */
+  openSample(): void;
   retry(): void;
   /** Appends any nudge or digest that is due in the shown memory (opening the chat). */
   refreshConversation(): void;
@@ -55,12 +58,42 @@ type LifeGraph = Snapshot & {
   unsubscribe(consentId: string): void;
 };
 
-const LifeGraphContext = createContext<LifeGraph | null>(null);
+const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], error: null };
+
+/** One memory as read now. Subscriptions are read apart, so one unreadable receipt cannot hide the rest. */
+function read(memory: Memory): Snapshot {
+  try {
+    let subscriptions: LeadConsent[] = [];
+    try {
+      subscriptions = leads(memory).consents().filter((c) => c.revokedAtMillis === null);
+    } catch {
+      // An unreadable receipt (for example after the device key changed) counts as not subscribed;
+      // subscribing again replaces it.
+    }
+    return {
+      entries: new IntelligenceRepository(store(memory)).snapshot(),
+      messages: agent(memory).messages.messages(),
+      progress: memory === 'personal' ? recorder().progress() : null,
+      subscriptions,
+      error: null,
+    };
+  } catch {
+    return { ...EMPTY, error: 'Local memory could not be read on this iPhone.' };
+  }
+}
+
+const LifeGraphContext = createContext<((memory: Memory) => LifeGraph) | null>(null);
+/** Set by a screen that always shows one memory (the fictional example); others take it from the route. */
+const MemoryScopeContext = createContext<Memory | null>(null);
+
+export function MemoryScope({ memory, children }: { memory: Memory; children: ReactNode }) {
+  return <MemoryScopeContext value={memory}>{children}</MemoryScopeContext>;
+}
 
 export function LifeGraphProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const [mode, setMode] = useState<MemoryMode>('personal');
   const [revision, setRevision] = useState(0);
+  const [sampleReady, setSampleReady] = useState(false);
   const [sampleError, setSampleError] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
   const [notifications, setNotificationState] = useState<NotificationState>({
@@ -69,27 +102,29 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
   });
   const reload = useCallback(() => setRevision((r) => r + 1), []);
 
-  const snapshot = useMemo<Snapshot>(() => {
+  const openSample = useCallback(() => {
     try {
-      return {
-        entries: new IntelligenceRepository(store(mode)).snapshot(),
-        messages: agent(mode).messages.messages(),
-        progress: mode === 'personal' ? recorder().progress() : null,
-        subscriptions: leads(mode).consents().filter((c) => c.revokedAtMillis === null),
-        error: null,
-      };
+      loadCoffeeLabSample(store('sample'));
+      setSampleError(null);
     } catch {
-      return { entries: [], messages: [], progress: null, subscriptions: [], error: 'Local memory could not be read on this iPhone.' };
+      setSampleError('The Coffee Lab sample could not be loaded.');
     }
+    setSampleReady(true);
+    reload();
+  }, [reload]);
+
+  const snapshots = useMemo<Record<Memory, Snapshot>>(
+    () => ({ personal: read('personal'), sample: sampleReady ? read('sample') : EMPTY }),
     // `revision` re-reads after writes and retries.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, revision]);
+    [revision, sampleReady],
+  );
 
   // The daily check on launch and foreground, plus replies, taps and background refreshes.
   useEffect(() => {
     const onOpen = (memory: Memory) => {
-      setMode(memory);
-      router.push('/chat');
+      if (memory === 'sample') openSample();
+      router.push({ pathname: '/chat', params: memory === 'sample' ? { memory } : {} });
     };
     const work = async (check: boolean) => {
       try {
@@ -114,29 +149,20 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
       responses.remove();
       purchases.remove();
     };
-  }, [router, reload]);
+  }, [router, reload, openSample]);
 
-  const value = useMemo<LifeGraph>(
-    () => ({
-      ...snapshot,
-      error: (mode === 'sample' ? sampleError : null) ?? snapshot.error,
-      mode,
+  const forMemory = useCallback(
+    (memory: Memory): LifeGraph => ({
+      ...snapshots[memory],
+      error: (memory === 'sample' ? sampleError : null) ?? snapshots[memory].error,
+      mode: memory,
+      memoryParams: memory === 'sample' ? { memory: 'sample' } : {},
       notifications,
-      exploreSample: () => {
-        try {
-          loadCoffeeLabSample(store('sample'));
-          setSampleError(null);
-        } catch {
-          setSampleError('The Coffee Lab sample could not be loaded.');
-        }
-        setMode('sample');
-        reload();
-      },
-      showPersonal: () => setMode('personal'),
+      openSample,
       retry: reload,
       refreshConversation: () => {
         try {
-          const a = agent(mode);
+          const a = agent(memory);
           a.conversation.refresh();
           void a.notifications.postPending().finally(reload);
         } catch {
@@ -149,7 +175,7 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
         setThinking(true);
         try {
           // The question is stored before OX starts answering, so it shows at once.
-          const answering = agent(mode).conversation.askOx(question);
+          const answering = agent(memory).conversation.askOx(question);
           reload();
           await answering;
           return true;
@@ -172,7 +198,7 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
           }
           if (authorization !== 'denied' && authorization !== 'notDetermined') {
             OxNotifications.setEnabledSince(Date.now());
-            await agent(mode).notifications.welcome();
+            await agent(memory).notifications.welcome();
           }
         }
         setNotificationState({
@@ -189,10 +215,10 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
           reload();
         }
       },
-      leadMatch: (entry) => leadMatchFor(mode, entry),
+      leadMatch: (entry) => leadMatchFor(memory, entry),
       subscribe: (review, reviewedHash) => {
         try {
-          leads(mode).optIn(review, reviewedHash);
+          leads(memory).optIn(review, reviewedHash);
           return true;
         } catch {
           return false;
@@ -202,14 +228,14 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
       },
       unsubscribe: (consentId) => {
         try {
-          leads(mode).withdraw(consentId);
+          leads(memory).withdraw(consentId);
         } finally {
           reload();
         }
       },
       deletePurchase: (observationId) => {
         try {
-          deleteObservation(mode, observationId);
+          deleteObservation(memory, observationId);
         } finally {
           reload();
         }
@@ -222,14 +248,22 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
         }
       },
     }),
-    [snapshot, mode, sampleError, notifications, thinking, reload],
+    [snapshots, sampleError, notifications, thinking, reload, openSample],
   );
 
-  return <LifeGraphContext value={value}>{children}</LifeGraphContext>;
+  return <LifeGraphContext value={forMemory}>{children}</LifeGraphContext>;
 }
 
+/**
+ * The Life Graph as this screen shows it. The memory comes from an enclosing MemoryScope, else from
+ * the route's `memory` param (screens opened from the example carry `memory=sample`), else personal.
+ * Because each screen names its memory, going back never shows one memory's data in another's screen.
+ */
 export function useLifeGraph(): LifeGraph {
-  const value = use(LifeGraphContext);
-  if (value === null) throw new Error('useLifeGraph must be used inside LifeGraphProvider');
-  return value;
+  const forMemory = use(LifeGraphContext);
+  const scope = use(MemoryScopeContext);
+  const { memory: param } = useLocalSearchParams<{ memory?: string }>();
+  if (forMemory === null) throw new Error('useLifeGraph must be used inside LifeGraphProvider');
+  const memory: Memory = scope ?? (param === 'sample' ? 'sample' : 'personal');
+  return useMemo(() => forMemory(memory), [forMemory, memory]);
 }
