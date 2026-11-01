@@ -59,7 +59,7 @@ export class AgentNotifications {
     const question = trimKotlin(text);
     if (question.length === 0) return;
     const before = this.clock.now();
-    this.conversation.ask(question.slice(0, MAX_QUESTION));
+    await this.conversation.askOx(question.slice(0, MAX_QUESTION));
     await this.postAll(this.store.unnotified(['ANSWER'], before));
   }
 

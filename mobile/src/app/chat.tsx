@@ -81,7 +81,7 @@ function ChatMessage({ message }: { message: AgentMessage }) {
         </Bubble>
         <MessageFooter>
           <Text variant="muted">
-            {message.modelPhrased ? `${timeOf(message.createdAtMillis)} · worded by the on-device model` : timeOf(message.createdAtMillis)}
+            {message.modelPhrased ? `${timeOf(message.createdAtMillis)} · written by Apple Intelligence on this iPhone` : timeOf(message.createdAtMillis)}
           </Text>
         </MessageFooter>
       </MessageContent>
@@ -117,7 +117,7 @@ export default function Chat() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { q } = useLocalSearchParams<{ q?: string }>();
-  const { mode, entries, messages, refreshConversation, ask } = useLifeGraph();
+  const { mode, entries, messages, refreshConversation, ask, thinking } = useLifeGraph();
   // A question handed over from a card is prefilled, never sent on the user's behalf.
   const [draft, setDraft] = useState(typeof q === 'string' ? q.slice(0, MAX_QUESTION) : '');
   const [failed, setFailed] = useState(false);
@@ -135,17 +135,18 @@ export default function Chat() {
   // Follow new messages, including the answer to the question just sent.
   useEffect(() => {
     void list.current?.scrollToEnd({ animated: true });
-  }, [messages.length]);
+  }, [messages.length, thinking]);
 
   // One haptic per send, on the same frame the message appears; never the only feedback.
   const send = (text: string) => {
-    if (text.trim().length === 0) return;
-    const ok = ask(text);
-    setFailed(!ok);
-    if (ok) {
-      haptic.commit();
-      setDraft('');
-    }
+    if (text.trim().length === 0 || thinking) return;
+    haptic.commit();
+    setDraft('');
+    setFailed(false);
+    void ask(text).then((ok) => {
+      setFailed(!ok);
+      if (!ok) setDraft(text);
+    });
   };
 
   // Suggestions name only places the agent knows, so every suggestion gets a grounded answer.
@@ -164,6 +165,7 @@ export default function Chat() {
           maintainVisibleContentPosition={{ startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.2 }}
           ListHeaderComponent={Intro}
           ListEmptyComponent={NoMessages}
+          ListFooterComponent={thinking ? Thinking : null}
           ItemSeparatorComponent={Gap}
           renderItem={({ item }) => (item.kind === 'day' ? <Marker>{item.label}</Marker> : <ChatMessage message={item.message} />)}
         />
@@ -191,7 +193,7 @@ export default function Chat() {
               multiline
               accessibilityLabel="Message to your agent"
             />
-            <Button onPress={() => send(draft)} disabled={draft.trim().length === 0} accessibilityLabel="Send">
+            <Button onPress={() => send(draft)} disabled={draft.trim().length === 0 || thinking} accessibilityLabel="Send">
               Send
             </Button>
           </View>
@@ -201,11 +203,25 @@ export default function Chat() {
   );
 }
 
+/** While OX answers on the device: its usual bubble, with a quiet line instead of words. */
+function Thinking() {
+  return (
+    <Message align="start" style={styles.thinking} accessibilityLabel="OX is answering">
+      <MessageContent>
+        <Bubble variant="outline">
+          <BubbleContent>…</BubbleContent>
+        </Bubble>
+      </MessageContent>
+    </Message>
+  );
+}
+
 function Gap() {
   return <View style={styles.gap} />;
 }
 
 const styles = StyleSheet.create({
+  thinking: { marginTop: spacing[3] },
   screen: { flex: 1 },
   list: { padding: spacing[4] },
   intro: { gap: spacing[2], paddingBottom: spacing[2] },

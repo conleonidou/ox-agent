@@ -43,6 +43,10 @@ const MANUAL_STEPS: readonly { title: string; body: string }[] = [
   },
 ];
 
+/** Bank texts reach OX only through a Message automation the user creates for their bank. */
+const MESSAGE_STEPS =
+  'If your bank texts you after each card payment, OX can read those too. In Shortcuts, create an automation with the Message trigger, choose your bank as the sender and Run Immediately. As the action, search for "OX", choose "Record bank message" and pass it Shortcut Input. Apple’s on-device model reads each message on this iPhone; OX keeps only the purchase, after checking every value against the message.';
+
 export default function WalletSetup() {
   const theme = useTheme();
   return (
@@ -69,11 +73,20 @@ export default function WalletSetup() {
       ))}
       <Card>
         <CardHeader>
+          <Text variant="eyebrow">Optional · needs Apple Intelligence</Text>
+          <CardTitle>Bank text messages</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CardDescription>{MESSAGE_STEPS}</CardDescription>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
           <CardTitle>What is not possible</CardTitle>
         </CardHeader>
         <CardContent>
           <CardDescription>
-            iPhone does not let apps read your earlier purchases, Wallet history or messages. Recording starts from the moment the automation is set up.
+            iPhone does not let apps read your notifications, Wallet history or earlier messages. Recording starts from the moment an automation is set up.
           </CardDescription>
         </CardContent>
         <CardFooter style={styles.footer}>

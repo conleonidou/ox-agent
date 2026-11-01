@@ -21,7 +21,7 @@ export type NewPlace = Readonly<{ normalizedName: string; displayName: string; p
 
 /** What the "Building your memory" card shows; counted locally from personal memory. */
 export type MemoryProgress = Readonly<{
-  /** Apple Pay purchases recorded (live observations). */
+  /** Apple Pay and bank-message purchases recorded (live observations). */
   purchases: number;
   lastPurchaseMillis: number | null;
   newPlaces: NewPlace[];
@@ -41,13 +41,21 @@ export class PurchaseRecorder {
 
   /** Idempotent per `invocationId`; a purchase the user deleted is never recreated. */
   recordWallet(invocationId: string, purchase: WalletPurchase): RecordOutcome {
-    const id = `wallet:${invocationId}`;
+    return this.record(`wallet:${invocationId}`, 'WALLET_SHORTCUT', purchase);
+  }
+
+  /** A purchase the model read in a bank text message and the core validated; same rules as Apple Pay. */
+  recordMessage(invocationId: string, purchase: WalletPurchase): RecordOutcome {
+    return this.record(`message:${invocationId}`, 'BANK_MESSAGE', purchase);
+  }
+
+  private record(id: string, source: 'WALLET_SHORTCUT' | 'BANK_MESSAGE', purchase: WalletPurchase): RecordOutcome {
     return this.sql.atomic(() => {
       const old = this.sql.get<ObservationRow>('SELECT * FROM observations WHERE id = ?', id);
       if (old?.deletedAt != null) return 'DELETED';
       new ObservationRepository(this.sql, this.clock).ingest({
         id,
-        source: 'WALLET_SHORTCUT',
+        source,
         occurredAtMillis: purchase.occurredAtMillis,
         sourcePackage: null,
         normalized: {
@@ -69,7 +77,7 @@ export class PurchaseRecorder {
 
   progress(): MemoryProgress {
     const totals = this.sql.get<{ n: number; last: string | null }>(
-      "SELECT COUNT(*) AS n, MAX(occurredAt) AS last FROM observations WHERE deletedAt IS NULL AND sourceType = 'WALLET_SHORTCUT'",
+      "SELECT COUNT(*) AS n, MAX(occurredAt) AS last FROM observations WHERE deletedAt IS NULL AND sourceType IN ('WALLET_SHORTCUT', 'BANK_MESSAGE')",
     )!;
     const learning = this.sql.all<{ merchantId: string; name: string; purchases: number }>(
       `SELECT e.merchantId AS merchantId, m.displayName AS name, COUNT(*) AS purchases FROM merchant_events e
@@ -157,7 +165,7 @@ export class PurchaseRecorder {
   /** Live purchase observations with no derived record yet, optionally for one normalized name. */
   private unexplained(normalizedName?: string): ObservationRow[] {
     const rows = this.sql.all<ObservationRow>(
-      `SELECT * FROM observations o WHERE o.deletedAt IS NULL AND o.sourceType = 'WALLET_SHORTCUT'
+      `SELECT * FROM observations o WHERE o.deletedAt IS NULL AND o.sourceType IN ('WALLET_SHORTCUT', 'BANK_MESSAGE')
          AND NOT EXISTS (SELECT 1 FROM provenance_edges p WHERE p.sourceId = o.id) ORDER BY o.occurredAt, o.id`,
     );
     if (normalizedName === undefined) return rows;
