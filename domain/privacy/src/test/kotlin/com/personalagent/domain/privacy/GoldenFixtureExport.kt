@@ -82,6 +82,7 @@ class GoldenFixtureExport {
             Triple(EgressPurpose.ANALYTICS, DestinationClass.ANALYTICS, PRIVACY_SAFE_METRIC),
             Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, EXPLANATION_FACTS),
             Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, QUESTION_WITH_FACTS),
+            Triple(DATA_DELETION, MERCHANT, DELETION_REQUEST),
             // Non-protocol combinations: consent must not change their outcome.
             Triple(MERCHANT_DELIVERY, MERCHANT, LIFE_GRAPH_HISTORY),
             Triple(MODEL_TOOL_ACTION, MODEL_PROVIDER, EXPLANATION_FACTS),

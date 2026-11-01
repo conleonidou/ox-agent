@@ -75,5 +75,25 @@ public class OxCryptoModule: Module {
       }
       return text
     }
+
+    /// Ed25519 over the canonical catalog bytes; all arguments base64. False for anything malformed.
+    Function("verifySignature") { (message: String, signature: String, publicKey: String) -> Bool in
+      guard let m = Data(base64Encoded: message), let s = Data(base64Encoded: signature), let k = Data(base64Encoded: publicKey) else {
+        return false
+      }
+      return LeadSealer.verify(message: m, signature: s, publicKey: k)
+    }
+
+    /// HPKE-seals a canonical lead to a partner's key. Returns base64 { encapsulatedKey, ciphertext }.
+    Function("sealLead") { (plaintext: String, recipientKey: String, partnerId: String) throws -> [String: String] in
+      guard #available(iOS 17.0, *) else {
+        throw Exception(name: "CryptoError", description: "Sealing leads needs iOS 17 or later")
+      }
+      guard let key = Data(base64Encoded: recipientKey) else {
+        throw Exception(name: "CryptoError", description: "Malformed recipient key")
+      }
+      let sealed = try LeadSealer.seal(plaintext: Data(plaintext.utf8), recipientKey: key, partnerId: partnerId)
+      return ["encapsulatedKey": sealed.encapsulatedKey.base64EncodedString(), "ciphertext": sealed.ciphertext.base64EncodedString()]
+    }
   }
 }

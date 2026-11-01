@@ -60,9 +60,11 @@ Delivery follows the slices in the [iOS architecture plan](docs/ios-architecture
 | [RN-5](docs/RN-5-report.md) | Agent conversation, chat, local notifications with inline reply |
 | [RN-6](docs/RN-6-report.md) | Apple Pay recording through an App Intent, "Building your memory" |
 | [L-1](docs/L-1-report.md) | Local merchant subscriptions: review the exact text, opt in, encrypted on the phone; nothing is sent |
+| [L-2](docs/L-2-report.md) | `lead.v1` payload and digest, deletion requests in the Privacy Gate, signed partner catalog, HPKE sealing; still nothing is sent |
 
 **Next:**
-- **L-2, lead payload, signed partner catalog and sealing.** Part of the approved [lead delivery plan](docs/lead-delivery-plan.md), with no networking. Real delivery waits for later slices and a pilot merchant.
+- **Campaign evaluation port.** The last piece that needs the Kotlin reference; after it, the Android app is archived.
+- **L-3 and L-4, lead delivery.** The relay and the single transport module from the approved [lead delivery plan](docs/lead-delivery-plan.md); real delivery also waits for a pilot merchant.
 - **RN-6b, bank text messages.** The on-device model proposes a purchase and deterministic rules validate it.
 - **RN-7, optional on-device Apple Foundation Models.**
 

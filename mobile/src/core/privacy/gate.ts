@@ -84,6 +84,8 @@ export class DeterministicPrivacyGate implements PrivacyGate {
       case 'LOCAL_MODEL_EXPLANATION_V1':
         if (campaignId !== null) return deny('CAMPAIGN_NOT_PERMITTED');
         return user ? allow('MINIMAL_EXPLANATION_FACTS') : deny('USER_ACTION_REQUIRED');
+      case 'DELETION_REQUEST_V1':
+        return deletionRequest(request, campaignId, digest);
     }
   }
 
@@ -116,6 +118,26 @@ export class DeterministicPrivacyGate implements PrivacyGate {
   }
 }
 
+/**
+ * A deletion request needs the exact-delivery receipt of the lead it withdraws, for the same
+ * recipient class and campaign. It never needs fresh consent or a tap: withdrawing, and deletion
+ * propagating from removed evidence, must always be able to reach a recipient that received data.
+ */
+function deletionRequest(request: EgressRequest, campaignId: string | null, digest: string | null): EgressDecision {
+  if (digest === null) return deny('INVALID_PAYLOAD_DIGEST');
+  const consent = request.consent ?? null;
+  if (consent === null || consent.scope !== 'EXACT_DELIVERY') return deny('PRIOR_DELIVERY_REQUIRED');
+  if (
+    consent.purpose !== 'MERCHANT_DELIVERY' ||
+    consent.destination !== request.destination ||
+    consent.payloadClass !== 'REVIEWED_SUMMARY' ||
+    consent.campaignId !== campaignId
+  ) {
+    return deny('CONSENT_MISMATCH');
+  }
+  return allow('DELETION_OF_DELIVERED_DATA');
+}
+
 function protocolFor({ purpose, destination, payloadClass }: EgressRequest): EgressProtocol | null {
   if (purpose === 'CAMPAIGN_ELIGIBILITY' && destination === 'CAMPAIGN_SERVICE' && payloadClass === 'ANONYMOUS_CAMPAIGN_RESULT') {
     return 'ANONYMOUS_CAMPAIGN_ELIGIBILITY_V1';
@@ -139,6 +161,9 @@ function protocolFor({ purpose, destination, payloadClass }: EgressRequest): Egr
     (payloadClass === 'EXPLANATION_FACTS' || payloadClass === 'QUESTION_WITH_FACTS')
   ) {
     return 'LOCAL_MODEL_EXPLANATION_V1';
+  }
+  if (purpose === 'DATA_DELETION' && destination === 'MERCHANT' && payloadClass === 'DELETION_REQUEST') {
+    return 'DELETION_REQUEST_V1';
   }
   return null;
 }

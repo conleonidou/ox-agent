@@ -12,6 +12,8 @@ public enum class EgressPurpose {
     MODEL_TOOL_ACTION,
     /** Plain-language phrasing of one relationship by a model; advisory only. */
     RELATIONSHIP_EXPLANATION,
+    /** Asking a recipient to delete what an earlier delivery gave it (lead delivery plan, 5.6). */
+    DATA_DELETION,
 }
 
 /** Class of recipient; never a concrete host or URL. */
@@ -42,6 +44,8 @@ public enum class PayloadClass(public val restricted: Boolean) {
     EXPLANATION_FACTS(false),
     /** The user's own question plus one merchant's [EXPLANATION_FACTS]. */
     QUESTION_WITH_FACTS(false),
+    /** A sealed request to delete an earlier delivery: the lead's digest and its reply mailbox ID. */
+    DELETION_REQUEST(false),
 }
 
 /**
@@ -56,6 +60,8 @@ public enum class EgressProtocol {
     PRIVACY_SAFE_METRIC_V1,
     /** Debug-only loopback model (PR-013); see platform:genai. */
     LOCAL_MODEL_EXPLANATION_V1,
+    /** Deletion of an earlier reviewed-summary delivery (lead delivery plan, 5.6). */
+    DELETION_REQUEST_V1,
 }
 
 /** Stable reason codes persisted in the egress audit. Never rename an existing entry. */
@@ -86,6 +92,8 @@ public enum class EgressReason {
     UNKNOWN_DESTINATION,
     UNKNOWN_PAYLOAD,
     MINIMAL_EXPLANATION_FACTS,
+    PRIOR_DELIVERY_REQUIRED,
+    DELETION_OF_DELIVERED_DATA,
 }
 
 public enum class ConsentScope {

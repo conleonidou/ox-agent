@@ -13,6 +13,8 @@ export const EGRESS_PURPOSES = [
   'MODEL_TOOL_ACTION',
   /** Plain-language phrasing of one relationship by a model; advisory only. */
   'RELATIONSHIP_EXPLANATION',
+  /** Asking a recipient to delete what an earlier delivery gave it (lead delivery plan, 5.6). */
+  'DATA_DELETION',
 ] as const;
 export type EgressPurpose = (typeof EGRESS_PURPOSES)[number];
 
@@ -40,6 +42,8 @@ export const PAYLOAD_CLASSES = [
   'PRIVACY_SAFE_METRIC',
   'EXPLANATION_FACTS',
   'QUESTION_WITH_FACTS',
+  /** A sealed request to delete an earlier delivery: the lead's digest and its reply mailbox ID. */
+  'DELETION_REQUEST',
 ] as const;
 export type PayloadClass = (typeof PAYLOAD_CLASSES)[number];
 
@@ -63,6 +67,8 @@ export const EGRESS_PROTOCOLS = [
   'REVIEWED_SUMMARY_DELIVERY_V1',
   'PRIVACY_SAFE_METRIC_V1',
   'LOCAL_MODEL_EXPLANATION_V1',
+  /** Deletion of an earlier reviewed-summary delivery (lead delivery plan, 5.6). */
+  'DELETION_REQUEST_V1',
 ] as const;
 export type EgressProtocol = (typeof EGRESS_PROTOCOLS)[number];
 
@@ -94,6 +100,8 @@ export const EGRESS_REASONS = [
   'UNKNOWN_DESTINATION',
   'UNKNOWN_PAYLOAD',
   'MINIMAL_EXPLANATION_FACTS',
+  'PRIOR_DELIVERY_REQUIRED',
+  'DELETION_OF_DELIVERED_DATA',
 ] as const;
 export type EgressReason = (typeof EGRESS_REASONS)[number];
 
