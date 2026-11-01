@@ -1,8 +1,8 @@
 # Plan: merchant subscriptions and real lead delivery
 
-Status: **proposal for owner review**. It is not approved and has no implementation. Written on 1 November 2026, at the owner's request ("Plan real delivery").
+Status: **approved by the owner on 1 November 2026** (section 8), except for the pilot merchant (D7). Nothing is implemented yet. Written on 1 November 2026, at the owner's request ("Plan real delivery").
 
-Adding networking is an architecture change under guardrails 4, 5, 9, 10 and 13 in [`AGENTS.md`](../AGENTS.md). This document is the review those guardrails require. Nothing here may be built until the decisions in section 8 are made and this plan is merged.
+Adding networking is an architecture change under guardrails 4, 5, 9, 10 and 13 in [`AGENTS.md`](../AGENTS.md). This document is the review those guardrails require. Nothing here may be built until this plan is merged; L-5 also waits for D7.
 
 ## 1. What the owner asked for
 
@@ -161,21 +161,17 @@ L-1 and L-2 can start after this plan is approved even if the server decisions t
   - App Tracking Transparency does not apply if leads are not used for cross-app tracking, which the merchant agreement must forbid.
 - **Merchant obligations:** no re-identification, no resale, deletion on request. These belong in the partner agreement.
 
-## 8. Decisions needed from the owner
+## 8. Owner decisions (1 November 2026)
 
-- **D1. Approve adding networking at all,** under this design. This changes guardrail 5's "no networking" into "networking only through `ox-transport` after the gate".
-- **D2. Identity:**
-  - **(a)** pseudonymous mailbox only (recommended for the pilot);
-  - **(b)** you may also attach a contact detail you choose, as a separately reviewed field.
-- **D3. Who runs the relay, and where:**
-  - **(a)** OX operates an EU-hosted relay (recommended);
-  - **(b)** each merchant hosts an endpoint, which reveals your IP address to merchants and makes keys harder to manage.
-- **D4. Catalog distribution:**
-  - **(a)** bundled with app releases (recommended for the pilot);
-  - **(b)** signed downloads.
-- **D5. Retention on the relay:** for example 30 days unread, then deleted.
-- **D6. App Attest:** use it for spam protection, or rely on rate limits only for the pilot.
-- **D7. Pilot merchant:** who, and who signs the agreement.
+The owner accepted the recommendations:
+
+- **D1. Networking is approved,** but only as designed here: one `ox-transport` module, called after a gate `ALLOW` with its audit row. Nothing else may use the network.
+- **D2. Identity:** (a) pseudonymous mailbox only for the pilot. Attaching a contact detail is not part of the pilot.
+- **D3. Relay:** (a) OX operates an EU-hosted, store-and-forward relay.
+- **D4. Catalog:** (a) bundled with app releases and signed.
+- **D5. Retention:** sealed leads are deleted from the relay after 30 days unread, and as soon as the merchant has fetched them.
+- **D6. App Attest:** no recommendation was given. The pilot starts with rate limits only, because App Attest adds a device credential and a call to Apple; revisit before a wider rollout.
+- **D7. Pilot merchant: still open.** It needs a named merchant and a signed agreement (section 7) before L-5.
 
 ## 9. What does not change
 
