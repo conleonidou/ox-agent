@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet } from 'react-native';
 
+import { modelAvailability, type ModelAvailability } from '@/platform/model';
 import { useLifeGraph } from '@/state/life-graph';
 import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Hero, Monogram, Text, spacing, useTheme } from '@/ui';
 
@@ -19,8 +20,12 @@ const SECTIONS: readonly { title: string; body: string }[] = [
     body: 'Relationships, gaps and explanations come from fixed rules over your local records, never from a language model. Every conclusion lists the purchases it relies on, and deleting a purchase removes what was derived from it.',
   },
   {
+    title: 'OX’s answers',
+    body: 'OX answers your questions, and reads the bank text messages you choose to send it, entirely on this iPhone; the app has no networking code. It works only from the facts the fixed rules worked out, and every answer is checked: numbers and places must come from those facts, or OX gives its standard answer instead.',
+  },
+  {
     title: 'Messages from OX',
-    body: 'OX writes to you only from fixed rules over your local memory: when a routine changes, once a week, and when you ask about a merchant by name. Each message concerns at most one merchant and is deleted with the purchases it relies on.',
+    body: 'OX writes on its own only from fixed rules over your local memory: when a routine changes and once a week. Its answers depend on the purchases they were based on and are deleted with them.',
   },
   {
     title: 'Sample data',
@@ -28,9 +33,31 @@ const SECTIONS: readonly { title: string; body: string }[] = [
   },
   {
     title: 'Sources',
-    body: 'Apple Pay purchases are recorded only after you set up the Shortcuts Wallet automation yourself, and only from then on. Shortcuts passes the merchant and amount to this app on this iPhone; the card name is not requested. If you add the ready-made OX shortcut, iOS downloads it from Apple’s iCloud in the Shortcuts app; OX itself sends nothing. A new place counts toward a routine only after you confirm it, and "Not a place I shop" deletes its purchases.',
+    body: 'Apple Pay purchases are recorded only after you set up the Shortcuts Wallet automation yourself, and only from then on. Shortcuts passes the merchant and amount to this app on this iPhone; the card name is not requested. If you add the ready-made OX shortcut, iOS downloads it from Apple’s iCloud in the Shortcuts app; OX itself sends nothing. Bank text messages reach OX only through a Shortcuts Message automation you create; each message is kept until OX has read it on this iPhone, then removed. Only the purchase it describes is stored, at lower confidence than Apple Pay, and a new place still waits for you. A new place counts toward a routine only after you confirm it, and "Not a place I shop" deletes its purchases.',
   },
 ];
+
+const MODEL_STATUS: Record<ModelAvailability, string> = {
+  available: 'On. OX answers in its own words and can read bank messages.',
+  notEnabled: 'Off on this iPhone, so OX uses its standard answers and leaves bank messages unread.',
+  modelNotReady: 'Still getting ready on this iPhone. Until then OX uses its standard answers.',
+  deviceNotEligible: 'Not supported on this iPhone, so OX uses its standard answers.',
+  unavailable: 'Not available right now, so OX uses its standard answers.',
+  unsupported: 'Needs a newer iOS. Until then OX uses its standard answers.',
+};
+
+/** Whether OX can answer in its own words right now, read when the screen opens. */
+function OxIntelligence() {
+  const [status] = useState(modelAvailability);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>OX’s own words</CardTitle>
+        <CardDescription>{MODEL_STATUS[status]}</CardDescription>
+      </CardHeader>
+    </Card>
+  );
+}
 
 function OxNotifications() {
   const { notifications, setNotifications } = useLifeGraph();
@@ -86,6 +113,7 @@ export default function PrivacyCenter() {
           How OX handles your information in this version.
         </Text>
       </Hero>
+      <OxIntelligence />
       <OxNotifications />
       {SECTIONS.map((s, i) => (
         <Card key={s.title}>

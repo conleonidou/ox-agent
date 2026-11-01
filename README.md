@@ -1,6 +1,6 @@
 # OX Agent
 
-A private agent on your iPhone that learns your purchase routines and tells you when one changes. Your memory, the "Life Graph", is built and kept **only on the phone**. Every conclusion is reached by deterministic rules you can inspect, and any on-device model is optional and only rewords what the rules decided. Nothing is sent anywhere.
+A private agent on your iPhone that learns your purchase routines and tells you when one changes. Your memory, the "Life Graph", is built and kept **only on the phone**. Every conclusion is reached by deterministic rules you can inspect. OX's on-device model answers your questions from those conclusions and reads the bank text messages you send it, and everything it returns is checked before it counts. Nothing is sent anywhere.
 
 The app is React Native/Expo with strict TypeScript, in [`mobile/`](mobile/). The earlier Kotlin Android MVP is **frozen as the reference implementation** (see [below](#the-android-reference)).
 
@@ -9,6 +9,8 @@ The app is React Native/Expo with strict TypeScript, in [`mobile/`](mobile/). Th
 - **Learns routines from Apple Pay.** After you set up a Shortcuts Wallet automation once, each Apple Pay purchase passes its merchant and amount to the app. It records only from setup onward: iOS lets no app read past purchases, messages or other apps' notifications.
 - **Asks before it learns a new place.** A name seen for the first time waits until you confirm it, so the agent never guesses who you paid.
 - **Explains itself.** Each place shows its conclusion in plain words, how confident the agent is, why it thinks so, and the purchases behind it. You can remove any purchase that isn't yours, and the conclusion is recalculated.
+- **Reads bank text messages, optionally.** With a Shortcuts Message automation for your bank, OX's on-device model reads each message and proposes the purchase; OX keeps it only if the merchant, amount and currency all appear in the message.
+- **Answers in its own words.** OX's on-device model answers your questions from the facts the deterministic engines worked out; answers that use other numbers or places are replaced by OX's standard answer. Where the model is unavailable, OX answers with fixed sentences.
 - **Talks to you.** It sends a nudge when a routine lapses, a weekly summary, and answers about any place by name. This happens in the app or as local notifications you can reply to, which you turn on in Privacy.
 - **Has a fictional Coffee Lab sample** you can explore without touching your own memory.
 
@@ -60,13 +62,12 @@ Delivery follows the slices in the [iOS architecture plan](docs/ios-architecture
 | [RN-5](docs/RN-5-report.md) | Agent conversation, chat, local notifications with inline reply |
 | [RN-6](docs/RN-6-report.md) | Apple Pay recording through an App Intent, "Building your memory" |
 | [L-1](docs/L-1-report.md) | Local merchant subscriptions: review the exact text, opt in, encrypted on the phone; nothing is sent |
+| [RN-7](docs/RN-7-report.md) | OX's on-device model answers from deterministic facts, and reads bank text messages; every output is validated |
 | [L-2](docs/L-2-report.md) | `lead.v1` payload and digest, deletion requests in the Privacy Gate, signed partner catalog, HPKE sealing; still nothing is sent |
 
 **Next:**
 - **Campaign evaluation port.** The last piece that needs the Kotlin reference; after it, the Android app is archived.
 - **L-3 and L-4, lead delivery.** The relay and the single transport module from the approved [lead delivery plan](docs/lead-delivery-plan.md); real delivery also waits for a pilot merchant.
-- **RN-6b, bank text messages.** The on-device model proposes a purchase and deterministic rules validate it.
-- **RN-7, optional on-device Apple Foundation Models.**
 
 ## Repository layout
 

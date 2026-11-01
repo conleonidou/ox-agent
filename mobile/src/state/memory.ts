@@ -1,7 +1,8 @@
-import { AgentConversation, AgentNotifications } from '@/core/agent';
+import { AgentConversation, AgentNotifications, MESSAGE_INSTRUCTIONS } from '@/core/agent';
 import { matchLead, type LeadMatch } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
 import { DeterministicPrivacyGate } from '@/core/privacy';
+import { validateMessagePurchase } from '@/core/transactions/message';
 import { validateWalletPurchase } from '@/core/transactions/wallet';
 import type { Clock } from '@/core/time';
 import { fixedClock } from '@/core/time';
@@ -15,6 +16,7 @@ import type { Sql } from '@/data/sql';
 import { notificationPoster, OxNotifications, type Memory } from '@/platform/notifications';
 import { verifiedCatalog } from '@/platform/catalog';
 import { deviceCipher } from '@/platform/cipher';
+import { deviceModel } from '@/platform/model';
 import { OxIntents } from '@/platform/wallet';
 
 /**
@@ -73,7 +75,7 @@ export function agent(memory: Memory): Agent {
     const sample = memory === 'sample';
     const clock = clockFor(memory);
     const messages = new AgentConversationRepository(sql, clock, newId);
-    const conversation = new AgentConversation(messages, new IntelligenceRepository(sql), clock, sample);
+    const conversation = new AgentConversation(messages, new IntelligenceRepository(sql), clock, sample, deviceModel);
     const enabledSince = () => {
       const since = OxNotifications.enabledSince();
       return since === null ? null : sample ? 0 : since;
@@ -90,6 +92,7 @@ export function agent(memory: Memory): Agent {
  */
 export async function dailyCheck(): Promise<void> {
   ingestWallet();
+  await ingestMessages();
   new HabitRecomputation(store('personal'), systemClock).recomputeAll();
   reconcileLeads('personal', new IntelligenceRepository(store('personal')).snapshot());
   const { conversation, notifications } = agent('personal');
@@ -107,6 +110,7 @@ export const recorder = () => new PurchaseRecorder(store('personal'), systemCloc
 export function ingestWallet(): void {
   const done: string[] = [];
   for (const p of OxIntents.pendingPurchases()) {
+    if (p.kind === 'message') continue;
     try {
       const result = validateWalletPurchase({ merchant: p.merchant, amount: p.amount, receivedAtMillis: p.receivedAt });
       if (result.kind === 'purchase') recorder().recordWallet(p.id, result.value);
@@ -116,6 +120,35 @@ export function ingestWallet(): void {
     }
   }
   if (done.length > 0) OxIntents.removePurchases(done);
+}
+
+/**
+ * Reads the queued bank text messages with OX's on-device model, into personal memory only. The
+ * model only proposes; the core validates, and a valid purchase is recorded at reduced confidence (a
+ * new place still waits for the user). Read or rejected, the message text then leaves the inbox.
+ * While the model is unavailable, messages wait in the inbox, never read by any other means.
+ */
+let reading: Promise<void> | null = null;
+export function ingestMessages(): Promise<void> {
+  reading ??= (async () => {
+    const done: string[] = [];
+    for (const p of OxIntents.pendingPurchases()) {
+      if (p.kind !== 'message') continue;
+      try {
+        const proposal = await deviceModel.proposePurchase(MESSAGE_INSTRUCTIONS, p.text);
+        if (proposal === null) break;
+        const result = validateMessagePurchase(p.text, proposal, p.receivedAt);
+        if (result.kind === 'purchase') recorder().recordMessage(p.id, result.value);
+        done.push(p.id);
+      } catch {
+        // Kept for the next trigger.
+      }
+    }
+    if (done.length > 0) OxIntents.removePurchases(done);
+  })().finally(() => {
+    reading = null;
+  });
+  return reading;
 }
 
 /**
