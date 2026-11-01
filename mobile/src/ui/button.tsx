@@ -26,7 +26,7 @@ export function Button({
         styles.button,
         { backgroundColor: background, borderColor: variant === 'outline' ? theme.border : background },
         variant === 'ghost' && styles.ghost,
-        state.pressed && styles.pressed,
+        (state.pressed || props.disabled) && styles.pressed,
         typeof style === 'function' ? style(state) : style,
       ]}>
       <Text style={[styles.label, { color: foreground }]}>{children}</Text>

@@ -15,7 +15,15 @@
     },
     "ios": {
       "bundleIdentifier": "com.personalagent.oxagent",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "fetch"
+        ],
+        "BGTaskSchedulerPermittedIdentifiers": [
+          "com.personalagent.oxagent.daily"
+        ]
+      }
     },
     "plugins": [
       "expo-router",

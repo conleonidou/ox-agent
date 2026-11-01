@@ -13,6 +13,7 @@ import {
   validateObservationCandidate,
   validateRelationship,
   type EventType,
+  type IntelligenceEntry,
   type Merchant,
   type MerchantAlias,
   type MerchantCatalog,
@@ -372,14 +373,7 @@ export class HabitRecomputation {
   }
 }
 
-/** One consistent, observation-backed snapshot for explainable presentation. */
-export type IntelligenceEntry = Readonly<{
-  merchant: Merchant;
-  relationship: MerchantRelationship;
-  events: MerchantEvent[];
-  observations: Observation[];
-  negativeEvent: NegativeEvent | null;
-}>;
+export type { IntelligenceEntry };
 
 export class IntelligenceRepository {
   private readonly tx: GraphTransactions;

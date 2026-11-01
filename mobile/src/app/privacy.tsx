@@ -1,6 +1,8 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, Text, spacing, useTheme } from '@/ui';
+import { useLifeGraph } from '@/state/life-graph';
+import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Text, spacing, useTheme } from '@/ui';
 
 /** States only what is true of this build. Update it in the same change as any behaviour it describes. */
 const SECTIONS: readonly { title: string; body: string }[] = [
@@ -17,6 +19,10 @@ const SECTIONS: readonly { title: string; body: string }[] = [
     body: 'Relationships, gaps and explanations come from fixed rules over your local records, never from a language model. Every conclusion lists the purchases it relies on, and deleting a purchase removes what was derived from it.',
   },
   {
+    title: 'Agent messages',
+    body: 'The agent writes to you only from fixed rules over your local memory: when a routine changes, once a week, and when you ask about a merchant by name. Each message concerns at most one merchant and is deleted with the purchases it relies on.',
+  },
+  {
     title: 'Sample data',
     body: 'The Coffee Lab sample is fictional and kept in a separate store. Exploring it never adds to or changes your personal memory.',
   },
@@ -25,6 +31,44 @@ const SECTIONS: readonly { title: string; body: string }[] = [
     body: 'No purchase source is connected yet. Apple Pay purchases will only be recorded after you set up the Wallet automation yourself.',
   },
 ];
+
+function AgentNotifications() {
+  const { notifications, setNotifications } = useLifeGraph();
+  const [busy, setBusy] = useState(false);
+  const denied = notifications.authorization === 'denied';
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      await setNotifications(!notifications.enabled);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Agent notifications</CardTitle>
+        <CardDescription>{notifications.enabled ? (denied ? 'On, but blocked in iPhone Settings' : 'On') : 'Off'}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <CardDescription>
+          When on, the agent’s messages appear as notifications posted by this iPhone itself, never through a push service or server, and you can reply from the notification. What the lock screen shows follows Settings › Notifications › Show Previews; choose When Unlocked or Never to hide message text.
+        </CardDescription>
+      </CardContent>
+      <CardFooter>
+        {denied && !notifications.enabled ? (
+          <Button variant="outline" onPress={() => void Linking.openSettings()}>
+            Allow notifications in Settings
+          </Button>
+        ) : (
+          <Button variant={notifications.enabled ? 'outline' : 'default'} disabled={busy} onPress={() => void toggle()}>
+            {notifications.enabled ? 'Turn off notifications' : 'Turn on notifications'}
+          </Button>
+        )}
+      </CardFooter>
+    </Card>
+  );
+}
 
 export default function PrivacyCenter() {
   const theme = useTheme();
@@ -36,6 +80,7 @@ export default function PrivacyCenter() {
       <View style={styles.intro}>
         <Text variant="muted">How OX Agent handles your information in this version.</Text>
       </View>
+      <AgentNotifications />
       {SECTIONS.map((s) => (
         <Card key={s.title}>
           <CardHeader>

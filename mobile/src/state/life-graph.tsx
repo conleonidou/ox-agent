@@ -1,61 +1,91 @@
-import { createContext, use, useMemo, useState, type ReactNode } from 'react';
+import { useRouter } from 'expo-router';
+import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
-import { openDeviceLifeGraph } from '@/data/expo-sqlite';
-import { IntelligenceRepository, type IntelligenceEntry } from '@/data/repositories';
+import type { AgentMessage } from '@/core/agent';
+import type { IntelligenceEntry } from '@/core/model';
+import { IntelligenceRepository } from '@/data/repositories';
 import { loadCoffeeLabSample } from '@/data/sample';
-import type { Sql } from '@/data/sql';
+import { OxNotifications, type NotificationAuthorization } from '@/platform/notifications';
 
-/**
- * Which memory the app is showing. The Coffee Lab sample lives in its own database file, so viewing
- * or loading it never imports into, or deletes from, personal memory.
- */
-export type MemoryMode = 'personal' | 'sample';
+import { agent, dailyCheck, handleNativeWork, store, type Memory } from './memory';
 
-const PERSONAL_DB = 'personal-life-graph.db';
-const SAMPLE_DB = 'coffee-lab-sample.db';
+export type MemoryMode = Memory;
 
-type Snapshot = { entries: IntelligenceEntry[]; error: string | null };
+type Snapshot = { entries: IntelligenceEntry[]; messages: AgentMessage[]; error: string | null };
+
+export type NotificationState = { enabled: boolean; authorization: NotificationAuthorization | null };
 
 type LifeGraph = Snapshot & {
   mode: MemoryMode;
+  notifications: NotificationState;
   exploreSample(): void;
   showPersonal(): void;
   retry(): void;
+  /** Appends any nudge or digest that is due in the shown memory (opening the chat). */
+  refreshConversation(): void;
+  /** Asks the agent about the shown memory; returns false if the question could not be stored. */
+  ask(question: string): boolean;
+  setNotifications(on: boolean): Promise<void>;
 };
 
 const LifeGraphContext = createContext<LifeGraph | null>(null);
 
-/** One connection per store for the app's lifetime, opened on first use. */
-const stores = new Map<MemoryMode, Sql>();
-
-function store(which: MemoryMode): Sql {
-  let sql = stores.get(which);
-  if (sql === undefined) {
-    sql = openDeviceLifeGraph(which === 'sample' ? SAMPLE_DB : PERSONAL_DB);
-    stores.set(which, sql);
-  }
-  return sql;
-}
-
 export function LifeGraphProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [mode, setMode] = useState<MemoryMode>('personal');
   const [revision, setRevision] = useState(0);
   const [sampleError, setSampleError] = useState<string | null>(null);
+  const [notifications, setNotificationState] = useState<NotificationState>({
+    enabled: OxNotifications.enabledSince() !== null,
+    authorization: null,
+  });
+  const reload = useCallback(() => setRevision((r) => r + 1), []);
+
   const snapshot = useMemo<Snapshot>(() => {
     try {
-      return { entries: new IntelligenceRepository(store(mode)).snapshot(), error: null };
+      return { entries: new IntelligenceRepository(store(mode)).snapshot(), messages: agent(mode).messages.messages(), error: null };
     } catch {
-      return { entries: [], error: 'Local memory could not be read on this iPhone.' };
+      return { entries: [], messages: [], error: 'Local memory could not be read on this iPhone.' };
     }
     // `revision` re-reads after writes and retries.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, revision]);
+
+  // The daily check on launch and foreground, plus replies, taps and background refreshes.
+  useEffect(() => {
+    const onOpen = (memory: Memory) => {
+      setMode(memory);
+      router.push('/chat');
+    };
+    const work = async (check: boolean) => {
+      try {
+        if (check) await dailyCheck();
+        await handleNativeWork(onOpen);
+        const authorization = await OxNotifications.authorizationStatus();
+        setNotificationState({ enabled: OxNotifications.enabledSince() !== null, authorization });
+      } catch {
+        // Retried on the next foreground; the timeline shows its own read errors.
+      }
+      reload();
+    };
+    void work(true);
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void work(true);
+    });
+    const responses = OxNotifications.addListener('onResponse', () => void work(false));
+    return () => {
+      foreground.remove();
+      responses.remove();
+    };
+  }, [router, reload]);
 
   const value = useMemo<LifeGraph>(
     () => ({
       ...snapshot,
       error: (mode === 'sample' ? sampleError : null) ?? snapshot.error,
       mode,
+      notifications,
       exploreSample: () => {
         try {
           loadCoffeeLabSample(store('sample'));
@@ -64,12 +94,53 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
           setSampleError('The Coffee Lab sample could not be loaded.');
         }
         setMode('sample');
-        setRevision((r) => r + 1);
+        reload();
       },
       showPersonal: () => setMode('personal'),
-      retry: () => setRevision((r) => r + 1),
+      retry: reload,
+      refreshConversation: () => {
+        try {
+          const a = agent(mode);
+          a.conversation.refresh();
+          void a.notifications.postPending().finally(reload);
+        } catch {
+          // Shown as the snapshot's read error on reload.
+        }
+        reload();
+      },
+      ask: (question) => {
+        try {
+          agent(mode).conversation.ask(question);
+          return true;
+        } catch {
+          return false;
+        } finally {
+          reload();
+        }
+      },
+      setNotifications: async (on) => {
+        if (!on) {
+          OxNotifications.setEnabledSince(null);
+          OxNotifications.removeAll();
+        } else {
+          let authorization = await OxNotifications.authorizationStatus();
+          if (authorization === 'notDetermined') {
+            await OxNotifications.requestAuthorization();
+            authorization = await OxNotifications.authorizationStatus();
+          }
+          if (authorization !== 'denied' && authorization !== 'notDetermined') {
+            OxNotifications.setEnabledSince(Date.now());
+            await agent(mode).notifications.welcome();
+          }
+        }
+        setNotificationState({
+          enabled: OxNotifications.enabledSince() !== null,
+          authorization: await OxNotifications.authorizationStatus(),
+        });
+        reload();
+      },
     }),
-    [snapshot, mode, sampleError],
+    [snapshot, mode, sampleError, notifications, reload],
   );
 
   return <LifeGraphContext value={value}>{children}</LifeGraphContext>;

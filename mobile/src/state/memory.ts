@@ -1,0 +1,91 @@
+import { AgentConversation, AgentNotifications } from '@/core/agent';
+import type { Clock } from '@/core/time';
+import { fixedClock } from '@/core/time';
+import { openDeviceLifeGraph } from '@/data/expo-sqlite';
+import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository } from '@/data/repositories';
+import { SAMPLE_EVALUATED_AT } from '@/data/sample';
+import type { Sql } from '@/data/sql';
+import { notificationPoster, OxNotifications, type Memory } from '@/platform/notifications';
+
+/**
+ * Which memory the app is showing. The Coffee Lab sample lives in its own database file, so viewing
+ * or loading it never imports into, or deletes from, personal memory.
+ */
+export type { Memory };
+
+const FILES: Record<Memory, string> = { personal: 'personal-life-graph.db', sample: 'coffee-lab-sample.db' };
+
+const systemClock: Clock = { now: () => Date.now() };
+
+/** Message IDs only need to be unique within one database. */
+let sequence = 0;
+const newId = () => `${Date.now().toString(36)}-${(sequence++).toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/** One connection per store for the app's lifetime, opened on first use. */
+const stores = new Map<Memory, Sql>();
+
+export function store(memory: Memory): Sql {
+  let sql = stores.get(memory);
+  if (sql === undefined) {
+    sql = openDeviceLifeGraph(FILES[memory]);
+    stores.set(memory, sql);
+  }
+  return sql;
+}
+
+type Agent = { messages: AgentConversationRepository; conversation: AgentConversation; notifications: AgentNotifications };
+const agents = new Map<Memory, Agent>();
+
+/**
+ * The agent over one memory. The sample speaks at its fixed evaluation time, like the Android
+ * sample, and posts all of its own messages once notifications are on; personal memory posts only
+ * messages written after the opt-in.
+ */
+export function agent(memory: Memory): Agent {
+  let a = agents.get(memory);
+  if (a === undefined) {
+    const sql = store(memory);
+    const sample = memory === 'sample';
+    const clock = sample ? fixedClock(SAMPLE_EVALUATED_AT) : systemClock;
+    const messages = new AgentConversationRepository(sql, clock, newId);
+    const conversation = new AgentConversation(messages, new IntelligenceRepository(sql), clock, sample);
+    const enabledSince = () => {
+      const since = OxNotifications.enabledSince();
+      return since === null ? null : sample ? 0 : since;
+    };
+    a = { messages, conversation, notifications: new AgentNotifications(conversation, messages, enabledSince, notificationPoster(memory), clock) };
+    agents.set(memory, a);
+  }
+  return a;
+}
+
+/**
+ * The daily check (Android HabitRecomputeWorker): recompute personal habits, then append and post
+ * any nudge or digest that became due. Deterministic and idempotent, so it also runs on launch.
+ */
+export async function dailyCheck(): Promise<void> {
+  new HabitRecomputation(store('personal'), systemClock).recomputeAll();
+  const { conversation, notifications } = agent('personal');
+  conversation.refresh();
+  await notifications.postPending();
+}
+
+const memoryOf = (value: string): Memory => (value === 'sample' ? 'sample' : 'personal');
+
+/**
+ * Handles replies, taps and background refreshes queued by the native module, then tells iOS they
+ * finished. Each failure is contained so one bad item cannot block the rest.
+ */
+export async function handleNativeWork(onOpen: (memory: Memory) => void): Promise<void> {
+  const work = OxNotifications.takeResponses();
+  for (const item of work) {
+    try {
+      if (item.action === 'refresh') await dailyCheck();
+      else if (item.action === 'reply') await agent(memoryOf(item.memory)).notifications.onReply(item.text);
+      else onOpen(memoryOf(item.memory));
+    } catch {
+      // Left for the next trigger; the conversation itself stays consistent.
+    }
+  }
+  if (work.length > 0) OxNotifications.finishResponses();
+}
