@@ -30,6 +30,10 @@ FORBIDDEN_CODE = {
     "new Function(": re.compile(r"\bnew\s+Function\s*\("),
     "expo-updates import": re.compile(r"['\"]expo-updates['\"]"),
 }
+# The one reviewed remote address (owner decision, 1 November 2026): an iCloud shortcut link, opened
+# by iOS in the Shortcuts app. Any other http(s) URL in shipped sources must be reviewed first.
+ALLOWED_URL = re.compile(r"https://www\.icloud\.com/shortcuts/(?:[0-9a-f]{32}|…)")
+REMOTE_URL = re.compile(r"https?://[^\s'\"`)]+")
 SOURCE_DIRS = ["src", "modules", "intents"]
 SOURCE_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".swift", ".m", ".mm"}
 
@@ -65,6 +69,10 @@ for folder in SOURCE_DIRS:
         for name, pattern in FORBIDDEN_CODE.items():
             if pattern.search(text):
                 errors.append(f"Forbidden network/dynamic-code API ({name}): {path.relative_to(root)}")
+        if not path.name.endswith((".test.ts", ".test.tsx")):
+            for url in REMOTE_URL.findall(text):
+                if not ALLOWED_URL.fullmatch(url):
+                    errors.append(f"Unreviewed remote URL {url}: {path.relative_to(root)}")
 
 if errors:
     raise SystemExit("\n".join(errors))
