@@ -1,8 +1,8 @@
 Pod::Spec.new do |s|
   s.name           = 'OxModel'
   s.version        = '1.0.0'
-  s.summary        = 'OX on Apple Foundation Models'
-  s.description    = 'Apple Intelligence on-device language model for OX answers and bank messages. No networking.'
+  s.summary        = 'OX on-device language model'
+  s.description    = 'On-device language model for OX answers and bank messages. No networking.'
   s.author         = 'OX'
   s.homepage       = 'https://github.com/conleonidou/ox-agent'
   s.license        = { type: 'Proprietary' }

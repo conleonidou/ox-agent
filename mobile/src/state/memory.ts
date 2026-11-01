@@ -122,7 +122,7 @@ export function ingestWallet(): void {
 }
 
 /**
- * Reads the queued bank text messages with Apple's on-device model, into personal memory only. The
+ * Reads the queued bank text messages with OX's on-device model, into personal memory only. The
  * model only proposes; the core validates, and a valid purchase is recorded at reduced confidence (a
  * new place still waits for the user). Read or rejected, the message text then leaves the inbox.
  * While the model is unavailable, messages wait in the inbox, never read by any other means.

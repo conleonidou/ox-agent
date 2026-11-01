@@ -5,7 +5,7 @@ import { checkEvidence } from './evidence';
 import type { AgentMessageDraft } from './message';
 
 /**
- * OX's language model: Apple's on-device Foundation Model, behind this interface so the core stays
+ * OX's on-device language model (modules/ox-model), behind this interface so the core stays
  * pure and works without it (guardrail 12). Both calls return null when the model is unavailable or
  * fails, and everything they return is checked here before it counts.
  */

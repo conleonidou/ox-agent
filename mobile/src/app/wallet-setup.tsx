@@ -1,7 +1,7 @@
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { SHORTCUT_LINK } from '@/platform/shortcut-link';
-import { Badge, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Text, spacing, useTheme } from '@/ui';
+import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Hero, Monogram, Text, spacing, useTheme } from '@/ui';
 
 /**
  * Guided setup for the Shortcuts Wallet automation. iOS only lets the user create automations, so
@@ -11,12 +11,12 @@ import { Badge, Button, Card, CardContent, CardDescription, CardFooter, CardHead
  */
 const READY_MADE_STEPS: readonly { title: string; body: string }[] = [
   {
-    title: 'Add the OX Agent shortcut',
-    body: 'Tap Add the shortcut below. Shortcuts opens and shows "OX Agent: Record Apple Pay"; tap Add Shortcut.',
+    title: 'Add the OX shortcut',
+    body: 'Tap Add the shortcut below. Shortcuts opens and shows "OX: Record Apple Pay"; tap Add Shortcut.',
   },
   {
     title: 'Run it after every Apple Pay purchase',
-    body: 'In Shortcuts, start an automation with the Transaction (Wallet) trigger: on iOS 27, tap +, choose Automation and then Transaction; on iOS 17 to 26, open the Automation tab, tap + and choose Transaction. Select your Apple Pay cards and choose Run Immediately. As the action, choose Run Shortcut › "OX Agent: Record Apple Pay" and pass it Shortcut Input.',
+    body: 'In Shortcuts, start an automation with the Transaction (Wallet) trigger: on iOS 27, tap +, choose Automation and then Transaction; on iOS 17 to 26, open the Automation tab, tap + and choose Transaction. Select your Apple Pay cards and choose Run Immediately. As the action, choose Run Shortcut › "OX: Record Apple Pay" and pass it Shortcut Input.',
   },
   {
     title: 'Pay as usual',
@@ -30,8 +30,8 @@ const MANUAL_STEPS: readonly { title: string; body: string }[] = [
     body: 'In Shortcuts, start an automation with the Transaction (Wallet) trigger: on iOS 27, tap +, choose Automation and then Transaction; on iOS 17 to 26, open the Automation tab, tap + and choose Transaction. Select the Apple Pay cards to include and choose Run Immediately.',
   },
   {
-    title: 'Add the OX Agent action',
-    body: 'Add an action, search for "OX Agent" and choose "Record Apple Pay purchase".',
+    title: 'Add the OX action',
+    body: 'Add an action, search for "OX" and choose "Record Apple Pay purchase".',
   },
   {
     title: 'Pass the purchase details',
@@ -39,41 +39,52 @@ const MANUAL_STEPS: readonly { title: string; body: string }[] = [
   },
   {
     title: 'Pay as usual',
-    body: 'Each Apple Pay purchase is added to your memory on this iPhone. iOS shows a short notice when the automation runs. New places appear on the timeline for you to confirm once.',
+    body: 'Each Apple Pay purchase is added to your memory on this iPhone. iOS shows a short notice when the automation runs. New places appear on the home screen for you to confirm once.',
   },
 ];
 
 /** Bank texts reach OX only through a Message automation the user creates for their bank. */
 const MESSAGE_STEPS =
-  'If your bank texts you after each card payment, OX can read those too. In Shortcuts, create an automation with the Message trigger, choose your bank as the sender and Run Immediately. As the action, search for "OX", choose "Record bank message" and pass it Shortcut Input. Apple’s on-device model reads each message on this iPhone; OX keeps only the purchase, after checking every value against the message.';
+  'If your bank texts you after each card payment, OX can read those too. In Shortcuts, create an automation with the Message trigger, choose your bank as the sender and Run Immediately. As the action, search for "OX", choose "Record bank message" and pass it Shortcut Input. OX reads each message on this iPhone; OX keeps only the purchase, after checking every value against the message.';
 
 export default function WalletSetup() {
   const theme = useTheme();
+  const STEPS = SHORTCUT_LINK !== null ? READY_MADE_STEPS : MANUAL_STEPS;
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.content}>
-      <View style={styles.intro}>
-        <Text variant="muted">
-          OX Agent learns your routines from Apple Pay purchases. Shortcuts hands each purchase’s merchant and amount to the app on this iPhone; nothing is sent anywhere, and the card name is never asked for.
+      <Hero>
+        <Monogram label="OX" size={44} inverted />
+        <Text variant="title" inverted>
+          Teach OX your routines
         </Text>
-        <Badge variant="outline">Takes about a minute</Badge>
+        <Text variant="muted" inverted>
+          Shortcuts hands each Apple Pay purchase’s merchant and amount to OX on this iPhone. Nothing is sent anywhere, and the card name is never asked for. Takes about a minute.
+        </Text>
+      </Hero>
+      <View accessibilityRole="list">
+        {STEPS.map((step, i) => (
+          <View key={step.title} style={styles.step}>
+            <View style={styles.rail}>
+              <View style={[styles.number, { backgroundColor: theme.muted }]}>
+                <Text variant="heading">{i + 1}</Text>
+              </View>
+              {i < STEPS.length - 1 ? <View style={[styles.line, { backgroundColor: theme.border }]} /> : null}
+            </View>
+            <View style={styles.stepText}>
+              <Text variant="heading" accessibilityLabel={`Step ${i + 1}: ${step.title}`}>
+                {step.title}
+              </Text>
+              <Text variant="muted">{step.body}</Text>
+            </View>
+          </View>
+        ))}
       </View>
-      {(SHORTCUT_LINK !== null ? READY_MADE_STEPS : MANUAL_STEPS).map((step, i) => (
-        <Card key={step.title}>
-          <CardHeader>
-            <Text variant="eyebrow">{`Step ${i + 1}`}</Text>
-            <CardTitle>{step.title}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <CardDescription>{step.body}</CardDescription>
-          </CardContent>
-        </Card>
-      ))}
       <Card>
         <CardHeader>
-          <Text variant="eyebrow">Optional · needs Apple Intelligence</Text>
+          <Text variant="eyebrow">Optional</Text>
           <CardTitle>Bank text messages</CardTitle>
         </CardHeader>
         <CardContent>
@@ -91,7 +102,7 @@ export default function WalletSetup() {
         </CardContent>
         <CardFooter style={styles.footer}>
           {SHORTCUT_LINK !== null ? (
-            <Button onPress={() => void Linking.openURL(SHORTCUT_LINK!)} accessibilityHint="Opens the shortcut in the Shortcuts app; nothing is sent from OX Agent">
+            <Button onPress={() => void Linking.openURL(SHORTCUT_LINK!)} accessibilityHint="Opens the shortcut in the Shortcuts app; nothing is sent from OX">
               Add the shortcut
             </Button>
           ) : null}
@@ -106,6 +117,10 @@ export default function WalletSetup() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing[5], gap: spacing[4] },
-  intro: { gap: spacing[3], alignItems: 'flex-start' },
+  step: { flexDirection: 'row', gap: spacing[4] },
+  rail: { alignItems: 'center' },
+  number: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  line: { flex: 1, width: 1.5, marginVertical: spacing[1] },
+  stepText: { flex: 1, gap: spacing[1], paddingBottom: spacing[5] },
   footer: { flexDirection: 'column', alignItems: 'stretch', gap: spacing[2] },
 });

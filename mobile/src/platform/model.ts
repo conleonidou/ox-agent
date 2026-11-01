@@ -3,7 +3,7 @@ import type { OxModel as Model } from '@/core/agent';
 
 export type { ModelAvailability };
 
-/** Apple Intelligence's on-device model, or why it cannot be used on this iPhone right now. */
+/** Whether OX's on-device model can be used on this iPhone right now, or why not. */
 export const modelAvailability = (): ModelAvailability => {
   try {
     return OxModel.availability();

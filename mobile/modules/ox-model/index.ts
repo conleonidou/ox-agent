@@ -3,7 +3,7 @@ import { requireNativeModule } from 'expo';
 export type ModelAvailability =
   | 'available'
   | 'deviceNotEligible'
-  | 'appleIntelligenceNotEnabled'
+  | 'notEnabled'
   | 'modelNotReady'
   | 'unavailable'
   | 'unsupported';

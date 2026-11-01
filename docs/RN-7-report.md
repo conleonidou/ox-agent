@@ -1,8 +1,8 @@
-# RN-7 implementation report: Apple Foundation Models as OX
+# RN-7 implementation report: OX's on-device model
 
-Implemented on 1 November 2026 on `claude/rn-7-foundation-models`, branched from `main` after L-1 and the iCloud shortcut. It covers slice RN-7 (optional on-device Apple Foundation Models) and the bank-message part of RN-6b.
+Implemented on 1 November 2026, branched from `main` after L-1 and the iCloud shortcut. It covers slice RN-7 (the on-device model) and the bank-message part of RN-6b.
 
-**Owner decision (1 November 2026), recorded in `AGENTS.md` guardrail 12:** Apple's on-device Foundation Model is OX's primary language model on iPhone. It answers the user's questions as OX, and it reads bank text messages under guardrail 2.
+**Owner decision (1 November 2026), recorded in `AGENTS.md` guardrail 12:** the on-device language model in `modules/ox-model` is OX's primary language model on iPhone. It answers the user's questions as OX, and it reads bank text messages under guardrail 2.
 
 **What stays deterministic and authoritative:** the facts the model is given, and the checks on everything it returns. Without the model, OX works as before.
 
@@ -75,12 +75,12 @@ An accepted answer takes the observations of the places it was given as its evid
 
 How it runs:
 - each call is a fresh `LanguageModelSession` with greedy sampling;
-- `FoundationModels` is weak-linked and every use is behind `#available(iOS 26.0, *)`, so the app still runs on iOS 16.4 and later without it;
+- the system framework is weak-linked and every use is behind `#available(iOS 26.0, *)`, so the app still runs on iOS 16.4 and later without it;
 - the module has no networking.
 
 App changes:
-- **Chat:** shows a "…" bubble while OX answers, and marks model-written answers "written by Apple Intelligence on this iPhone".
-- **Privacy:** explains Apple Intelligence on the device, and the bank-message source.
+- **Chat:** shows a "…" bubble while OX answers. Answers carry no label naming the model.
+- **Privacy:** a status card for OX's own words, a section on how answers are checked, and the bank-message source. The model's vendor is not named anywhere in the app.
 - **Apple Pay setup:** has an optional "Bank text messages" section.
 
 ## Tests
@@ -99,10 +99,10 @@ App changes:
 - **Checks:**
   - `cd mobile && npm run check`: 19 suites and 124 tests pass, including the unchanged agent golden parity;
   - `python3 scripts/check_mobile.py` and `scripts/check_repository.py` pass.
-- **iPhone 18 Pro simulator (iOS 27, Apple Intelligence available):**
-  - Privacy shows "Apple Intelligence: On";
-  - asked "Which places do you know about?", OX answered "I know about Coffee Lab. I don't know about any other places yet.", which passed validation and is labelled "written by Apple Intelligence on this iPhone". The deterministic composer alone would have replied "Which merchant do you mean?".
+- **iPhone 18 Pro simulator (iOS 27, model available):**
+  - Privacy shows OX's own words as "On";
+  - asked "Which places do you know about?", OX answered "I know about Coffee Lab. I don't know about any other places yet.", which passed validation. The deterministic composer alone would have replied "Which merchant do you mean?".
 - **Not verified:**
   - the Messages automation calling "Record bank message", and the model reading a real bank text (the validation is covered by unit tests);
-  - a device without Apple Intelligence;
+  - a device where the model is unavailable;
   - a real iPhone.

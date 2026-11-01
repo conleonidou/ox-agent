@@ -5,7 +5,7 @@ import FoundationModels
 #endif
 
 /**
- OX's language model: Apple's on-device Foundation Model (Apple Intelligence, iOS 26 and later). It
+ OX's on-device language model (iOS 26 and later, on supported iPhones). It
  runs entirely on this iPhone; this module has no networking. The instructions come from the app's
  TypeScript core, which also validates every output before it counts, so the model only proposes.
  Each call is a fresh session with greedy sampling, so the same facts give the same answer.
@@ -14,7 +14,7 @@ public class OxModelModule: Module {
   public func definition() -> ModuleDefinition {
     Name("OxModel")
 
-    /// "available", or why not: deviceNotEligible, appleIntelligenceNotEnabled, modelNotReady,
+    /// "available", or why not: deviceNotEligible, notEnabled, modelNotReady,
     /// unavailable (another reason) or unsupported (system older than iOS 26).
     Function("availability") { () -> String in
       #if canImport(FoundationModels)
@@ -44,7 +44,7 @@ public class OxModelModule: Module {
     }
   }
 
-  private static let unavailable = Exception(name: "ModelUnavailable", description: "Apple Intelligence is not available")
+  private static let unavailable = Exception(name: "ModelUnavailable", description: "The on-device model is not available")
 }
 
 #if canImport(FoundationModels)
@@ -67,7 +67,7 @@ enum OxLanguageModel {
     switch SystemLanguageModel.default.availability {
     case .available: return "available"
     case .unavailable(.deviceNotEligible): return "deviceNotEligible"
-    case .unavailable(.appleIntelligenceNotEnabled): return "appleIntelligenceNotEnabled"
+    case .unavailable(.appleIntelligenceNotEnabled): return "notEnabled"
     case .unavailable(.modelNotReady): return "modelNotReady"
     case .unavailable: return "unavailable"
     }

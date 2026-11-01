@@ -17,6 +17,7 @@
       "bundleIdentifier": "com.personalagent.oxagent",
       "supportsTablet": false,
       "infoPlist": {
+        "CFBundleDisplayName": "OX",
         "UIBackgroundModes": [
           "fetch"
         ],

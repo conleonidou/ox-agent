@@ -3,7 +3,7 @@ import AppIntents
 /**
  The action a Shortcuts "Message" automation calls for texts from the person's bank: "When I get a
  message from <bank> → Record bank message in OX", passing the message content. It runs without
- opening the app and only queues the text; Apple's on-device model reads it in the app and the
+ opening the app and only queues the text; OX's on-device model reads it in the app and the
  TypeScript core validates what it proposes. Nothing is sent anywhere.
  */
 struct RecordBankMessageIntent: AppIntent {

@@ -25,7 +25,7 @@ export interface IntelligenceSource {
 /**
  * The agent's conversation over one memory (personal or sample), ported from the Kotlin reference
  * (domain:agent, AgentConversation). It works without a model; answers are then the composer's own
- * text. With Apple's on-device model, OX answers in its own words from the deterministic facts, and
+ * text. With its on-device model, OX answers in its own words from the deterministic facts, and
  * each answer is validated before it is stored; anything rejected falls back to the composer.
  */
 export class AgentConversation {
