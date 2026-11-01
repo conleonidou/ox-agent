@@ -73,7 +73,7 @@ export function NewPlacesCard() {
             <Item>
               <ItemContent>
                 <ItemTitle>{place.displayName}</ItemTitle>
-                <ItemDescription>{`${plural(place.purchases, 'Apple Pay purchase')} · last ${formatDate(place.lastSeenMillis)}`}</ItemDescription>
+                <ItemDescription>{`${plural(place.purchases, 'purchase')} · last ${formatDate(place.lastSeenMillis)}`}</ItemDescription>
               </ItemContent>
               <ItemActions>
                 <Button

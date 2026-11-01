@@ -2,11 +2,13 @@ internal import ExpoModulesCore
 import Foundation
 
 /**
- Durable hand-off from App Intents to JavaScript. An Apple Pay automation can run while the app is
- not running, so each purchase is appended to a small inbox file before the intent returns, and
- JavaScript validates and records it later (at most once per invocation ID). Only the structured
- Wallet fields are stored, never free text, inside the Life Graph directory: excluded from backups,
- Data Protection completeUntilFirstUserAuthentication. No networking.
+ Durable hand-off from App Intents to JavaScript. An Apple Pay or Messages automation can run while
+ the app is not running, so each item is appended to a small inbox file before the intent returns,
+ and JavaScript validates and records it later (at most once per invocation ID). Apple Pay items are
+ the structured Wallet fields. A bank text message is kept as text only until the on-device model has
+ read it, then removed whatever the outcome; it never enters the Life Graph database. The file lives
+ in the Life Graph directory: excluded from backups, Data Protection
+ completeUntilFirstUserAuthentication. No networking.
  */
 final class WalletInbox {
   static let shared = WalletInbox()
@@ -45,16 +47,23 @@ final class WalletInbox {
   }
 
   func add(merchant: String, amount: String) throws {
+    try append(["kind": "wallet", "merchant": String(merchant.prefix(256)), "amount": String(amount.prefix(256))])
+  }
+
+  /** Over-long text is kept whole up to 1,001 characters so JavaScript can reject it rather than read a cut message. */
+  func add(message: String) throws {
+    try append(["kind": "message", "text": String(message.prefix(1001))])
+  }
+
+  private func append(_ fields: [String: Any]) throws {
     lock.lock()
     defer { lock.unlock() }
     let file = try url()
     var entries = read(file)
-    entries.append([
-      "id": UUID().uuidString,
-      "merchant": String(merchant.prefix(256)),
-      "amount": String(amount.prefix(256)),
-      "receivedAt": (Date().timeIntervalSince1970 * 1000).rounded(),
-    ])
+    var entry = fields
+    entry["id"] = UUID().uuidString
+    entry["receivedAt"] = (Date().timeIntervalSince1970 * 1000).rounded()
+    entries.append(entry)
     try write(Array(entries.suffix(Self.limit)), to: file)
     NotificationCenter.default.post(name: Self.changed, object: nil)
   }

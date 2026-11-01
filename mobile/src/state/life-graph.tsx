@@ -37,8 +37,10 @@ type LifeGraph = Snapshot & {
   retry(): void;
   /** Appends any nudge or digest that is due in the shown memory (opening the chat). */
   refreshConversation(): void;
-  /** Asks the agent about the shown memory; returns false if the question could not be stored. */
-  ask(question: string): boolean;
+  /** Asks OX about the shown memory; resolves false if the question or answer could not be stored. */
+  ask(question: string): Promise<boolean>;
+  /** True while OX is answering a question. */
+  thinking: boolean;
   setNotifications(on: boolean): Promise<void>;
   /** "Yes, I shop here" for a new place in personal memory. */
   confirmPlace(normalizedName: string, displayName: string): void;
@@ -60,6 +62,7 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<MemoryMode>('personal');
   const [revision, setRevision] = useState(0);
   const [sampleError, setSampleError] = useState<string | null>(null);
+  const [thinking, setThinking] = useState(false);
   const [notifications, setNotificationState] = useState<NotificationState>({
     enabled: OxNotifications.enabledSince() !== null,
     authorization: null,
@@ -141,13 +144,19 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
         }
         reload();
       },
-      ask: (question) => {
+      thinking,
+      ask: async (question) => {
+        setThinking(true);
         try {
-          agent(mode).conversation.ask(question);
+          // The question is stored before OX starts answering, so it shows at once.
+          const answering = agent(mode).conversation.askOx(question);
+          reload();
+          await answering;
           return true;
         } catch {
           return false;
         } finally {
+          setThinking(false);
           reload();
         }
       },
@@ -213,7 +222,7 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
         }
       },
     }),
-    [snapshot, mode, sampleError, notifications, reload],
+    [snapshot, mode, sampleError, notifications, thinking, reload],
   );
 
   return <LifeGraphContext value={value}>{children}</LifeGraphContext>;

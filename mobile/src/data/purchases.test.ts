@@ -1,5 +1,6 @@
 import { nodeSqlite } from '../../test/node-sqlite';
 import { fixedClock } from '../core/time';
+import { validateMessagePurchase } from '../core/transactions/message';
 import { validateWalletPurchase, type WalletPurchase } from '../core/transactions/wallet';
 import { PurchaseRecorder } from './purchases';
 import { IntelligenceRepository, ObservationRepository } from './repositories';
@@ -69,5 +70,18 @@ describe('PurchaseRecorder', () => {
     recorder.dismissPlace('PARKING METER');
     expect(recorder.newPlaces()).toEqual([]);
     expect(sql.all("SELECT id FROM observations WHERE deletedAt IS NULL")).toEqual([{ id: 'wallet:inv-2' }]);
+  });
+
+  it('records a validated bank-message purchase like Apple Pay, under its own source and confidence', () => {
+    const { sql, recorder } = setup();
+    for (let i = 0; i < 4; i++) recorder.recordWallet(`inv-${i}`, wallet('Coffee Lab', '€4.20', START + i * 7 * DAY));
+    recorder.confirmPlace('COFFEE LAB', 'Coffee Lab');
+    const text = 'Card ending 1234 used for EUR 4.20 at Coffee Lab.';
+    const read = validateMessagePurchase(text, { isPurchase: true, merchant: 'Coffee Lab', amount: '4.20', currency: 'EUR' }, START + 4 * 7 * DAY);
+    if (read.kind !== 'purchase') throw new Error(read.reason);
+    expect(recorder.recordMessage('msg-1', read.value)).toBe('RECORDED');
+    expect(sql.get("SELECT sourceType, confidence FROM observations WHERE id = 'message:msg-1'")).toEqual({ sourceType: 'BANK_MESSAGE', confidence: 0.85 });
+    expect(new IntelligenceRepository(sql).snapshot()[0]!.events).toHaveLength(5);
+    expect(recorder.progress().purchases).toBe(5);
   });
 });
