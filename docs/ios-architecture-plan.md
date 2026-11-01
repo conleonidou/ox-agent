@@ -151,6 +151,7 @@ Notes:
 | **RN-6** | `ox-wallet-intent` App Intent, Wallet automation setup, `WALLET_SHORTCUT` validator | A real Apple Pay purchase becomes an observation |
 | **RN-7** | `ox-foundation-models` module behind `ModelRouter`, gated and validated | Summaries and answers from the on-device model; fallback without it |
 | Later | Campaign DSL port, lead preview with `ox-crypto` (CryptoKit AES-GCM, Keychain key) for lead-consent ciphertext, React Native Android build if wanted | Each separately approved |
+| Approved | Merchant subscriptions and real lead delivery: [lead delivery plan](lead-delivery-plan.md), slices L-1 to L-6 | L-5 waits for a pilot merchant (D7) |
 
 ## 9. Decisions still needed from the owner
 
