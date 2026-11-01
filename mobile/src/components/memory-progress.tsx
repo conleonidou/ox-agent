@@ -64,9 +64,7 @@ export function NewPlacesCard() {
   return (
     <Card>
       <CardHeader>
-        <Text variant="eyebrow">Needs you</Text>
-        <CardTitle>{newPlaces.length === 1 ? 'Is this a place you shop?' : `${newPlaces.length} new places`}</CardTitle>
-        <CardDescription>Your agent only learns from places you confirm, so it never guesses who you paid.</CardDescription>
+        <CardTitle>{newPlaces.length === 1 ? 'Do you shop here?' : 'Do you shop at these places?'}</CardTitle>
       </CardHeader>
       <CardContent>
         {newPlaces.map((place, i) => (

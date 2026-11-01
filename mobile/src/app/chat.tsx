@@ -9,7 +9,6 @@ import { MAX_QUESTION, type AgentMessage } from '@/core/agent';
 import { formatDate } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
 import {
-  Badge,
   Bubble,
   BubbleContent,
   Button,
@@ -34,7 +33,6 @@ const LABELS: Partial<Record<AgentMessage['kind'], string>> = { NUDGE: 'Routine 
 
 /** "1 Nov 2026" from "1 Nov 2026, 08:43 UTC". */
 const dayOf = (millis: number) => formatDate(millis).split(',')[0]!;
-const timeOf = (millis: number) => formatDate(millis).split(', ')[1]!;
 
 type Row = { kind: 'day'; id: string; label: string } | { kind: 'message'; id: string; message: AgentMessage };
 
@@ -61,9 +59,6 @@ function ChatMessage({ message }: { message: AgentMessage }) {
           <Bubble variant="default" align="end">
             <BubbleContent inverted>{message.text}</BubbleContent>
           </Bubble>
-          <MessageFooter style={styles.footerEnd}>
-            <Text variant="muted">{timeOf(message.createdAtMillis)}</Text>
-          </MessageFooter>
         </MessageContent>
       </Message>
     );
@@ -72,18 +67,19 @@ function ChatMessage({ message }: { message: AgentMessage }) {
   return (
     <Message align="start" accessibilityLabel={`OX Agent${label ? `, ${label}` : ''}: ${message.text}`}>
       <MessageContent>
-        <MessageHeader>
-          <Text variant="eyebrow">OX Agent</Text>
-          {label ? <Badge variant="secondary">{label}</Badge> : null}
-        </MessageHeader>
+        {label ? (
+          <MessageHeader>
+            <Text variant="muted">{label}</Text>
+          </MessageHeader>
+        ) : null}
         <Bubble variant="outline">
           <BubbleContent>{message.text}</BubbleContent>
         </Bubble>
-        <MessageFooter>
-          <Text variant="muted">
-            {message.modelPhrased ? `${timeOf(message.createdAtMillis)} · worded by the on-device model` : timeOf(message.createdAtMillis)}
-          </Text>
-        </MessageFooter>
+        {message.modelPhrased ? (
+          <MessageFooter>
+            <Text variant="muted">Worded by the on-device model</Text>
+          </MessageFooter>
+        ) : null}
       </MessageContent>
     </Message>
   );
@@ -93,8 +89,7 @@ function Intro() {
   const { mode } = useLifeGraph();
   return (
     <View style={styles.intro}>
-      {mode === 'sample' ? <Badge variant="secondary">Fictional sample · 27 March 2026</Badge> : null}
-      <Marker>Answers come from purchases on this iPhone</Marker>
+      {mode === 'sample' ? <Text variant="muted">Fictional example · 27 March 2026</Text> : null}
     </View>
   );
 }
