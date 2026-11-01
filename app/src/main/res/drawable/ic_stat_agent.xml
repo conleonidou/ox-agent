@@ -1,6 +1,0 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="48" android:viewportHeight="48">
-    <!-- Monochrome status-bar glyph: the agent hexagon with its cross cut out. -->
-    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
-        android:pathData="M24,6L40,15L40,33L24,42L8,33L8,15ZM22,16h4v6h6v4h-6v6h-4v-6h-6v-4h6z" />
-</vector>

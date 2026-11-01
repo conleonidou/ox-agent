@@ -1,5 +1,0 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- PR-013, debug only: loopback access to the developer's local model (see platform:genai). -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <application android:networkSecurityConfig="@xml/loopback_model_network_security" />
-</manifest>

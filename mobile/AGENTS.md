@@ -1,6 +1,6 @@
 # OX Agent mobile (iPhone, React Native/Expo)
 
-The repository guardrails in `../AGENTS.md` apply first. The plan is `../docs/ios-architecture-plan.md`; the frozen Kotlin Android MVP is the reference (`../docs/android-mvp-lessons-learned.md`).
+The repository guardrails in `../AGENTS.md` apply first. The plan is `../docs/ios-architecture-plan.md`; the Kotlin Android MVP that served as the reference is archived at the tag `android-mvp-final` (`../docs/android-mvp-lessons-learned.md`); its behaviour is kept as the frozen golden fixtures in `test/golden/`.
 
 ## Non-negotiables
 

@@ -2,7 +2,7 @@
 
 A private agent on your iPhone that learns your purchase routines and tells you when one changes. Your memory, the "Life Graph", is built and kept **only on the phone**. Every conclusion is reached by deterministic rules you can inspect. OX's on-device model answers your questions from those conclusions and reads the bank text messages you send it, and everything it returns is checked before it counts. Nothing is sent anywhere.
 
-The app is React Native/Expo with strict TypeScript, in [`mobile/`](mobile/). The earlier Kotlin Android MVP is **frozen as the reference implementation** (see [below](#the-android-reference)).
+The app is React Native/Expo with strict TypeScript, in [`mobile/`](mobile/). The earlier Kotlin Android MVP was the reference implementation and is now archived (see [below](#the-android-reference)).
 
 ## What it does
 
@@ -44,7 +44,7 @@ cd mobile && npm run check
 python3 scripts/check_mobile.py
 ```
 
-`npm run check` runs the type check, lint (including the core-purity and monochrome-design rules) and Jest, including **golden parity** against fixtures exported from the Kotlin reference (`mobile/test/golden/`).
+`npm run check` runs the type check, lint (including the core-purity and monochrome-design rules) and Jest, including **golden parity** against fixtures exported from the archived Kotlin reference ([`mobile/test/golden/`](mobile/test/golden/README.md)).
 
 Running on your own iPhone needs your Apple signing team in Xcode. To record Apple Pay purchases, follow the in-app **Apple Pay recording** guide; for the optional ready-made shortcut, see [docs/apple-pay-shortcut.md](docs/apple-pay-shortcut.md).
 
@@ -67,7 +67,6 @@ Delivery follows the slices in the [iOS architecture plan](docs/ios-architecture
 | [Campaigns](docs/campaign-port-report.md) | Campaign DSL, strict decoder and evaluator in TypeScript, with golden parity (498 decoder verdicts, 2,288 evaluations) |
 
 **Next:**
-- **Archive the Android reference.** Every ported component now has golden parity: tag `android-mvp-final` and remove the Kotlin app from `main`.
 - **L-3 and L-4, lead delivery.** The relay and the single transport module from the approved [lead delivery plan](docs/lead-delivery-plan.md); real delivery also waits for a pilot merchant.
 
 ## Repository layout
@@ -76,19 +75,12 @@ Delivery follows the slices in the [iOS architecture plan](docs/ios-architecture
 | --- | --- |
 | `mobile/` | The iPhone app: `src/core` (deterministic core), `src/data` (SQLite repositories), `src/app` (screens), `src/ui` (monochrome shadcn-style kit), `modules/` and `intents/` (Swift Expo modules) |
 | `docs/` | Plans and reports for each slice, and the [lessons learned from the Android MVP](docs/android-mvp-lessons-learned.md) |
-| `scripts/` | Repository, architecture and mobile privacy checks |
-| `app/`, `core/`, `data/`, `domain/`, `feature/`, `platform/`, `benchmark/` | The frozen Kotlin Android reference |
+| `scripts/` | The repository secret and egress scan, the mobile privacy and supply-chain scan, and the owner's partner-catalog tool |
 
 ## The Android reference
 
-The Kotlin Android MVP (PR-001 to PR-016) was frozen on 31 October 2026. It receives only security and build fixes, and its CI keeps running.
+The Kotlin Android MVP (PR-001 to PR-016) was frozen on 31 October 2026 and served as the reference implementation: its tests exported the golden fixtures the TypeScript core reproduces. Once every component the iPhone uses had golden parity (campaign evaluation was the last), it was **archived on 1 November 2026**:
 
-**Its role:** to export the golden fixtures the TypeScript core must reproduce. It will be archived (tagged and removed from `main`) once the last port that relies on it, campaign evaluation, has golden parity.
-
-**Build it** with JDK 17 and Android SDK 36:
-
-```bash
-./gradlew spotlessCheck checkArchitecture checkRepository test lint assembleDebug
-```
-
-Regenerate the golden fixtures with `OX_EXPORT_GOLDEN=1`.
+- **The code is kept at the git tag `android-mvp-final`**, the last `main` commit that contains it. Check out that tag to build it (JDK 17, Android SDK 36) or to extend a fixture.
+- **Its behaviour stays enforced** through the frozen fixtures in [`mobile/test/golden/`](mobile/test/golden/README.md).
+- **What it taught** is in [Android MVP lessons learned](docs/android-mvp-lessons-learned.md).

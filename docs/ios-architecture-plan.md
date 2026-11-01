@@ -1,5 +1,7 @@
 # OX Agent for iPhone: React Native architecture plan
 
+> **Status, 1 November 2026:** the Kotlin Android MVP is archived at the git tag `android-mvp-final` and removed from `main`, after every component in section 5 reached golden parity (campaign evaluation last). Its fixtures stay in `mobile/test/golden/` as frozen data; where this plan says the Android project or its CI keeps running, read it as "at that tag".
+
 Status: **direction approved by the owner on 31 October 2026**:
 
 > Do the full React Native for iOS development, keep the Android MVP as Lessons Learned.
