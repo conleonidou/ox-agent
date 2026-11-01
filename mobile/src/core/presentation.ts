@@ -1,0 +1,96 @@
+import { RelationshipEngine, type RelationshipAnalysis } from './habits';
+import type { MerchantEvent, MerchantRelationship, RelationshipState, RelationshipType } from './model';
+import { fixedClock } from './time';
+
+/**
+ * Deterministic wording for relationships, ported from the Kotlin reference (core:ui
+ * IntelligencePresentation). Explanations are derived from the stored relationship and its
+ * supporting events only, never from a model; times are shown in UTC like the engine evaluates them.
+ */
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** "27 Mar 2026, 08:00 UTC". */
+export function formatDate(millis: number): string {
+  const d = new Date(millis);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`;
+}
+
+/** Whole numbers without decimals, otherwise one decimal rounded half-up (Kotlin "%.1f"). */
+export function formatNumber(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+export function formatInterval(hours: number | null): string {
+  if (hours === null) return 'Not established';
+  return hours < 24 ? `${formatNumber(hours)} hours` : `${formatNumber(hours / 24)} days`;
+}
+
+/** A heuristic score as a whole percentage; never presented as a probability. */
+export function formatConfidence(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export function stateLabel(state: RelationshipState): string {
+  return capitalize(state.toLowerCase().replace(/_/g, ' '));
+}
+
+export function typeLabel(type: RelationshipType): string {
+  return type === 'REGULAR' ? 'Regular customer' : capitalize(type.toLowerCase().replace(/_/g, ' '));
+}
+
+/** ISO day (Monday = 1) as an English name. */
+export function dayName(isoDay: number): string {
+  return DAYS[isoDay - 1] ?? 'Unknown';
+}
+
+export type ExplainableRelationship = Readonly<{
+  merchantId: string;
+  relationship: MerchantRelationship;
+  events: readonly MerchantEvent[];
+}>;
+
+/** The engine's analysis at the moment the relationship was evaluated. */
+export function analysisOf(entry: ExplainableRelationship): RelationshipAnalysis | null {
+  return new RelationshipEngine(fixedClock(entry.relationship.updatedAtMillis)).evaluate(entry.merchantId, entry.events);
+}
+
+/** Days from the last observed purchase to the evaluation, e.g. "35 days". */
+export function recency(relationship: MerchantRelationship): string {
+  const seconds = Math.floor((relationship.updatedAtMillis - relationship.lastSeenAtMillis) / 1000);
+  return `${formatNumber(seconds / 86400)} days`;
+}
+
+export function explanation(entry: ExplainableRelationship): string {
+  const a = analysisOf(entry);
+  if (a === null) return 'There is not enough active evidence to explain a routine.';
+  const r = entry.relationship;
+  const base = `${r.observationIds.length} supporting observations. Last observed purchase ${recency(r)} before this evaluation.`;
+  if (a.expectedIntervalHours === null) return `${base} A regular purchase pattern has not been established.`;
+  let rule: string;
+  switch (r.state) {
+    case 'AT_RISK':
+      rule = `The gap has reached the at-risk threshold of ${formatInterval(a.riskAfterHours)}.`;
+      break;
+    case 'LAPSED':
+      rule = `The gap has reached the lapse threshold of ${formatInterval(a.lapseAfterHours)}.`;
+      break;
+    case 'DORMANT':
+      rule = 'The gap has exceeded the lapse threshold plus 180 days.';
+      break;
+    default:
+      rule = `The latest purchase is within the at-risk threshold of ${formatInterval(a.riskAfterHours)}.`;
+  }
+  return `${base} The learned interval is ${formatInterval(a.expectedIntervalHours)}. ${rule}`;
+}
+
+/** Amounts in minor units as "EUR 4.20"; integer arithmetic, no floating point. */
+export function formatAmount(amountMinor: number | null | undefined, currency: string | null | undefined): string {
+  if (amountMinor === null || amountMinor === undefined || !currency) return 'Amount unknown';
+  return `${currency} ${Math.trunc(amountMinor / 100)}.${pad(amountMinor % 100)}`;
+}
