@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, type PressableProps } from 'react-native';
+import { StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
+import { PressableScale } from './motion';
 import { Text } from './text';
 import { radius, spacing, useTheme } from './theme';
 
 type Variant = 'default' | 'secondary' | 'outline' | 'ghost';
 
-/** shadcn Button variants, monochrome, on Pressable. Pressed state dims the button. */
+/** shadcn Button variants, monochrome. Scales to 0.97 on press-in (see PressableScale). */
 export function Button({
   variant = 'default',
   size = 'default',
@@ -15,10 +16,10 @@ export function Button({
   ...props
 }: Omit<PressableProps, 'children' | 'style'> & {
   variant?: Variant;
-  /** `sm` for secondary actions in rows and suggestion chips; still a 36pt target with hit slop. */
+  /** `sm` for secondary actions in rows and suggestion chips; still a 44pt target with hit slop. */
   size?: 'default' | 'sm';
   children: ReactNode;
-  style?: PressableProps['style'];
+  style?: StyleProp<ViewStyle>;
 }) {
   const theme = useTheme();
   const background =
@@ -26,27 +27,26 @@ export function Button({
   const foreground =
     variant === 'default' ? theme.primaryForeground : variant === 'secondary' ? theme.secondaryForeground : theme.foreground;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       hitSlop={size === 'sm' ? 4 : undefined}
       {...props}
-      style={(state) => [
+      style={[
         styles.button,
         size === 'sm' && styles.small,
         { backgroundColor: background, borderColor: variant === 'outline' ? theme.border : background },
         variant === 'ghost' && styles.ghost,
-        (state.pressed || props.disabled) && styles.pressed,
-        typeof style === 'function' ? style(state) : style,
+        style,
       ]}>
       <Text style={[styles.label, size === 'sm' && styles.smallLabel, { color: foreground }]}>{children}</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 44,
-    borderRadius: radius.md,
+    minHeight: 48,
+    borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: spacing[4],
     alignItems: 'center',
@@ -54,7 +54,6 @@ const styles = StyleSheet.create({
   },
   small: { minHeight: 36, paddingHorizontal: spacing[3], borderRadius: radius.md },
   ghost: { paddingHorizontal: 0, alignSelf: 'flex-start' },
-  pressed: { opacity: 0.6 },
-  label: { fontSize: 16, lineHeight: 20, fontWeight: '600' },
-  smallLabel: { fontSize: 15, lineHeight: 20 },
+  label: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.2 },
+  smallLabel: { fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
 });

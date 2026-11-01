@@ -40,6 +40,7 @@ import {
   Progress,
   Separator,
   Text,
+  haptic,
   spacing,
   useTheme,
 } from '@/ui';
@@ -60,7 +61,7 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
     <View style={styles.sections}>
       <View style={styles.intro}>
         {sample ? <Badge variant="secondary">Fictional sample · 27 March 2026</Badge> : null}
-        <Text variant="title" accessibilityRole="header">
+        <Text variant="display" accessibilityRole="header">
           {entry.merchant.displayName}
         </Text>
         <Text variant="heading">{stateSentence(r.state)}</Text>
@@ -131,7 +132,13 @@ function Evidence({ entry, event }: { entry: IntelligenceEntry; event: MerchantE
       'It is deleted from your memory, with everything derived from it. The routine is recalculated without it. This cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Remove', onPress: () => deletePurchase(observationId) },
+        {
+          text: 'Remove',
+          onPress: () => {
+            haptic.remove();
+            deletePurchase(observationId);
+          },
+        },
       ],
     );
   return (

@@ -16,7 +16,7 @@ import {
 } from '../core/presentation';
 import { AgentConversation } from '../core/agent';
 import { fixedClock } from '../core/time';
-import { AgentConversationRepository, IntelligenceRepository } from './repositories';
+import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from './repositories';
 import { loadCoffeeLabSample, SAMPLE_EVALUATED_AT, SAMPLE_ID } from './sample';
 import { openLifeGraph } from './schema';
 
@@ -55,6 +55,16 @@ describe('Coffee Lab sample', () => {
       'Usually every 7 days · last purchase 35 days ago',
     );
     expect(confidenceLabel(r.confidence)).toBe('Good confidence');
+  });
+
+  it('reloads without restoring a purchase the user removed', () => {
+    const sql = sample();
+    new ObservationRepository(sql, fixedClock(SAMPLE_EVALUATED_AT)).delete(`sample:${SAMPLE_ID}:txn-006`);
+    new HabitRecomputation(sql, fixedClock(SAMPLE_EVALUATED_AT)).recomputePending();
+    expect(() => loadCoffeeLabSample(sql)).not.toThrow();
+    const [entry] = new IntelligenceRepository(sql).snapshot();
+    expect(entry!.relationship.observationIds).toHaveLength(7);
+    expect(entry!.relationship.observationIds).not.toContain(`sample:${SAMPLE_ID}:txn-006`);
   });
 
   it('loads idempotently', () => {

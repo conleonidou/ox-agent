@@ -6,6 +6,7 @@ export { Bubble, BubbleContent, Marker, Message, MessageContent, MessageFooter, 
 export { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './empty';
 export { Input } from './input';
 export { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from './item';
+export { EASE_OUT, haptic, PressableScale } from './motion';
 export { Progress } from './progress';
 export { Separator } from './separator';
 export { Text } from './text';
