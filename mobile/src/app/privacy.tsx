@@ -28,7 +28,7 @@ const SECTIONS: readonly { title: string; body: string }[] = [
   },
   {
     title: 'Sources',
-    body: 'No purchase source is connected yet. Apple Pay purchases will only be recorded after you set up the Wallet automation yourself.',
+    body: 'Apple Pay purchases are recorded only after you set up the Shortcuts Wallet automation yourself, and only from then on. Shortcuts passes the merchant and amount to this app on this iPhone; the card name is not requested. A new place counts toward a routine only after you confirm it, and "Not a place I shop" deletes its purchases.',
   },
 ];
 

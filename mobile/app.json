@@ -30,7 +30,12 @@
       "expo-sqlite"
     ],
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "inlineModules": {
+        "watchedDirectories": [
+          "intents"
+        ]
+      }
     },
     "splash": {
       "image": "./assets/splash-icon.png",

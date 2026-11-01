@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { IntelligenceEntry } from '@/core/model';
+import { MemoryProgressCard } from '@/components/memory-progress';
 import { analysisOf, formatConfidence, formatDate, formatInterval, recency, stateLabel, typeLabel } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
 import {
@@ -87,6 +88,7 @@ function Header() {
           </CardFooter>
         </Card>
       ) : null}
+      {mode === 'personal' ? <MemoryProgressCard /> : null}
       {error !== null ? (
         <View style={styles.intro}>
           <Text>{error}</Text>

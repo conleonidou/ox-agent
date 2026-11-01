@@ -8,7 +8,7 @@ module.exports = defineConfig([
   {
     // Owner rule: black, white and grey only, via semantic tokens (shadcn/ui convention).
     // Raw color values are allowed only in the theme definition.
-    files: ['src/app/**/*.{ts,tsx}', 'src/ui/**/*.{ts,tsx}'],
+    files: ['src/app/**/*.{ts,tsx}', 'src/ui/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
     ignores: ['src/ui/theme.ts', 'src/ui/theme.test.ts'],
     rules: {
       'no-restricted-syntax': [

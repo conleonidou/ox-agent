@@ -4,15 +4,23 @@ import { AppState } from 'react-native';
 
 import type { AgentMessage } from '@/core/agent';
 import type { IntelligenceEntry } from '@/core/model';
+import type { MemoryProgress } from '@/data/purchases';
 import { IntelligenceRepository } from '@/data/repositories';
 import { loadCoffeeLabSample } from '@/data/sample';
 import { OxNotifications, type NotificationAuthorization } from '@/platform/notifications';
+import { OxIntents } from '@/platform/wallet';
 
-import { agent, dailyCheck, handleNativeWork, store, type Memory } from './memory';
+import { agent, dailyCheck, handleNativeWork, recorder, store, type Memory } from './memory';
 
 export type MemoryMode = Memory;
 
-type Snapshot = { entries: IntelligenceEntry[]; messages: AgentMessage[]; error: string | null };
+type Snapshot = {
+  entries: IntelligenceEntry[];
+  messages: AgentMessage[];
+  /** Personal memory only; null in the sample or when it cannot be read. */
+  progress: MemoryProgress | null;
+  error: string | null;
+};
 
 export type NotificationState = { enabled: boolean; authorization: NotificationAuthorization | null };
 
@@ -27,6 +35,10 @@ type LifeGraph = Snapshot & {
   /** Asks the agent about the shown memory; returns false if the question could not be stored. */
   ask(question: string): boolean;
   setNotifications(on: boolean): Promise<void>;
+  /** "Yes, I shop here" for a new place in personal memory. */
+  confirmPlace(normalizedName: string, displayName: string): void;
+  /** "Not a place I shop": deletes its purchases. */
+  dismissPlace(normalizedName: string): void;
 };
 
 const LifeGraphContext = createContext<LifeGraph | null>(null);
@@ -44,9 +56,14 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
 
   const snapshot = useMemo<Snapshot>(() => {
     try {
-      return { entries: new IntelligenceRepository(store(mode)).snapshot(), messages: agent(mode).messages.messages(), error: null };
+      return {
+        entries: new IntelligenceRepository(store(mode)).snapshot(),
+        messages: agent(mode).messages.messages(),
+        progress: mode === 'personal' ? recorder().progress() : null,
+        error: null,
+      };
     } catch {
-      return { entries: [], messages: [], error: 'Local memory could not be read on this iPhone.' };
+      return { entries: [], messages: [], progress: null, error: 'Local memory could not be read on this iPhone.' };
     }
     // `revision` re-reads after writes and retries.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,9 +91,12 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
       if (state === 'active') void work(true);
     });
     const responses = OxNotifications.addListener('onResponse', () => void work(false));
+    // An Apple Pay purchase recorded by the App Intent while the app is open.
+    const purchases = OxIntents.addListener('onPurchase', () => void work(true));
     return () => {
       foreground.remove();
       responses.remove();
+      purchases.remove();
     };
   }, [router, reload]);
 
@@ -138,6 +158,21 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
           authorization: await OxNotifications.authorizationStatus(),
         });
         reload();
+      },
+      confirmPlace: (normalizedName, displayName) => {
+        try {
+          recorder().confirmPlace(normalizedName, displayName);
+          void dailyCheck().finally(reload);
+        } catch {
+          reload();
+        }
+      },
+      dismissPlace: (normalizedName) => {
+        try {
+          recorder().dismissPlace(normalizedName);
+        } finally {
+          reload();
+        }
       },
     }),
     [snapshot, mode, sampleError, notifications, reload],

@@ -89,7 +89,11 @@ export function requireConfidence(value: number): void {
   if (!Number.isFinite(value) || value < 0 || value > 1) throw new RangeError(`Invalid confidence ${value}`);
 }
 
-export const SIGNAL_SOURCES = ['SYNTHETIC', 'TRANSACTION_NOTIFICATION', 'USER_CONFIRMED'] as const;
+/**
+ * Where an observation came from. `WALLET_SHORTCUT` is iOS-only (Apple Pay through the Shortcuts
+ * Wallet automation) and a deliberate divergence from the Kotlin enum; the stored column is text.
+ */
+export const SIGNAL_SOURCES = ['SYNTHETIC', 'TRANSACTION_NOTIFICATION', 'USER_CONFIRMED', 'WALLET_SHORTCUT'] as const;
 export type SignalSource = (typeof SIGNAL_SOURCES)[number];
 
 export const SENSITIVITIES = ['PUBLIC', 'PERSONAL', 'SENSITIVE'] as const;
