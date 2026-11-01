@@ -4,7 +4,7 @@ import type { Clock } from '@/core/time';
 import { fixedClock } from '@/core/time';
 import { openDeviceLifeGraph } from '@/data/expo-sqlite';
 import { PurchaseRecorder } from '@/data/purchases';
-import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository } from '@/data/repositories';
+import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from '@/data/repositories';
 import { SAMPLE_EVALUATED_AT } from '@/data/sample';
 import type { Sql } from '@/data/sql';
 import { notificationPoster, OxNotifications, type Memory } from '@/platform/notifications';
@@ -23,6 +23,20 @@ const systemClock: Clock = { now: () => Date.now() };
 /** Message IDs only need to be unique within one database. */
 let sequence = 0;
 const newId = () => `${Date.now().toString(36)}-${(sequence++).toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/** The sample lives at its fixed evaluation time; personal memory on the wall clock. */
+const clockFor = (memory: Memory): Clock => (memory === 'sample' ? fixedClock(SAMPLE_EVALUATED_AT) : systemClock);
+
+/**
+ * "Not my purchase": deletes one observation. Deletion propagates (guardrail 8): its events,
+ * relationship evidence and agent messages go, and the affected relationships are recomputed.
+ */
+export function deleteObservation(memory: Memory, observationId: string): void {
+  const sql = store(memory);
+  const clock = clockFor(memory);
+  new ObservationRepository(sql, clock).delete(observationId);
+  new HabitRecomputation(sql, clock).recomputePending();
+}
 
 /** One connection per store for the app's lifetime, opened on first use. */
 const stores = new Map<Memory, Sql>();
@@ -49,7 +63,7 @@ export function agent(memory: Memory): Agent {
   if (a === undefined) {
     const sql = store(memory);
     const sample = memory === 'sample';
-    const clock = sample ? fixedClock(SAMPLE_EVALUATED_AT) : systemClock;
+    const clock = clockFor(memory);
     const messages = new AgentConversationRepository(sql, clock, newId);
     const conversation = new AgentConversation(messages, new IntelligenceRepository(sql), clock, sample);
     const enabledSince = () => {

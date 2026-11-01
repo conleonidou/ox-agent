@@ -8,6 +8,9 @@ import {
   formatInterval,
   formatNumber,
   recency,
+  routineSummary,
+  confidenceLabel,
+  stateSentence,
   stateLabel,
   typeLabel,
 } from '../core/presentation';
@@ -47,6 +50,11 @@ describe('Coffee Lab sample', () => {
     );
     expect(formatDate(r.updatedAtMillis)).toBe('27 Mar 2026, 08:00 UTC');
     expect(dayName(r.features.dominantDayOfWeek!)).toBe('Friday');
+    expect(stateSentence(r.state)).toBe('Looks like you stopped going');
+    expect(routineSummary({ merchantId: entry!.merchant.id, relationship: r, events: entry!.events })).toBe(
+      'Usually every 7 days · last purchase 35 days ago',
+    );
+    expect(confidenceLabel(r.confidence)).toBe('Good confidence');
   });
 
   it('loads idempotently', () => {
@@ -90,6 +98,8 @@ describe('presentation', () => {
     expect(formatConfidence(0.795)).toBe('80%');
     expect(stateLabel('AT_RISK')).toBe('At risk');
     expect(typeLabel('OCCASIONAL')).toBe('Occasional');
+    expect(confidenceLabel(0.9)).toBe('High confidence');
+    expect(confidenceLabel(0.79)).toBe('Low confidence · not used for messages');
     expect(formatAmount(420, 'EUR')).toBe('EUR 4.20');
     expect(formatAmount(5, 'EUR')).toBe('EUR 0.05');
     expect(formatAmount(null, null)).toBe('Amount unknown');

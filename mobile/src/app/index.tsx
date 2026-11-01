@@ -2,11 +2,14 @@ import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { IntelligenceEntry } from '@/core/model';
 import { MemoryProgressCard } from '@/components/memory-progress';
-import { analysisOf, formatConfidence, formatDate, formatInterval, recency, stateLabel, typeLabel } from '@/core/presentation';
+import type { IntelligenceEntry } from '@/core/model';
+import { confidenceLabel, formatConfidence, formatDate, routineSummary, stateLabel, stateSentence } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
   Badge,
   Button,
   Card,
@@ -15,91 +18,147 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
-  Separator,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  Progress,
   Text,
   spacing,
   useTheme,
 } from '@/ui';
 
-function RelationshipCard({ entry, onOpen }: { entry: IntelligenceEntry; onOpen: (merchantId: string) => void }) {
+/**
+ * The timeline follows the guidelines for human–AI interaction (Amershi et al., CHI 2019): it says
+ * what the agent can and cannot do, leads each card with the conclusion in everyday words and how
+ * sure the agent is, and keeps the explanation ("Why?") and the agent ("Ask") one tap away.
+ */
+function RelationshipCard({ entry }: { entry: IntelligenceEntry }) {
+  const router = useRouter();
   const r = entry.relationship;
-  const analysis = analysisOf({ merchantId: entry.merchant.id, relationship: r, events: entry.events });
+  const explainable = { merchantId: entry.merchant.id, relationship: r, events: entry.events };
+  const open = () => router.push(`/relationship/${encodeURIComponent(entry.merchant.id)}`);
+  const ask = () => router.push({ pathname: '/chat', params: { q: `How am I doing with ${entry.merchant.displayName}?` } });
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint="Shows why the agent reached this conclusion"
-      onPress={() => onOpen(entry.merchant.id)}
-      style={({ pressed }) => pressed && styles.pressed}>
-      <Card>
-        <CardHeader>
-          <CardTitle>{entry.merchant.displayName}</CardTitle>
-          <Text variant="heading">{`${typeLabel(r.relationshipType)} · ${stateLabel(r.state)}`}</Text>
+    <Card>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${entry.merchant.displayName}: ${stateSentence(r.state)}`}
+        accessibilityHint="Shows why the agent reached this conclusion"
+        onPress={open}
+        style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}>
+        <CardHeader style={styles.cardHeader}>
+          <View style={styles.titleRow}>
+            <CardTitle>{entry.merchant.displayName}</CardTitle>
+            <Badge variant={r.state === 'AT_RISK' || r.state === 'LAPSED' ? 'default' : 'secondary'}>{stateLabel(r.state)}</Badge>
+          </View>
+          <Text>{stateSentence(r.state)}</Text>
+          <CardDescription>{routineSummary(explainable)}</CardDescription>
         </CardHeader>
-        <Separator />
         <CardContent>
-          <Text>{`${r.features.eventCount90d} purchases in the last 90 days`}</Text>
-          <Text variant="muted">{`Last interaction: ${formatDate(r.lastSeenAtMillis)}`}</Text>
-          <Text variant="muted">{`Gap at evaluation: ${recency(r)}`}</Text>
-          <Text variant="muted">{`Usual interval: ${formatInterval(analysis?.expectedIntervalHours ?? null)}`}</Text>
-          <Text variant="muted">{`Confidence: ${formatConfidence(r.confidence)} · heuristic`}</Text>
+          <View style={styles.confidenceRow}>
+            <Text variant="muted">{confidenceLabel(r.confidence)}</Text>
+            <Text variant="muted">{formatConfidence(r.confidence)}</Text>
+          </View>
+          <Progress value={r.confidence} label={`${confidenceLabel(r.confidence)}, ${formatConfidence(r.confidence)}`} />
+          {entry.negativeEvent !== null ? (
+            <Text variant="muted">{`Expected around ${formatDate(entry.negativeEvent.expectedAtMillis)}, not observed`}</Text>
+          ) : null}
         </CardContent>
-        <CardFooter>
-          <Text variant="eyebrow">{`Evaluated ${formatDate(r.updatedAtMillis)}`}</Text>
-        </CardFooter>
-        <CardFooter>
-          <Text variant="heading">Why this conclusion? →</Text>
-        </CardFooter>
-      </Card>
-    </Pressable>
+      </Pressable>
+      <CardFooter style={styles.cardFooter}>
+        <Button size="sm" variant="secondary" onPress={open} accessibilityHint="Shows the evidence and lets you correct it">
+          Why?
+        </Button>
+        <Button size="sm" variant="outline" onPress={ask} accessibilityHint="Opens the chat with this question">
+          Ask the agent
+        </Button>
+      </CardFooter>
+    </Card>
   );
+}
+
+function Status() {
+  const { mode, entries, progress } = useLifeGraph();
+  const routines = entries.filter((e) => e.relationship.relationshipType === 'REGULAR').length;
+  const parts = [routines === 0 ? 'No routines yet' : `${routines} ${routines === 1 ? 'routine' : 'routines'} followed`];
+  if (mode === 'personal' && progress !== null) {
+    if (progress.learning.length > 0) parts.push(`${progress.learning.length} learning`);
+    if (progress.newPlaces.length > 0) parts.push(`${progress.newPlaces.length} to confirm`);
+  }
+  return <Text variant="muted">{parts.join(' · ')}</Text>;
 }
 
 function Header() {
   const router = useRouter();
-  const { mode, entries, error, exploreSample, showPersonal, retry } = useLifeGraph();
+  const { mode, entries, progress, error, exploreSample, showPersonal, retry } = useLifeGraph();
+  const nothingYet = entries.length === 0 && (progress === null || progress.purchases === 0);
   return (
     <View style={styles.header}>
       <View style={styles.intro}>
-        <Text variant="eyebrow">Local memory</Text>
-        <Text variant="title">What My Agent Knows</Text>
-        <Text variant="muted">
-          Your purchases, patterns and the evidence behind them stay on this iPhone. Nothing is sent anywhere.
-        </Text>
+        <Text variant="eyebrow">{mode === 'sample' ? 'Fictional sample' : 'On this iPhone'}</Text>
+        <Text variant="title">What my agent knows</Text>
+        <Status />
       </View>
+
+      {mode === 'sample' ? (
+        <Alert variant="muted">
+          <AlertTitle>You are viewing the Coffee Lab sample</AlertTitle>
+          <AlertDescription>Fictional purchases, evaluated on 27 March 2026. Nothing here touches your own memory.</AlertDescription>
+          <Button size="sm" variant="secondary" onPress={showPersonal} style={styles.alertAction}>
+            Back to my memory
+          </Button>
+        </Alert>
+      ) : (
+        <Alert>
+          <AlertTitle>What your agent does</AlertTitle>
+          <AlertDescription>
+            Learns your routines from purchases you record, tells you when one changes, and answers questions about a place.
+            It cannot read your messages, bank or past purchases, and nothing leaves this iPhone.
+          </AlertDescription>
+        </Alert>
+      )}
+
       <View style={styles.actions}>
         <Button onPress={() => router.push('/chat')}>Message your agent</Button>
         <Button variant="outline" onPress={() => router.push('/privacy')}>
           Privacy Center
         </Button>
       </View>
-      {mode === 'sample' ? (
-        <Card>
-          <CardHeader>
-            <Badge variant="secondary">Fictional</Badge>
-            <CardTitle>Coffee Lab sample</CardTitle>
-            <CardDescription>
-              Fictional purchases · evaluated 27 March 2026. Kept separate from your personal memory.
-            </CardDescription>
-          </CardHeader>
-          <CardFooter>
-            <Button variant="secondary" onPress={showPersonal}>
-              Back to my memory
-            </Button>
-          </CardFooter>
-        </Card>
-      ) : null}
+
       {mode === 'personal' ? <MemoryProgressCard /> : null}
+
       {error !== null ? (
-        <View style={styles.intro}>
-          <Text>{error}</Text>
-          <Button onPress={retry}>Try again</Button>
-        </View>
-      ) : entries.length === 0 ? (
-        <View style={styles.intro}>
-          <Text variant="heading">No relationships yet</Text>
-          <Text variant="muted">Relationships appear here when local purchase observations are available.</Text>
-          {mode === 'personal' ? <Button onPress={exploreSample}>Explore Coffee Lab sample</Button> : null}
-        </View>
+        <Alert>
+          <AlertTitle>Memory could not be read</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+          <Button size="sm" onPress={retry} style={styles.alertAction}>
+            Try again
+          </Button>
+        </Alert>
+      ) : nothingYet && mode === 'personal' ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia>OX</EmptyMedia>
+            <EmptyTitle>No routines yet</EmptyTitle>
+            <EmptyDescription>
+              Set up Apple Pay recording and your routines appear here after a few purchases at the same place. You can
+              explore a fictional example first.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onPress={() => router.push('/wallet-setup')}>Set up Apple Pay recording</Button>
+            <Button variant="outline" onPress={exploreSample}>
+              Explore the Coffee Lab sample
+            </Button>
+          </EmptyContent>
+        </Empty>
+      ) : entries.length > 0 ? (
+        <Text variant="eyebrow" accessibilityRole="header">
+          Places
+        </Text>
       ) : null}
     </View>
   );
@@ -110,8 +169,8 @@ function Footer() {
   if (mode !== 'personal' || entries.length === 0) return null;
   return (
     <View style={styles.footer}>
-      <Button variant="outline" onPress={exploreSample}>
-        Explore Coffee Lab sample
+      <Button variant="ghost" onPress={exploreSample}>
+        Explore the Coffee Lab sample
       </Button>
     </View>
   );
@@ -119,7 +178,6 @@ function Footer() {
 
 export default function Timeline() {
   const theme = useTheme();
-  const router = useRouter();
   const { entries } = useLifeGraph();
   return (
     <FlashList
@@ -131,9 +189,7 @@ export default function Timeline() {
       ListHeaderComponent={Header}
       ListFooterComponent={Footer}
       ItemSeparatorComponent={Gap}
-      renderItem={({ item }) => (
-        <RelationshipCard entry={item} onOpen={(merchantId) => router.push(`/relationship/${encodeURIComponent(merchantId)}`)} />
-      )}
+      renderItem={({ item }) => <RelationshipCard entry={item} />}
     />
   );
 }
@@ -144,10 +200,16 @@ function Gap() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing[5] },
-  header: { gap: spacing[6], paddingBottom: spacing[6] },
-  intro: { gap: spacing[2] },
+  header: { gap: spacing[5], paddingBottom: spacing[4] },
+  intro: { gap: spacing[1] },
   actions: { gap: spacing[3] },
+  alertAction: { alignSelf: 'flex-start', marginTop: spacing[2] },
+  cardBody: { gap: spacing[4] },
+  cardHeader: { gap: spacing[2] },
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing[2] },
+  confidenceRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  cardFooter: { flexWrap: 'wrap' },
   gap: { height: spacing[4] },
-  footer: { paddingTop: spacing[6] },
+  footer: { paddingTop: spacing[6], alignItems: 'center' },
   pressed: { opacity: 0.7 },
 });
