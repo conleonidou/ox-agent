@@ -29,7 +29,7 @@ function placeLine(entry: IntelligenceEntry): string {
 function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
   const theme = useTheme();
   const router = useRouter();
-  const { subscriptions, leadMatch } = useLifeGraph();
+  const { subscriptions, leadMatch, memoryParams } = useLifeGraph();
   const offer = leadMatch(entry);
   const subscribed = subscriptions.some((c) => c.merchantId === entry.merchant.id);
   const line = subscribed ? `${placeLine(entry)} · subscribed` : placeLine(entry);
@@ -39,7 +39,7 @@ function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
       accessibilityRole="button"
       accessibilityLabel={`${entry.merchant.displayName}. ${line}`}
       accessibilityHint="Opens this place"
-      onPress={() => router.push(`/relationship/${encodeURIComponent(entry.merchant.id)}`)}>
+      onPress={() => router.push({ pathname: '/relationship/[merchantId]', params: { merchantId: entry.merchant.id, ...memoryParams } })}>
       <View style={styles.cardTop}>
         <Monogram label={initial(entry.merchant.displayName)} />
         <View style={styles.cardText}>
@@ -57,7 +57,7 @@ function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
       {offer !== null && !subscribed ? (
         <Button
           size="sm"
-          onPress={() => router.push(`/lead/${encodeURIComponent(entry.merchant.id)}`)}
+          onPress={() => router.push({ pathname: '/lead/[merchantId]', params: { merchantId: entry.merchant.id, ...memoryParams } })}
           accessibilityHint="Review the exact text first; nothing is sent">
           {`Subscribe to ${offer.partner.displayName}`}
         </Button>
@@ -72,18 +72,11 @@ function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
  */
 function Header() {
   const router = useRouter();
-  const { mode, entries, progress, error, exploreSample, showPersonal, retry } = useLifeGraph();
+  const { mode, entries, progress, error, retry } = useLifeGraph();
   const nothingYet = entries.length === 0 && (progress === null || progress.purchases === 0);
   return (
     <View style={styles.header}>
-      {mode === 'sample' ? (
-        <View style={styles.sampleBar}>
-          <Text variant="muted">Fictional example</Text>
-          <Button size="sm" variant="outline" onPress={showPersonal}>
-            Back to my memory
-          </Button>
-        </View>
-      ) : null}
+      {mode === 'sample' ? <Text variant="muted">Coffee Lab is fictional; your own memory is untouched.</Text> : null}
 
       <Briefing />
 
@@ -101,7 +94,7 @@ function Header() {
           <Text variant="title">Start with Apple Pay</Text>
           <Text variant="muted">Your places appear here after a few purchases. Nothing leaves this iPhone.</Text>
           <Button onPress={() => router.push('/wallet-setup')}>Set up Apple Pay recording</Button>
-          <Button variant="outline" onPress={exploreSample}>
+          <Button variant="outline" onPress={() => router.push('/example')}>
             Explore a fictional example
           </Button>
         </View>
@@ -116,14 +109,14 @@ function Header() {
 
 function Footer() {
   const router = useRouter();
-  const { mode, entries, exploreSample } = useLifeGraph();
+  const { mode, entries } = useLifeGraph();
   if (mode !== 'personal' || entries.length === 0) return null;
   return (
     <View style={styles.footer}>
       <Button size="sm" variant="outline" onPress={() => router.push('/wallet-setup')}>
         Apple Pay recording
       </Button>
-      <Button size="sm" variant="outline" onPress={exploreSample}>
+      <Button size="sm" variant="outline" onPress={() => router.push('/example')}>
         Fictional example
       </Button>
     </View>
@@ -135,6 +128,7 @@ function AskBar() {
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { memoryParams } = useLifeGraph();
   return (
     <View
       pointerEvents="box-none"
@@ -144,7 +138,7 @@ function AskBar() {
         accessibilityRole="button"
         accessibilityLabel="Ask OX"
         accessibilityHint="Opens the conversation"
-        onPress={() => router.push({ pathname: '/chat', params: { focus: '1' } })}>
+        onPress={() => router.push({ pathname: '/chat', params: { focus: '1', ...memoryParams } })}>
         <Monogram label="OX" size={32} />
         <Text variant="muted" style={styles.askText}>
           Ask OX about a place
@@ -157,7 +151,8 @@ function AskBar() {
   );
 }
 
-export default function Home() {
+/** The places screen for whichever memory encloses it: home (personal) or the fictional example. */
+export function Places() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { entries } = useLifeGraph();
@@ -181,6 +176,10 @@ export default function Home() {
   );
 }
 
+export default function Home() {
+  return <Places />;
+}
+
 function Gap() {
   return <View style={styles.gap} />;
 }
@@ -189,7 +188,6 @@ const ASK_HEIGHT = 56;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: { gap: spacing[6], paddingBottom: spacing[4] },
-  sampleBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   message: { gap: spacing[3] },
   start: { alignSelf: 'flex-start' },
   card: { borderWidth: 1, borderRadius: radius['2xl'], padding: spacing[4], gap: spacing[3] },

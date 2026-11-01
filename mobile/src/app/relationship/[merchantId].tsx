@@ -52,7 +52,7 @@ const DAY = 86_400_000;
  */
 function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean }) {
   const router = useRouter();
-  const { leadMatch, subscriptions } = useLifeGraph();
+  const { leadMatch, subscriptions, memoryParams } = useLifeGraph();
   const [details, setDetails] = useState(false);
   const r = entry.relationship;
   const f = r.features;
@@ -99,7 +99,7 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
             <Button
               style={styles.grow}
               variant={subscribed ? 'outline' : 'default'}
-              onPress={() => router.push(`/lead/${encodeURIComponent(entry.merchant.id)}`)}>
+              onPress={() => router.push({ pathname: '/lead/[merchantId]', params: { merchantId: entry.merchant.id, ...memoryParams } })}>
               {subscribed ? 'Review subscription' : 'Subscribe'}
             </Button>
           </CardFooter>

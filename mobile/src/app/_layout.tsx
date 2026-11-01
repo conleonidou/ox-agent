@@ -39,7 +39,16 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: theme.background },
           }}>
           <Stack.Screen name="index" options={{ title: 'OX', headerRight: PrivacyButton }} />
-          <Stack.Screen name="relationship/[merchantId]" options={{ title: '', headerLargeTitle: false, headerBackTitle: 'Home' }} />
+          <Stack.Screen name="example" options={{ title: 'Fictional example', headerBackTitle: 'Home' }} />
+          <Stack.Screen
+            name="relationship/[merchantId]"
+            options={({ route }) => ({
+              title: '',
+              headerLargeTitle: false,
+              // A place opened from the fictional example goes back to the example.
+              headerBackTitle: (route.params as { memory?: string } | undefined)?.memory === 'sample' ? 'Example' : 'Home',
+            })}
+          />
           <Stack.Screen name="privacy" options={{ title: 'Privacy', headerBackTitle: 'Home' }} />
           <Stack.Screen
             name="wallet-setup"
