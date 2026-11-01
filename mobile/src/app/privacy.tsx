@@ -28,7 +28,7 @@ const SECTIONS: readonly { title: string; body: string }[] = [
   },
   {
     title: 'Sources',
-    body: 'Apple Pay purchases are recorded only after you set up the Shortcuts Wallet automation yourself, and only from then on. Shortcuts passes the merchant and amount to this app on this iPhone; the card name is not requested. A new place counts toward a routine only after you confirm it, and "Not a place I shop" deletes its purchases.',
+    body: 'Apple Pay purchases are recorded only after you set up the Shortcuts Wallet automation yourself, and only from then on. Shortcuts passes the merchant and amount to this app on this iPhone; the card name is not requested. If you add the ready-made OX shortcut, iOS downloads it from Apple’s iCloud in the Shortcuts app; OX itself sends nothing. A new place counts toward a routine only after you confirm it, and "Not a place I shop" deletes its purchases.',
   },
 ];
 
