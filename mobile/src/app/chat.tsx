@@ -9,14 +9,12 @@ import { MAX_QUESTION, type AgentMessage } from '@/core/agent';
 import { formatDate } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
 import {
-  Badge,
   Bubble,
   BubbleContent,
   Button,
   Empty,
   EmptyDescription,
   EmptyHeader,
-  EmptyMedia,
   EmptyTitle,
   Input,
   Marker,
@@ -24,6 +22,7 @@ import {
   MessageContent,
   MessageFooter,
   MessageHeader,
+  Monogram,
   Text,
   haptic,
   spacing,
@@ -34,7 +33,6 @@ const LABELS: Partial<Record<AgentMessage['kind'], string>> = { NUDGE: 'Routine 
 
 /** "1 Nov 2026" from "1 Nov 2026, 08:43 UTC". */
 const dayOf = (millis: number) => formatDate(millis).split(',')[0]!;
-const timeOf = (millis: number) => formatDate(millis).split(', ')[1]!;
 
 type Row = { kind: 'day'; id: string; label: string } | { kind: 'message'; id: string; message: AgentMessage };
 
@@ -61,29 +59,28 @@ function ChatMessage({ message }: { message: AgentMessage }) {
           <Bubble variant="default" align="end">
             <BubbleContent inverted>{message.text}</BubbleContent>
           </Bubble>
-          <MessageFooter style={styles.footerEnd}>
-            <Text variant="muted">{timeOf(message.createdAtMillis)}</Text>
-          </MessageFooter>
         </MessageContent>
       </Message>
     );
   }
   const label = LABELS[message.kind];
   return (
-    <Message align="start" accessibilityLabel={`OX Agent${label ? `, ${label}` : ''}: ${message.text}`}>
+    <Message align="start" style={styles.fromOx} accessibilityLabel={`OX${label ? `, ${label}` : ''}: ${message.text}`}>
+      <Monogram label="OX" size={28} />
       <MessageContent>
-        <MessageHeader>
-          <Text variant="eyebrow">OX Agent</Text>
-          {label ? <Badge variant="secondary">{label}</Badge> : null}
-        </MessageHeader>
+        {label ? (
+          <MessageHeader>
+            <Text variant="muted">{label}</Text>
+          </MessageHeader>
+        ) : null}
         <Bubble variant="outline">
           <BubbleContent>{message.text}</BubbleContent>
         </Bubble>
-        <MessageFooter>
-          <Text variant="muted">
-            {message.modelPhrased ? `${timeOf(message.createdAtMillis)} · worded by the on-device model` : timeOf(message.createdAtMillis)}
-          </Text>
-        </MessageFooter>
+        {message.modelPhrased ? (
+          <MessageFooter>
+            <Text variant="muted">Worded by the on-device model</Text>
+          </MessageFooter>
+        ) : null}
       </MessageContent>
     </Message>
   );
@@ -93,8 +90,7 @@ function Intro() {
   const { mode } = useLifeGraph();
   return (
     <View style={styles.intro}>
-      {mode === 'sample' ? <Badge variant="secondary">Fictional sample · 27 March 2026</Badge> : null}
-      <Marker>Answers come from purchases on this iPhone</Marker>
+      {mode === 'sample' ? <Text variant="muted">Fictional example · 27 March 2026</Text> : null}
     </View>
   );
 }
@@ -103,10 +99,10 @@ function NoMessages() {
   return (
     <Empty>
       <EmptyHeader>
-        <EmptyMedia>OX</EmptyMedia>
-        <EmptyTitle>No messages yet</EmptyTitle>
+        <Monogram label="OX" size={64} />
+        <EmptyTitle>Ask OX about a place</EmptyTitle>
         <EmptyDescription>
-          Your agent writes when a routine changes and once a week. Ask about a place by the name shown in your timeline.
+          OX writes when a routine changes and once a week. Ask about a place by the name shown on home.
         </EmptyDescription>
       </EmptyHeader>
     </Empty>
@@ -116,7 +112,7 @@ function NoMessages() {
 export default function Chat() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { q, focus } = useLocalSearchParams<{ q?: string; focus?: string }>();
   const { mode, entries, messages, refreshConversation, ask } = useLifeGraph();
   // A question handed over from a card is prefilled, never sent on the user's behalf.
   const [draft, setDraft] = useState(typeof q === 'string' ? q.slice(0, MAX_QUESTION) : '');
@@ -148,12 +144,12 @@ export default function Chat() {
     }
   };
 
-  // Suggestions name only places the agent knows, so every suggestion gets a grounded answer.
+  // Suggestions name only places OX knows, so every suggestion gets a grounded answer.
   const suggestions = entries.slice(0, 3).map((e) => `How am I doing with ${e.merchant.displayName}?`);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
-            <View style={[styles.screen, { paddingBottom: lift }]}>
+      <View style={[styles.screen, { paddingBottom: lift }]}>
         <FlashList
           ref={list}
           contentInsetAdjustmentBehavior="automatic"
@@ -186,12 +182,13 @@ export default function Chat() {
               style={styles.input}
               value={draft}
               onChangeText={setDraft}
-              placeholder="Ask about a place"
+              placeholder="Ask OX about a place"
               maxLength={MAX_QUESTION}
               multiline
-              accessibilityLabel="Message to your agent"
+              autoFocus={focus === '1'}
+              accessibilityLabel="Message to OX"
             />
-            <Button onPress={() => send(draft)} disabled={draft.trim().length === 0} accessibilityLabel="Send">
+            <Button style={styles.sendButton} onPress={() => send(draft)} disabled={draft.trim().length === 0} accessibilityLabel="Send">
               Send
             </Button>
           </View>
@@ -214,5 +211,7 @@ const styles = StyleSheet.create({
   composer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing[4], paddingTop: spacing[3], gap: spacing[2] },
   suggestions: { gap: spacing[2] },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[2] },
-  input: { flex: 1, maxHeight: 120 },
+  input: { flex: 1, maxHeight: 120, minHeight: 48, borderRadius: 24, borderWidth: 1, paddingHorizontal: spacing[4], paddingTop: 13 },
+  sendButton: { borderRadius: 24 },
+  fromOx: { gap: spacing[2], alignItems: 'flex-start' },
 });

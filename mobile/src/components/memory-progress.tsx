@@ -64,9 +64,7 @@ export function NewPlacesCard() {
   return (
     <Card>
       <CardHeader>
-        <Text variant="eyebrow">Needs you</Text>
-        <CardTitle>{newPlaces.length === 1 ? 'Is this a place you shop?' : `${newPlaces.length} new places`}</CardTitle>
-        <CardDescription>Your agent only learns from places you confirm, so it never guesses who you paid.</CardDescription>
+        <CardTitle>{newPlaces.length === 1 ? 'Do you shop here?' : 'Do you shop at these places?'}</CardTitle>
       </CardHeader>
       <CardContent>
         {newPlaces.map((place, i) => (
@@ -89,7 +87,7 @@ export function NewPlacesCard() {
                 </Button>
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="outline"
                   onPress={() => confirmDismiss(place.normalizedName, place.displayName, place.purchases)}
                   accessibilityHint="Asks before deleting these purchases">
                   Not mine
@@ -125,7 +123,7 @@ export function LearningCard() {
               <PressableScale
                 style={styles.row}
                 accessibilityRole="button"
-                accessibilityHint="Shows what the agent has seen so far"
+                accessibilityHint="Shows what OX has seen so far"
                 onPress={() => router.push(`/relationship/${encodeURIComponent(m.merchantId)}`)}>
                 <ItemContent>
                   <ItemTitle>{m.name}</ItemTitle>
@@ -142,7 +140,7 @@ export function LearningCard() {
         </CardContent>
       ) : null}
       <CardFooter style={styles.footer}>
-        <Button size="sm" variant="ghost" onPress={() => router.push('/wallet-setup')}>
+        <Button size="sm" variant="outline" onPress={() => router.push('/wallet-setup')}>
           Apple Pay recording
         </Button>
         <Text variant="muted">Recording started when you set it up; earlier purchases can’t be read on iPhone.</Text>

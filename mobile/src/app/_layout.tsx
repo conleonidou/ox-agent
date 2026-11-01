@@ -1,17 +1,26 @@
 import { Stack, useRouter } from 'expo-router';
+import { StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { LifeGraphProvider } from '@/state/life-graph';
-import { Button, useTheme } from '@/ui';
+import { PressableScale, Text, useTheme } from '@/ui';
 
-/** Navigation chrome lives in the native header: wayfinding without taking content space. */
+/** Deep links into a sheet or a place still open over home. */
+export const unstable_settings = { anchor: 'index' };
+
+/**
+ * Navigation chrome lives in the native header: wayfinding without taking content space. iOS draws
+ * the header button's glass capsule itself, so the label adds no stroke of its own.
+ */
 function PrivacyButton() {
   const router = useRouter();
   return (
-    <Button size="sm" variant="ghost" onPress={() => router.push('/privacy')} accessibilityLabel="Privacy Center">
-      Privacy
-    </Button>
+    <PressableScale onPress={() => router.push('/privacy')} accessibilityRole="button" accessibilityLabel="Privacy Center" hitSlop={8}>
+      <Text variant="heading" style={styles.headerAction}>
+        Privacy
+      </Text>
+    </PressableScale>
   );
 }
 
@@ -29,7 +38,7 @@ export default function RootLayout() {
             headerTintColor: theme.foreground,
             contentStyle: { backgroundColor: theme.background },
           }}>
-          <Stack.Screen name="index" options={{ title: 'OX Agent', headerRight: PrivacyButton }} />
+          <Stack.Screen name="index" options={{ title: 'OX', headerRight: PrivacyButton }} />
           <Stack.Screen name="relationship/[merchantId]" options={{ title: '', headerLargeTitle: false, headerBackTitle: 'Home' }} />
           <Stack.Screen name="privacy" options={{ title: 'Privacy', headerBackTitle: 'Home' }} />
           <Stack.Screen
@@ -54,9 +63,24 @@ export default function RootLayout() {
               sheetCornerRadius: 24,
             }}
           />
-          <Stack.Screen name="chat" options={{ title: 'OX Agent', headerLargeTitle: false, headerTransparent: false, headerBackTitle: 'Home' }} />
+          {/* Asking OX unfolds from the bottom over home rather than moving to another screen. */}
+          <Stack.Screen
+            name="chat"
+            options={{
+              title: 'OX',
+              headerLargeTitle: false,
+              presentation: 'formSheet',
+              sheetAllowedDetents: [1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 24,
+            }}
+          />
         </Stack>
       </LifeGraphProvider>
     </KeyboardProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  headerAction: { paddingHorizontal: 8 },
+});

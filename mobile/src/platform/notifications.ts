@@ -11,6 +11,6 @@ export type Memory = 'personal' | 'sample';
  * as a MessagingStyle conversation).
  */
 export function notificationPoster(memory: Memory): MessagePoster {
-  const title = memory === 'sample' ? 'OX Agent (sample)' : 'OX Agent';
+  const title = memory === 'sample' ? 'OX (sample)' : 'OX';
   return { post: (_thread, newest) => OxNotifications.post(newest.id, title, newest.text, memory) };
 }

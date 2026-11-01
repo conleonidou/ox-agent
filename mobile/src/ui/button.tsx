@@ -5,9 +5,12 @@ import { PressableScale } from './motion';
 import { Text } from './text';
 import { radius, spacing, useTheme } from './theme';
 
-type Variant = 'default' | 'secondary' | 'outline' | 'ghost';
+type Variant = 'default' | 'secondary' | 'outline';
 
-/** shadcn Button variants, monochrome. Scales to 0.97 on press-in (see PressableScale). */
+/**
+ * shadcn Button variants, monochrome. Every button is a filled or stroked shape, never bare text, so
+ * anything tappable looks tappable. Scales to 0.97 on press-in (see PressableScale).
+ */
 export function Button({
   variant = 'default',
   size = 'default',
@@ -34,8 +37,7 @@ export function Button({
       style={[
         styles.button,
         size === 'sm' && styles.small,
-        { backgroundColor: background, borderColor: variant === 'outline' ? theme.border : background },
-        variant === 'ghost' && styles.ghost,
+        { backgroundColor: background, borderColor: variant === 'outline' ? theme.ring : background },
         style,
       ]}>
       <Text style={[styles.label, size === 'sm' && styles.smallLabel, { color: foreground }]}>{children}</Text>
@@ -47,13 +49,12 @@ const styles = StyleSheet.create({
   button: {
     minHeight: 48,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     paddingHorizontal: spacing[4],
     alignItems: 'center',
     justifyContent: 'center',
   },
   small: { minHeight: 36, paddingHorizontal: spacing[3], borderRadius: radius.md },
-  ghost: { paddingHorizontal: 0, alignSelf: 'flex-start' },
   label: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.2 },
   smallLabel: { fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
 });

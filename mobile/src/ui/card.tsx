@@ -4,13 +4,17 @@ import { StyleSheet, View, type ViewProps } from 'react-native';
 import { Text } from './text';
 import { radius, spacing, useTheme } from './theme';
 
-/** shadcn Card composition: Card > CardHeader (CardTitle, CardDescription) > CardContent > CardFooter. */
+/**
+ * shadcn Card composition: Card > CardHeader (CardTitle, CardDescription) > CardContent > CardFooter.
+ * A card holds information, so it is a flat muted surface with no stroke: in this app a stroke or a
+ * fill of its own means "tap me" (buttons, place cards, the Ask OX bar).
+ */
 export function Card({ style, ...props }: ViewProps) {
   const theme = useTheme();
   return (
     <View
       {...props}
-      style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }, style]}
+      style={[styles.card, { backgroundColor: theme.muted }, style]}
     />
   );
 }
@@ -41,8 +45,7 @@ export function CardFooter({ style, ...props }: ViewProps) {
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius['2xl'],
     paddingVertical: spacing[5],
     gap: spacing[4],
   },
