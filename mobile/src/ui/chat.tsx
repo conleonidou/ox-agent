@@ -56,7 +56,7 @@ export function BubbleContent({ children, inverted = false }: { children: ReactN
   return <Text style={inverted ? { color: theme.primaryForeground } : undefined}>{children}</Text>;
 }
 
-/** A centered system note or divider, e.g. a day or "OX Agent answers from this iPhone". */
+/** A centered system note or divider, e.g. a day or "OX answers from this iPhone". */
 export function Marker({ children }: { children: ReactNode }) {
   const theme = useTheme();
   return (

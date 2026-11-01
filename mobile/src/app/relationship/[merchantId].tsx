@@ -14,7 +14,6 @@ import {
   formatInterval,
   formatNumber,
   recency,
-  routineSummary,
   stateLabel,
   stateSentence,
   typeLabel,
@@ -22,20 +21,34 @@ import {
 import { useLifeGraph } from '@/state/life-graph';
 import {
   Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
+  Hero,
+  Monogram,
   Separator,
+  Stat,
+  StatRow,
   Text,
+  initial,
   haptic,
   spacing,
   useTheme,
 } from '@/ui';
 
+const DAY = 86_400_000;
+
 /**
- * A place, read top to bottom: what the agent concluded, the partner offer if any, why it thinks so,
- * and the purchases behind it (each removable). Statistics are behind "Show details".
+ * A place, read top to bottom: what OX concluded (a headline card with its numbers),
+ * the partner offer if any, why it thinks so, and the purchases behind it (each removable).
+ * Statistics are behind "Show details".
  */
 function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean }) {
   const router = useRouter();
@@ -48,61 +61,84 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
   const negative = entry.negativeEvent;
   const offer = leadMatch(entry);
   const subscribed = offer !== null && subscriptions.some((c) => c.merchantId === entry.merchant.id && c.recipientId === offer.partner.id);
+  const interval = analysis?.expectedIntervalHours ?? null;
+  const since = Math.max(0, Math.floor((r.updatedAtMillis - r.lastSeenAtMillis) / DAY));
   return (
     <View style={styles.sections}>
-      <View style={styles.intro}>
-        {sample ? <Text variant="muted">Fictional example</Text> : null}
-        <Text variant="display" accessibilityRole="header">
-          {entry.merchant.displayName}
+      <Hero>
+        <View style={styles.who}>
+          <Monogram label={initial(entry.merchant.displayName)} size={52} inverted />
+          <View style={styles.grow}>
+            {sample ? (
+              <Text variant="eyebrow" inverted>
+                Fictional example
+              </Text>
+            ) : null}
+            <Text variant="title" inverted accessibilityRole="header">
+              {entry.merchant.displayName}
+            </Text>
+          </View>
+        </View>
+        <Text variant="lead" inverted>
+          {stateSentence(r.state)}
         </Text>
-        <Text variant="heading">{stateSentence(r.state)}</Text>
-        <Text variant="muted">{`${routineSummary(explainable)} · ${formatConfidence(r.confidence)} confident`}</Text>
-      </View>
+        <StatRow>
+          <Stat inverted value={interval === null ? '—' : formatInterval(interval)} label="Usual gap" />
+          <Stat inverted value={since === 0 ? 'Today' : since === 1 ? '1 day' : `${since} days`} label="Since last" />
+          <Stat inverted value={formatConfidence(r.confidence)} label="Confident" />
+        </StatRow>
+      </Hero>
 
       {offer !== null ? (
-        <View style={styles.offer}>
-          <View style={styles.offerText}>
-            <Text variant="heading">{subscribed ? 'Subscribed to offers' : `Offers from ${offer.partner.displayName}`}</Text>
-            <Text variant="muted">{subscribed ? 'On this iPhone only. Nothing has been sent.' : 'You review the exact text first.'}</Text>
-          </View>
-          <Button
-            size="sm"
-            variant={subscribed ? 'outline' : 'default'}
-            onPress={() => router.push(`/lead/${encodeURIComponent(entry.merchant.id)}`)}>
-            {subscribed ? 'Review' : 'Subscribe'}
-          </Button>
-        </View>
+        <Card>
+          <CardHeader>
+            <CardTitle>{subscribed ? 'Subscribed to offers' : `Offers from ${offer.partner.displayName}`}</CardTitle>
+            <CardDescription>{subscribed ? 'On this iPhone only. Nothing has been sent.' : 'You review the exact text first. Nothing is sent.'}</CardDescription>
+          </CardHeader>
+          <CardFooter>
+            <Button
+              style={styles.grow}
+              variant={subscribed ? 'outline' : 'default'}
+              onPress={() => router.push(`/lead/${encodeURIComponent(entry.merchant.id)}`)}>
+              {subscribed ? 'Review subscription' : 'Subscribe'}
+            </Button>
+          </CardFooter>
+        </Card>
       ) : null}
 
-      <View style={styles.intro}>
-        <Text variant="heading" accessibilityRole="header">
-          Why
-        </Text>
-        <Text>{explanation(explainable)}</Text>
-        {negative !== null ? <Text>{`A purchase expected around ${formatDate(negative.expectedAtMillis)} was not observed.`}</Text> : null}
-        <Text variant="muted">A missing record doesn’t prove you made no purchase.</Text>
-        <Button size="sm" variant="ghost" onPress={() => setDetails((d) => !d)} accessibilityState={{ expanded: details }}>
-          {details ? 'Hide details' : 'Show details'}
-        </Button>
-        {details ? (
-          <View style={styles.details}>
-            <Text variant="muted">{`${typeLabel(r.relationshipType)} · ${stateLabel(r.state)} · evaluated ${formatDate(r.updatedAtMillis)}`}</Text>
-            <Text variant="muted">{`Purchases · 30 days: ${f.eventCount30d} · 90 days: ${f.eventCount90d} · 365 days: ${f.eventCount365d}`}</Text>
-            <Text variant="muted">{`Usual interval: ${formatInterval(analysis?.expectedIntervalHours ?? null)}`}</Text>
-            <Text variant="muted">{`Median gap: ${formatInterval(f.medianIntervalHours)} · deviation ${formatInterval(f.intervalMadHours)}`}</Text>
-            <Text variant="muted">{`Gap variance: ${analysis?.intervalVarianceHoursSquared != null ? `${formatNumber(analysis.intervalVarianceHoursSquared)} hours²` : 'Not established'}`}</Text>
-            <Text variant="muted">{`Most frequent day: ${f.dominantDayOfWeek !== null ? dayName(f.dominantDayOfWeek) : 'No dominant day'} (UTC)`}</Text>
-            <Text variant="muted">{`Regularity ${formatConfidence(f.regularityScore)} · confidence is a heuristic, not a probability`}</Text>
-            <Text variant="muted">{`First ${formatDate(r.firstSeenAtMillis)} · last ${formatDate(r.lastSeenAtMillis)} · gap ${recency(r)}`}</Text>
-          </View>
-        ) : null}
-      </View>
+      <Card>
+        <CardHeader>
+          <CardTitle>Why OX thinks so</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Text>{explanation(explainable)}</Text>
+          {negative !== null ? <Text>{`A purchase expected around ${formatDate(negative.expectedAtMillis)} was not observed.`}</Text> : null}
+          <Text variant="muted">A missing record doesn’t prove you made no purchase.</Text>
+          {details ? (
+            <View style={styles.details}>
+              <Text variant="muted">{`${typeLabel(r.relationshipType)} · ${stateLabel(r.state)} · evaluated ${formatDate(r.updatedAtMillis)}`}</Text>
+              <Text variant="muted">{`Purchases · 30 days: ${f.eventCount30d} · 90 days: ${f.eventCount90d} · 365 days: ${f.eventCount365d}`}</Text>
+              <Text variant="muted">{`Usual interval: ${formatInterval(analysis?.expectedIntervalHours ?? null)}`}</Text>
+              <Text variant="muted">{`Median gap: ${formatInterval(f.medianIntervalHours)} · deviation ${formatInterval(f.intervalMadHours)}`}</Text>
+              <Text variant="muted">{`Gap variance: ${analysis?.intervalVarianceHoursSquared != null ? `${formatNumber(analysis.intervalVarianceHoursSquared)} hours²` : 'Not established'}`}</Text>
+              <Text variant="muted">{`Most frequent day: ${f.dominantDayOfWeek !== null ? dayName(f.dominantDayOfWeek) : 'No dominant day'} (UTC)`}</Text>
+              <Text variant="muted">{`Regularity ${formatConfidence(f.regularityScore)} · confidence is a heuristic, not a probability`}</Text>
+              <Text variant="muted">{`First ${formatDate(r.firstSeenAtMillis)} · last ${formatDate(r.lastSeenAtMillis)} · gap ${recency(r)}`}</Text>
+            </View>
+          ) : null}
+        </CardContent>
+        <CardFooter>
+          <Button size="sm" variant="outline" onPress={() => setDetails((d) => !d)} accessibilityState={{ expanded: details }}>
+            {details ? 'Hide details' : 'Show details'}
+          </Button>
+        </CardFooter>
+      </Card>
 
       <View style={styles.intro}>
-        <Text variant="heading" accessibilityRole="header">
+        <Text variant="title" accessibilityRole="header">
           Purchases
         </Text>
-        <Text variant="muted">Remove any that isn’t yours and this is recalculated.</Text>
+        <Text variant="muted">Remove any that isn’t yours and OX recalculates.</Text>
       </View>
     </View>
   );
@@ -131,12 +167,12 @@ function Evidence({ entry, event }: { entry: IntelligenceEntry; event: MerchantE
       {sources.map(({ candidate }) => (
         <View key={candidate.id} style={styles.purchase}>
           <View style={styles.offerText}>
-            <Text>{formatAmount(event.amountMinor, event.currency)}</Text>
+            <Text variant="heading">{formatAmount(event.amountMinor, event.currency)}</Text>
             <Text variant="muted">{`${formatDate(event.occurredAtMillis)} · ${candidate.source === 'WALLET_SHORTCUT' ? 'Apple Pay' : candidate.source.toLowerCase().replace(/_/g, ' ')}`}</Text>
           </View>
           <Button
             size="sm"
-            variant="ghost"
+            variant="outline"
             onPress={() => confirmRemoval(candidate.id)}
             accessibilityLabel={`Not my purchase: ${formatAmount(event.amountMinor, event.currency)} on ${formatDate(event.occurredAtMillis)}`}>
             Not mine
@@ -161,7 +197,7 @@ export default function RelationshipDetail() {
           <EmptyHeader>
             <EmptyTitle>This routine is no longer in your memory</EmptyTitle>
             <EmptyDescription>
-              {error ?? 'Its supporting purchases may have been removed. Go back to see what your agent knows now.'}
+              {error ?? 'Its supporting purchases may have been removed. Go back to see what OX knows now.'}
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -190,9 +226,9 @@ export default function RelationshipDetail() {
 const styles = StyleSheet.create({
   content: { padding: spacing[5] },
   sections: { gap: spacing[6], paddingBottom: spacing[2] },
-  intro: { gap: spacing[2] },
-  confidenceRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  offer: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  intro: { gap: spacing[1] },
+  who: { flexDirection: 'row', alignItems: 'center', gap: spacing[4] },
+  grow: { flex: 1 },
   offerText: { flex: 1, gap: spacing[1] },
   details: { gap: spacing[1] },
   purchase: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[3] },

@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet } from 'react-native';
 
 import { useLifeGraph } from '@/state/life-graph';
-import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Text, spacing, useTheme } from '@/ui';
+import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Hero, Monogram, Text, spacing, useTheme } from '@/ui';
 
 /** States only what is true of this build. Update it in the same change as any behaviour it describes. */
 const SECTIONS: readonly { title: string; body: string }[] = [
   {
     title: 'On this iPhone only',
-    body: 'Your purchases, the relationships the agent derives from them and the evidence behind each conclusion are stored in a private database on this iPhone. The app contains no networking code: nothing is sent to us, merchants or anyone else.',
+    body: 'Your purchases, the relationships OX derives from them and the evidence behind each conclusion are stored in a private database on this iPhone. The app contains no networking code: nothing is sent to us, merchants or anyone else.',
   },
   {
     title: 'Not in backups',
@@ -19,8 +19,8 @@ const SECTIONS: readonly { title: string; body: string }[] = [
     body: 'Relationships, gaps and explanations come from fixed rules over your local records, never from a language model. Every conclusion lists the purchases it relies on, and deleting a purchase removes what was derived from it.',
   },
   {
-    title: 'Agent messages',
-    body: 'The agent writes to you only from fixed rules over your local memory: when a routine changes, once a week, and when you ask about a merchant by name. Each message concerns at most one merchant and is deleted with the purchases it relies on.',
+    title: 'Messages from OX',
+    body: 'OX writes to you only from fixed rules over your local memory: when a routine changes, once a week, and when you ask about a merchant by name. Each message concerns at most one merchant and is deleted with the purchases it relies on.',
   },
   {
     title: 'Sample data',
@@ -32,7 +32,7 @@ const SECTIONS: readonly { title: string; body: string }[] = [
   },
 ];
 
-function AgentNotifications() {
+function OxNotifications() {
   const { notifications, setNotifications } = useLifeGraph();
   const [busy, setBusy] = useState(false);
   const denied = notifications.authorization === 'denied';
@@ -47,12 +47,12 @@ function AgentNotifications() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Agent notifications</CardTitle>
+        <CardTitle>Notifications from OX</CardTitle>
         <CardDescription>{notifications.enabled ? (denied ? 'On, but blocked in iPhone Settings' : 'On') : 'Off'}</CardDescription>
       </CardHeader>
       <CardContent>
         <CardDescription>
-          When on, the agent’s messages appear as notifications posted by this iPhone itself, never through a push service or server, and you can reply from the notification. What the lock screen shows follows Settings › Notifications › Show Previews; choose When Unlocked or Never to hide message text.
+          When on, OX’s messages appear as notifications posted by this iPhone itself, never through a push service or server, and you can reply from the notification. What the lock screen shows follows Settings › Notifications › Show Previews; choose When Unlocked or Never to hide message text.
         </CardDescription>
       </CardContent>
       <CardFooter>
@@ -77,13 +77,20 @@ export default function PrivacyCenter() {
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.content}>
-      <View style={styles.intro}>
-        <Text variant="muted">How OX Agent handles your information in this version.</Text>
-      </View>
-      <AgentNotifications />
-      {SECTIONS.map((s) => (
+      <Hero>
+        <Monogram label="OX" size={44} inverted />
+        <Text variant="title" inverted accessibilityRole="header">
+          Nothing leaves this iPhone
+        </Text>
+        <Text variant="muted" inverted>
+          How OX handles your information in this version.
+        </Text>
+      </Hero>
+      <OxNotifications />
+      {SECTIONS.map((s, i) => (
         <Card key={s.title}>
           <CardHeader>
+            <Text variant="eyebrow">{String(i + 1).padStart(2, '0')}</Text>
             <CardTitle>{s.title}</CardTitle>
           </CardHeader>
           <CardContent>
@@ -97,5 +104,4 @@ export default function PrivacyCenter() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing[5], gap: spacing[4] },
-  intro: { gap: spacing[2] },
 });

@@ -8,16 +8,18 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
-  Badge,
   Button,
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
+  Hero,
   Input,
+  Monogram,
   Text,
   haptic,
+  initial,
   spacing,
   useTheme,
 } from '@/ui';
@@ -65,11 +67,20 @@ export default function LeadReviewSheet() {
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
-      <View style={styles.intro}>
-        {partner.demo ? <Badge variant="secondary">Fictional partner</Badge> : null}
-        <Text variant="title">{`Offers from ${partner.displayName}`}</Text>
-        <Text variant="muted">{match.reason}</Text>
-      </View>
+      <Hero>
+        <View style={styles.intro}>
+          <Monogram label={initial(partner.displayName)} size={44} inverted />
+          {partner.demo ? (
+            <Text variant="eyebrow" inverted>
+              Fictional partner
+            </Text>
+          ) : null}
+        </View>
+        <Text variant="title" inverted>{`Offers from ${partner.displayName}`}</Text>
+        <Text variant="muted" inverted>
+          {match.reason}
+        </Text>
+      </Hero>
 
       <Card>
         <CardHeader>
@@ -130,7 +141,7 @@ export default function LeadReviewSheet() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing[5], gap: spacing[5] },
-  intro: { gap: spacing[2], alignItems: 'flex-start' },
+  intro: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   summary: { minHeight: 96, textAlignVertical: 'top' },
   actions: { gap: spacing[3] },
 });

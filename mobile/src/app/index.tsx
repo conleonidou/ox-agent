@@ -1,6 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Briefing } from '@/components/briefing';
 import { NewPlacesCard } from '@/components/memory-progress';
@@ -8,7 +9,7 @@ import { LEAD_MIN_PURCHASES_365D } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
 import { formatInterval, stateSentence } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
-import { Button, PressableScale, Separator, Text, spacing, useTheme } from '@/ui';
+import { Button, Monogram, PressableScale, Text, initial, radius, spacing, useTheme } from '@/ui';
 
 /** One line per place: the conclusion in everyday words, and its rhythm once one is learned. */
 function placeLine(entry: IntelligenceEntry): string {
@@ -21,49 +22,53 @@ function placeLine(entry: IntelligenceEntry): string {
 }
 
 /**
- * A place is a name and one line. Details, evidence and corrections live on the place itself, one
- * tap away. The only extra action on a row is Subscribe, where a partner offer applies.
+ * A place is a stroked card: its letter, name and one line. Details,
+ * evidence and corrections live on the place itself. The only extra action is Subscribe, where a
+ * partner offer applies.
  */
-function PlaceRow({ entry }: { entry: IntelligenceEntry }) {
+function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
+  const theme = useTheme();
   const router = useRouter();
   const { subscriptions, leadMatch } = useLifeGraph();
   const offer = leadMatch(entry);
   const subscribed = subscriptions.some((c) => c.merchantId === entry.merchant.id);
   const line = subscribed ? `${placeLine(entry)} · subscribed` : placeLine(entry);
   return (
-    <View style={styles.row}>
-      <View style={styles.rowFill}>
-        <PressableScale
-          style={styles.rowMain}
-          accessibilityRole="button"
-          accessibilityLabel={`${entry.merchant.displayName}. ${line}`}
-          accessibilityHint="Opens this place"
-          onPress={() => router.push(`/relationship/${encodeURIComponent(entry.merchant.id)}`)}>
-          <Text variant="heading">{entry.merchant.displayName}</Text>
+    <PressableScale
+      style={[styles.card, { borderColor: theme.ring, backgroundColor: theme.card }]}
+      accessibilityRole="button"
+      accessibilityLabel={`${entry.merchant.displayName}. ${line}`}
+      accessibilityHint="Opens this place"
+      onPress={() => router.push(`/relationship/${encodeURIComponent(entry.merchant.id)}`)}>
+      <View style={styles.cardTop}>
+        <Monogram label={initial(entry.merchant.displayName)} />
+        <View style={styles.cardText}>
+          <Text variant="heading" numberOfLines={1}>
+            {entry.merchant.displayName}
+          </Text>
           <Text variant="muted" numberOfLines={2}>
             {line}
           </Text>
-        </PressableScale>
+        </View>
+        <Text variant="heading" style={{ color: theme.mutedForeground }} accessibilityElementsHidden importantForAccessibility="no">
+          ›
+        </Text>
       </View>
       {offer !== null && !subscribed ? (
         <Button
           size="sm"
           onPress={() => router.push(`/lead/${encodeURIComponent(entry.merchant.id)}`)}
           accessibilityHint="Review the exact text first; nothing is sent">
-          Subscribe
+          {`Subscribe to ${offer.partner.displayName}`}
         </Button>
-      ) : (
-        <Text variant="muted" accessibilityElementsHidden importantForAccessibility="no">
-          ›
-        </Text>
-      )}
-    </View>
+      ) : null}
+    </PressableScale>
   );
 }
 
 /**
- * Home, kept deliberately quiet: what the agent says now, anything that needs a yes or no, then one
- * plain list of places (routines first, then places still being learned).
+ * Home: what OX says now over what it knows, anything that needs a yes or no, then the places
+ * (routines first, then places still being learned). Asking OX is always one tap away at the bottom.
  */
 function Header() {
   const router = useRouter();
@@ -74,7 +79,7 @@ function Header() {
       {mode === 'sample' ? (
         <View style={styles.sampleBar}>
           <Text variant="muted">Fictional example</Text>
-          <Button size="sm" variant="ghost" onPress={showPersonal}>
+          <Button size="sm" variant="outline" onPress={showPersonal}>
             Back to my memory
           </Button>
         </View>
@@ -93,11 +98,11 @@ function Header() {
         </View>
       ) : nothingYet && mode === 'personal' ? (
         <View style={styles.message}>
-          <Text variant="heading">Start with Apple Pay</Text>
+          <Text variant="title">Start with Apple Pay</Text>
           <Text variant="muted">Your places appear here after a few purchases. Nothing leaves this iPhone.</Text>
           <Button onPress={() => router.push('/wallet-setup')}>Set up Apple Pay recording</Button>
-          <Button variant="ghost" onPress={exploreSample} style={styles.start}>
-            Or explore a fictional example
+          <Button variant="outline" onPress={exploreSample}>
+            Explore a fictional example
           </Button>
         </View>
       ) : entries.length > 0 ? (
@@ -115,45 +120,106 @@ function Footer() {
   if (mode !== 'personal' || entries.length === 0) return null;
   return (
     <View style={styles.footer}>
-      <Button size="sm" variant="ghost" onPress={() => router.push('/wallet-setup')}>
+      <Button size="sm" variant="outline" onPress={() => router.push('/wallet-setup')}>
         Apple Pay recording
       </Button>
-      <Button size="sm" variant="ghost" onPress={exploreSample}>
+      <Button size="sm" variant="outline" onPress={exploreSample}>
         Fictional example
       </Button>
     </View>
   );
 }
 
+/** Always at the bottom of home: one tap opens the conversation with the keyboard up. */
+function AskBar() {
+  const theme = useTheme();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.dock, { paddingBottom: Math.max(insets.bottom, spacing[3]), backgroundColor: theme.background, borderColor: theme.border }]}>
+      <PressableScale
+        style={[styles.ask, { borderColor: theme.ring, backgroundColor: theme.card, shadowColor: theme.foreground }]}
+        accessibilityRole="button"
+        accessibilityLabel="Ask OX"
+        accessibilityHint="Opens the conversation"
+        onPress={() => router.push({ pathname: '/chat', params: { focus: '1' } })}>
+        <Monogram label="OX" size={32} />
+        <Text variant="muted" style={styles.askText}>
+          Ask OX about a place
+        </Text>
+        <View style={[styles.send, { backgroundColor: theme.primary }]}>
+          <Text style={[styles.arrow, { color: theme.primaryForeground }]}>↑</Text>
+        </View>
+      </PressableScale>
+    </View>
+  );
+}
+
 export default function Home() {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { entries } = useLifeGraph();
   const places = [...entries].sort(
     (a, b) => Number(a.relationship.relationshipType !== 'REGULAR') - Number(b.relationship.relationshipType !== 'REGULAR'),
   );
   return (
-    <FlashList
-      contentInsetAdjustmentBehavior="automatic"
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-      data={places}
-      keyExtractor={(entry) => entry.merchant.id}
-      ListHeaderComponent={Header}
-      ListFooterComponent={Footer}
-      ItemSeparatorComponent={Separator}
-      renderItem={({ item }) => <PlaceRow entry={item} />}
-    />
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      <FlashList
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ padding: spacing[5], paddingBottom: ASK_HEIGHT + insets.bottom + spacing[6] }}
+        data={places}
+        keyExtractor={(entry) => entry.merchant.id}
+        ListHeaderComponent={Header}
+        ListFooterComponent={Footer}
+        ItemSeparatorComponent={Gap}
+        renderItem={({ item }) => <PlaceCard entry={item} />}
+      />
+      <AskBar />
+    </View>
   );
 }
 
+function Gap() {
+  return <View style={styles.gap} />;
+}
+
+const ASK_HEIGHT = 56;
 const styles = StyleSheet.create({
-  content: { padding: spacing[5] },
-  header: { gap: spacing[6], paddingBottom: spacing[2] },
+  screen: { flex: 1 },
+  header: { gap: spacing[6], paddingBottom: spacing[4] },
   sampleBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   message: { gap: spacing[3] },
   start: { alignSelf: 'flex-start' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[4] },
-  rowFill: { flex: 1 },
-  rowMain: { gap: spacing[1] },
-  footer: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: spacing[6] },
+  card: { borderWidth: 1, borderRadius: radius['2xl'], padding: spacing[4], gap: spacing[3] },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  cardText: { flex: 1, gap: 2 },
+  gap: { height: spacing[3] },
+  footer: { flexDirection: 'row', gap: spacing[3], paddingTop: spacing[6] },
+  dock: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[3],
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  ask: {
+    minHeight: ASK_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[3],
+    borderWidth: 1,
+    borderRadius: ASK_HEIGHT / 2,
+    paddingLeft: spacing[3],
+    paddingRight: spacing[2],
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  askText: { flex: 1, fontSize: 17 },
+  send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  arrow: { fontSize: 20, lineHeight: 22, fontWeight: '700' },
 });

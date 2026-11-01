@@ -76,7 +76,7 @@ final class AgentNotificationCenter: NSObject, UNUserNotificationCenterDelegate 
       identifier: Self.category,
       actions: [reply],
       intentIdentifiers: [],
-      hiddenPreviewsBodyPlaceholder: "New message from OX Agent",
+      hiddenPreviewsBodyPlaceholder: "New message from OX",
       options: [.hiddenPreviewsShowTitle]
     )
     center.setNotificationCategories([category])

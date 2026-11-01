@@ -13,6 +13,8 @@ export type ColorTokens = {
   cardForeground: string;
   primary: string;
   primaryForeground: string;
+  /** Secondary text on a primary (inverted) surface, such as the headline card. */
+  primaryMuted: string;
   secondary: string;
   secondaryForeground: string;
   muted: string;
@@ -33,6 +35,7 @@ export const light: ColorTokens = {
   cardForeground: '#0A0A0A',
   primary: '#171717',
   primaryForeground: '#FAFAFA',
+  primaryMuted: '#A3A3A3',
   secondary: '#F5F5F5',
   secondaryForeground: '#171717',
   muted: '#F5F5F5',
@@ -52,6 +55,7 @@ export const dark: ColorTokens = {
   cardForeground: '#FAFAFA',
   primary: '#E5E5E5',
   primaryForeground: '#171717',
+  primaryMuted: '#525252',
   secondary: '#262626',
   secondaryForeground: '#FAFAFA',
   muted: '#262626',
@@ -65,7 +69,7 @@ export const dark: ColorTokens = {
 };
 
 /** shadcn radius scale (base 0.625rem = 10pt). */
-export const radius = { sm: 6, md: 8, lg: 10, xl: 14 } as const;
+export const radius = { sm: 6, md: 8, lg: 10, xl: 14, '2xl': 20 } as const;
 
 export const spacing = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32 } as const;
 
