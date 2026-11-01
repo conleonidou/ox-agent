@@ -463,7 +463,9 @@ class PrivacyGateTest {
     fun consentForOnePurposeDoesNotChangeOtherDecisions() {
         val consent = exactConsent()
         for (request in requests()) {
-            if (request.purpose == MERCHANT_DELIVERY) continue
+            // A deletion request is bound to the delivery receipt by design (see the deletion
+            // test).
+            if (request.purpose == MERCHANT_DELIVERY || request.purpose == DATA_DELETION) continue
             assertEquals(
                 request.toString(),
                 allProtocols.evaluate(request),
@@ -519,5 +521,58 @@ class PrivacyGateTest {
         assertThrows(IllegalArgumentException::class.java) {
             DeterministicPrivacyGate(clock, maxConsentAge = Duration.ofSeconds(-1))
         }
+    }
+
+    @Test
+    fun deletionRequestsNeedAnEarlierDeliveryButNeitherFreshConsentNorATap() {
+        fun request(
+            consent: EgressConsent?,
+            campaign: String? = null,
+            digest: String? = this.digest,
+        ) =
+            EgressRequest(
+                DATA_DELETION,
+                MERCHANT,
+                DELETION_REQUEST,
+                campaign,
+                false,
+                digest,
+                consent,
+            )
+        // Days old and already withdrawn: deletion still reaches the recipient.
+        val delivered =
+            exactConsent(grantedAt = now.minus(Duration.ofDays(30))).copy(revokedAt = now)
+        assertEquals(Allow(DELETION_OF_DELIVERED_DATA), allProtocols.evaluate(request(delivered)))
+        assertEquals(Deny(PROTOCOL_NOT_ENABLED), production.evaluate(request(delivered)))
+        assertEquals(Deny(PRIOR_DELIVERY_REQUIRED), allProtocols.evaluate(request(null)))
+        val preview =
+            delivered.copy(
+                scope = ConsentScope.LOCAL_PREVIEW,
+                purpose = LOCAL_PREVIEW,
+                destination = LOCAL_ONLY,
+            )
+        assertEquals(Deny(PRIOR_DELIVERY_REQUIRED), allProtocols.evaluate(request(preview)))
+        assertEquals(
+            Deny(CONSENT_MISMATCH),
+            allProtocols.evaluate(request(delivered, "campaign-1")),
+        )
+        assertEquals(
+            Deny(INVALID_PAYLOAD_DIGEST),
+            allProtocols.evaluate(request(delivered, digest = null)),
+        )
+        assertEquals(
+            Deny(UNSUPPORTED_COMBINATION),
+            allProtocols.evaluate(
+                EgressRequest(
+                    DATA_DELETION,
+                    CAMPAIGN_SERVICE,
+                    DELETION_REQUEST,
+                    null,
+                    true,
+                    digest,
+                    delivered,
+                )
+            ),
+        )
     }
 }

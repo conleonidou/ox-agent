@@ -70,7 +70,29 @@ public class DeterministicPrivacyGate(
                     !request.userInitiated -> Deny(USER_ACTION_REQUIRED)
                     else -> Allow(MINIMAL_EXPLANATION_FACTS)
                 }
+            EgressProtocol.DELETION_REQUEST_V1 -> deletionRequest(request)
         }
+    }
+
+    /**
+     * A deletion request needs the exact-delivery receipt of the lead it withdraws, for the same
+     * recipient class and campaign. It never needs fresh consent or a tap: withdrawing, and
+     * deletion propagating from removed evidence, must always be able to reach a recipient that
+     * received data.
+     */
+    private fun deletionRequest(request: EgressRequest): EgressDecision {
+        if (request.payloadDigest == null) return Deny(INVALID_PAYLOAD_DIGEST)
+        val consent = request.consent ?: return Deny(PRIOR_DELIVERY_REQUIRED)
+        if (consent.scope != ConsentScope.EXACT_DELIVERY) return Deny(PRIOR_DELIVERY_REQUIRED)
+        if (
+            consent.purpose != MERCHANT_DELIVERY ||
+                consent.destination != request.destination ||
+                consent.payloadClass != REVIEWED_SUMMARY ||
+                consent.campaignId != request.campaignId
+        ) {
+            return Deny(CONSENT_MISMATCH)
+        }
+        return Allow(DELETION_OF_DELIVERED_DATA)
     }
 
     private fun reviewedDelivery(request: EgressRequest): EgressDecision {
@@ -114,6 +136,7 @@ public class DeterministicPrivacyGate(
             Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, EXPLANATION_FACTS),
             Triple(RELATIONSHIP_EXPLANATION, MODEL_PROVIDER, QUESTION_WITH_FACTS) ->
                 EgressProtocol.LOCAL_MODEL_EXPLANATION_V1
+            Triple(DATA_DELETION, MERCHANT, DELETION_REQUEST) -> EgressProtocol.DELETION_REQUEST_V1
             else -> null
         }
 

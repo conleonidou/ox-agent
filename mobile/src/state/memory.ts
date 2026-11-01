@@ -14,6 +14,7 @@ import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository
 import { SAMPLE_EVALUATED_AT } from '@/data/sample';
 import type { Sql } from '@/data/sql';
 import { notificationPoster, OxNotifications, type Memory } from '@/platform/notifications';
+import { verifiedCatalog } from '@/platform/catalog';
 import { deviceCipher } from '@/platform/cipher';
 import { deviceModel } from '@/platform/model';
 import { OxIntents } from '@/platform/wallet';
@@ -159,7 +160,7 @@ export const leads = (memory: Memory) =>
 
 /** The subscription offer for an entry, if its merchant is a partner and the evidence qualifies. */
 export function leadMatchFor(memory: Memory, entry: IntelligenceEntry): LeadMatch | null {
-  for (const partner of partnersFor(memory === 'sample')) {
+  for (const partner of partnersFor(memory === 'sample', entry, verifiedCatalog())) {
     const match = matchLead(entry, partner, memory === 'sample');
     if (match !== null) return match;
   }
