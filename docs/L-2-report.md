@@ -131,6 +131,6 @@ HPKE needs iOS 17 or later. On iOS 16 the module throws rather than sending anyt
 - **L-3:** the relay service, in its own repository.
 - **L-4:** `ox-transport`, the delivery states, and the delivery review screen that turns a subscription into a fresh `EXACT_DELIVERY` approval.
 - **Owner:**
-  - run `node scripts/partner_catalog.mjs keygen <path outside the repo>` once and pin the printed key;
+  - ~~run `node scripts/partner_catalog.mjs keygen` and pin the printed key~~ done on 1 November 2026 (`CATALOG_PUBLIC_KEY` in `mobile/src/platform/catalog.ts`);
   - sign the first real partner's catalog entry once D7 is settled.
 - **Archive:** the campaign evaluation port is the last that needs the Kotlin reference; after it, Android can be archived.
