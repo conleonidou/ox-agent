@@ -148,7 +148,8 @@ Notes:
 | **RN-3b** | `ox-storage` Swift module: the Life Graph lives in `Application Support/LifeGraph`, excluded from iCloud and device backups | Verified on device before RN-6 brings real purchases |
 | **RN-4** | UI: timeline, relationship detail with explanations, sample mode, Privacy Center | Sample visible on the owner's iPhone |
 | **RN-5** | Agent: composer, conversation, chat screen, local notifications with inline reply | The PR-014 and PR-016 behaviors reproduced |
-| **RN-6** | `ox-wallet-intent` App Intent, Wallet automation setup, `WALLET_SHORTCUT` validator | A real Apple Pay purchase becomes an observation |
+| **RN-6** | Apple Pay App Intent and Wallet automation setup, `WALLET_SHORTCUT` validator, new-merchant confirmation, "Building your memory" card | A real Apple Pay purchase becomes an observation |
+| **RN-6b** | Bank text alerts through a Shortcuts message automation; the on-device model proposes, deterministic rules validate (owner decision, 1 November 2026); needs RN-7 and redacted sample texts | A real bank text becomes a validated observation |
 | **RN-7** | `ox-foundation-models` module behind `ModelRouter`, gated and validated | Summaries and answers from the on-device model; fallback without it |
 | Later | Campaign DSL port, lead preview with `ox-crypto` (CryptoKit AES-GCM, Keychain key) for lead-consent ciphertext, React Native Android build if wanted | Each separately approved |
 

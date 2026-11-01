@@ -1,11 +1,14 @@
 import { AgentConversation, AgentNotifications } from '@/core/agent';
+import { validateWalletPurchase } from '@/core/transactions/wallet';
 import type { Clock } from '@/core/time';
 import { fixedClock } from '@/core/time';
 import { openDeviceLifeGraph } from '@/data/expo-sqlite';
+import { PurchaseRecorder } from '@/data/purchases';
 import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository } from '@/data/repositories';
 import { SAMPLE_EVALUATED_AT } from '@/data/sample';
 import type { Sql } from '@/data/sql';
 import { notificationPoster, OxNotifications, type Memory } from '@/platform/notifications';
+import { OxIntents } from '@/platform/wallet';
 
 /**
  * Which memory the app is showing. The Coffee Lab sample lives in its own database file, so viewing
@@ -64,10 +67,32 @@ export function agent(memory: Memory): Agent {
  * any nudge or digest that became due. Deterministic and idempotent, so it also runs on launch.
  */
 export async function dailyCheck(): Promise<void> {
+  ingestWallet();
   new HabitRecomputation(store('personal'), systemClock).recomputeAll();
   const { conversation, notifications } = agent('personal');
   conversation.refresh();
   await notifications.postPending();
+}
+
+export const recorder = () => new PurchaseRecorder(store('personal'), systemClock);
+
+/**
+ * Records the Apple Pay purchases the App Intent queued, into personal memory only. Each one is
+ * validated by the deterministic core; recorded, held for review or rejected, it then leaves the
+ * inbox. A purchase that fails to store stays queued and is retried on the next trigger.
+ */
+export function ingestWallet(): void {
+  const done: string[] = [];
+  for (const p of OxIntents.pendingPurchases()) {
+    try {
+      const result = validateWalletPurchase({ merchant: p.merchant, amount: p.amount, receivedAtMillis: p.receivedAt });
+      if (result.kind === 'purchase') recorder().recordWallet(p.id, result.value);
+      done.push(p.id);
+    } catch {
+      // Kept for the next trigger.
+    }
+  }
+  if (done.length > 0) OxIntents.removePurchases(done);
 }
 
 const memoryOf = (value: string): Memory => (value === 'sample' ? 'sample' : 'personal');

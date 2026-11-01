@@ -30,7 +30,7 @@ FORBIDDEN_CODE = {
     "new Function(": re.compile(r"\bnew\s+Function\s*\("),
     "expo-updates import": re.compile(r"['\"]expo-updates['\"]"),
 }
-SOURCE_DIRS = ["src", "modules"]
+SOURCE_DIRS = ["src", "modules", "intents"]
 SOURCE_SUFFIXES = {".ts", ".tsx", ".js", ".jsx", ".swift", ".m", ".mm"}
 
 package = json.loads((mobile / "package.json").read_text())

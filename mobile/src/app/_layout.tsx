@@ -20,6 +20,7 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ title: 'OX Agent' }} />
         <Stack.Screen name="relationship/[merchantId]" options={{ title: '', headerLargeTitle: false, headerBackTitle: 'Memory' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy Center' }} />
+        <Stack.Screen name="wallet-setup" options={{ title: 'Apple Pay recording', headerLargeTitle: false, headerBackTitle: 'Memory' }} />
         <Stack.Screen name="chat" options={{ title: 'OX Agent', headerLargeTitle: false, headerTransparent: false, headerBackTitle: 'Memory' }} />
       </Stack>
     </LifeGraphProvider>
