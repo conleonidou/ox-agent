@@ -61,7 +61,8 @@ mobile/                              Expo app (TypeScript strict, development bu
   modules/
     ox-wallet-intent/                Swift: App Intent "Record Apple Pay purchase" → app storage
     ox-foundation-models/            Swift: LanguageModelSession, on-device only → TextModel
-    ox-crypto/                       Swift: CryptoKit AES-GCM + Keychain key (SummaryCipher)
+    ox-storage/                      Swift: Life Graph directory, excluded from backup
+    ox-crypto/                       Swift: CryptoKit AES-GCM + Keychain key (SummaryCipher), with the lead preview
   test/golden/                       JSON fixtures exported from the Kotlin reference
 ```
 
@@ -72,7 +73,7 @@ Rules:
 - **Storage.**
   - **SQLite via `expo-sqlite`.** The schema mirrors Room v5: observations with tombstones, merchants and aliases, events, relationships and features, derived records, provenance edges with cascading delete, negative events, lead consents, egress audit and agent messages.
   - **Migrations** are explicit and versioned, with no destructive fallback.
-  - **The file** gets Data Protection `completeUntilFirstUserAuthentication` and is excluded from iCloud backup.
+  - **The file** lives in `Application Support/LifeGraph` (never purged by iOS), gets Data Protection `completeUntilFirstUserAuthentication` and is excluded from iCloud and device backups (`ox-storage`).
 - **Navigation and UI** follow the `vercel-react-native-skills` guidance:
   - native stack and tabs (`expo-router`);
   - FlashList for every list;
@@ -143,12 +144,12 @@ Notes:
 | **RN-1** | Pure core: model, injected clock and IDs, **Privacy Gate** with exhaustive matrix and golden parity | Every Kotlin gate decision reproduced |
 | **RN-2** | Merchant normalization and resolver, relationship and negative-event engines, Coffee Lab fixture | Golden parity for features, states and negative events |
 | **RN-3** | SQLite storage: schema, migrations, provenance, cascading deletion, audit | Repository contract tests ported and passing; Room-recorded operation log reproduced |
-| **RN-3b** | Native storage module: exclude the Life Graph file from iCloud backup; `ox-crypto` (CryptoKit AES-GCM, Keychain key) for lead-consent ciphertext | Verified on device; must land before RN-6 brings real purchases |
+| **RN-3b** | `ox-storage` Swift module: the Life Graph lives in `Application Support/LifeGraph`, excluded from iCloud and device backups | Verified on device before RN-6 brings real purchases |
 | **RN-4** | UI: timeline, relationship detail with explanations, sample mode, Privacy Center | Sample visible on the owner's iPhone |
 | **RN-5** | Agent: composer, conversation, chat screen, local notifications with inline reply | The PR-014 and PR-016 behaviors reproduced |
 | **RN-6** | `ox-wallet-intent` App Intent, Wallet automation setup, `WALLET_SHORTCUT` validator | A real Apple Pay purchase becomes an observation |
 | **RN-7** | `ox-foundation-models` module behind `ModelRouter`, gated and validated | Summaries and answers from the on-device model; fallback without it |
-| Later | Campaign DSL port, lead preview, React Native Android build if wanted | Each separately approved |
+| Later | Campaign DSL port, lead preview with `ox-crypto` (CryptoKit AES-GCM, Keychain key) for lead-consent ciphertext, React Native Android build if wanted | Each separately approved |
 
 ## 9. Decisions still needed from the owner
 

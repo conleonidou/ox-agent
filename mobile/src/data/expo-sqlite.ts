@@ -1,13 +1,17 @@
 import { openDatabaseSync } from 'expo-sqlite';
+import OxStorage from '../../modules/ox-storage';
 import { openLifeGraph } from './schema';
 import type { Sql, SqlDriver, SqlRow, SqlValue } from './sql';
 
 /**
- * Opens the on-device Life Graph. The file lives in the app's private container (protected by iOS
- * Data Protection and excluded from other apps); it never leaves the device.
+ * Opens the on-device Life Graph in the app's private Application Support/LifeGraph directory,
+ * which ox-storage excludes from iCloud and device backups (the database, WAL and journal files
+ * inherit the exclusion). It is protected by iOS Data Protection and never leaves the device.
  */
 export function openDeviceLifeGraph(name = 'personal-life-graph.db'): Sql {
-  const db = openDatabaseSync(name);
+  const directory = OxStorage.lifeGraphDirectory();
+  if (!OxStorage.isExcludedFromBackup(directory)) throw new Error('Life Graph directory is not excluded from backup');
+  const db = openDatabaseSync(name, undefined, directory);
   const driver: SqlDriver = {
     exec: (sql) => db.execSync(sql),
     run: (sql, params = []) => ({ changes: db.runSync(sql, params as SqlValue[]).changes }),
