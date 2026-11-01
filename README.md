@@ -64,9 +64,10 @@ Delivery follows the slices in the [iOS architecture plan](docs/ios-architecture
 | [L-1](docs/L-1-report.md) | Local merchant subscriptions: review the exact text, opt in, encrypted on the phone; nothing is sent |
 | [RN-7](docs/RN-7-report.md) | OX's on-device model answers from deterministic facts, and reads bank text messages; every output is validated |
 | [L-2](docs/L-2-report.md) | `lead.v1` payload and digest, deletion requests in the Privacy Gate, signed partner catalog, HPKE sealing; still nothing is sent |
+| [Campaigns](docs/campaign-port-report.md) | Campaign DSL, strict decoder and evaluator in TypeScript, with golden parity (498 decoder verdicts, 2,288 evaluations) |
 
 **Next:**
-- **Campaign evaluation port.** The last piece that needs the Kotlin reference; after it, the Android app is archived.
+- **Archive the Android reference.** Every ported component now has golden parity: tag `android-mvp-final` and remove the Kotlin app from `main`.
 - **L-3 and L-4, lead delivery.** The relay and the single transport module from the approved [lead delivery plan](docs/lead-delivery-plan.md); real delivery also waits for a pilot merchant.
 
 ## Repository layout
