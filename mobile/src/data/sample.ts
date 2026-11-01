@@ -7,7 +7,7 @@ import type { Sql } from './sql';
  * The fictional Coffee Lab sample (Kotlin benchmark fixture coffee-lab-weekly-v1): eight weekly
  * purchases from 2 January to 20 February 2026, evaluated on 27 March 2026, when the routine has
  * lapsed. It is loaded only into the separate sample store, never into personal memory, and is
- * idempotent: loading again changes nothing.
+ * idempotent: loading again changes nothing, and never restores a purchase the user removed.
  */
 export const SAMPLE_ID = 'coffee-lab-weekly-v1';
 export const SAMPLE_EVALUATED_AT = Date.parse('2026-03-27T08:00:00Z');
@@ -41,6 +41,8 @@ export function loadCoffeeLabSample(sql: Sql): void {
     for (let i = 0; i < 8; i++) {
       const occurredAtMillis = FIRST_PURCHASE + i * WEEK_MS;
       const observationId = `sample:${SAMPLE_ID}:txn-00${i + 1}`;
+      // A purchase the user removed ("Not my purchase") stays removed: deletion is never undone by reloading.
+      if (sql.get<{ id: string }>('SELECT id FROM observations WHERE id = ? AND deletedAt IS NOT NULL', observationId)) continue;
       observations.ingest({
         id: observationId,
         source: 'SYNTHETIC',

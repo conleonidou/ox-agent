@@ -1,7 +1,8 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardStickyView, useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MAX_QUESTION, type AgentMessage } from '@/core/agent';
@@ -24,6 +25,7 @@ import {
   MessageFooter,
   MessageHeader,
   Text,
+  haptic,
   spacing,
   useTheme,
 } from '@/ui';
@@ -119,10 +121,11 @@ export default function Chat() {
   // A question handed over from a card is prefilled, never sent on the user's behalf.
   const [draft, setDraft] = useState(typeof q === 'string' ? q.slice(0, MAX_QUESTION) : '');
   const [failed, setFailed] = useState(false);
-  // KeyboardAvoidingView measures within its parent; offset it by where the screen starts (below the header).
-  const root = useRef<ComponentRef<typeof View>>(null);
   const list = useRef<FlashListRef<Row>>(null);
-  const [top, setTop] = useState(0);
+  // Once per keyboard change (not per frame): reserve the space the sticky composer moves into, so the
+  // list's end stays above it; maintainVisibleContentPosition keeps the newest message in view.
+  const keyboard = useKeyboardState((k) => (k.isVisible ? k.height : 0));
+  const lift = keyboard > 0 ? keyboard - insets.bottom + spacing[3] : 0;
 
   // Opening the chat appends anything that became due, like the Android conversation screen.
   useEffect(() => {
@@ -134,19 +137,23 @@ export default function Chat() {
     void list.current?.scrollToEnd({ animated: true });
   }, [messages.length]);
 
+  // One haptic per send, on the same frame the message appears; never the only feedback.
   const send = (text: string) => {
     if (text.trim().length === 0) return;
     const ok = ask(text);
     setFailed(!ok);
-    if (ok) setDraft('');
+    if (ok) {
+      haptic.commit();
+      setDraft('');
+    }
   };
 
   // Suggestions name only places the agent knows, so every suggestion gets a grounded answer.
   const suggestions = entries.slice(0, 3).map((e) => `How am I doing with ${e.merchant.displayName}?`);
 
   return (
-    <View ref={root} style={styles.screen} onLayout={() => root.current?.measureInWindow((_x, y) => setTop(y))}>
-      <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={top} style={[styles.screen, { backgroundColor: theme.background }]}>
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+            <View style={[styles.screen, { paddingBottom: lift }]}>
         <FlashList
           ref={list}
           contentInsetAdjustmentBehavior="automatic"
@@ -160,6 +167,9 @@ export default function Chat() {
           ItemSeparatorComponent={Gap}
           renderItem={({ item }) => (item.kind === 'day' ? <Marker>{item.label}</Marker> : <ChatMessage message={item.message} />)}
         />
+      </View>
+      {/* The composer rides the keyboard's real position, frame by frame, so it never lags or leads it. */}
+      <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom - spacing[3] }}>
         <View style={[styles.composer, { borderColor: theme.border, paddingBottom: Math.max(insets.bottom, spacing[3]) }]}>
           {suggestions.length > 0 && draft.length === 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestions} keyboardShouldPersistTaps="handled">
@@ -186,7 +196,7 @@ export default function Chat() {
             </Button>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardStickyView>
     </View>
   );
 }

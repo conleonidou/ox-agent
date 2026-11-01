@@ -1,8 +1,9 @@
 import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { MemoryProgressCard } from '@/components/memory-progress';
+import { Briefing } from '@/components/briefing';
+import { LearningCard, NewPlacesCard } from '@/components/memory-progress';
 import type { IntelligenceEntry } from '@/core/model';
 import { confidenceLabel, formatConfidence, formatDate, routineSummary, stateLabel, stateSentence } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
@@ -24,6 +25,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  PressableScale,
   Progress,
   Text,
   spacing,
@@ -43,12 +45,12 @@ function RelationshipCard({ entry }: { entry: IntelligenceEntry }) {
   const ask = () => router.push({ pathname: '/chat', params: { q: `How am I doing with ${entry.merchant.displayName}?` } });
   return (
     <Card>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityLabel={`${entry.merchant.displayName}: ${stateSentence(r.state)}`}
         accessibilityHint="Shows why the agent reached this conclusion"
         onPress={open}
-        style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}>
+        style={styles.cardBody}>
         <CardHeader style={styles.cardHeader}>
           <View style={styles.titleRow}>
             <CardTitle>{entry.merchant.displayName}</CardTitle>
@@ -67,7 +69,7 @@ function RelationshipCard({ entry }: { entry: IntelligenceEntry }) {
             <Text variant="muted">{`Expected around ${formatDate(entry.negativeEvent.expectedAtMillis)}, not observed`}</Text>
           ) : null}
         </CardContent>
-      </Pressable>
+      </PressableScale>
       <CardFooter style={styles.cardFooter}>
         <Button size="sm" variant="secondary" onPress={open} accessibilityHint="Shows the evidence and lets you correct it">
           Why?
@@ -80,55 +82,40 @@ function RelationshipCard({ entry }: { entry: IntelligenceEntry }) {
   );
 }
 
+/** Places shows learned routines only; places still learning live in the Learning card. */
+const isRoutine = (e: IntelligenceEntry) => e.relationship.relationshipType === 'REGULAR';
+
 function Status() {
-  const { mode, entries, progress } = useLifeGraph();
-  const routines = entries.filter((e) => e.relationship.relationshipType === 'REGULAR').length;
-  const parts = [routines === 0 ? 'No routines yet' : `${routines} ${routines === 1 ? 'routine' : 'routines'} followed`];
-  if (mode === 'personal' && progress !== null) {
-    if (progress.learning.length > 0) parts.push(`${progress.learning.length} learning`);
-    if (progress.newPlaces.length > 0) parts.push(`${progress.newPlaces.length} to confirm`);
-  }
+  const { entries, progress } = useLifeGraph();
+  const routines = entries.filter(isRoutine).length;
+  const parts = [`${routines} ${routines === 1 ? 'routine' : 'routines'} followed`];
+  if (progress !== null && progress.learning.length > 0) parts.push(`${progress.learning.length} still learning`);
   return <Text variant="muted">{parts.join(' · ')}</Text>;
 }
 
+/**
+ * Home, in the order the user needs it: what the agent says now, what needs a decision, then the
+ * places, then quiet status. Navigation chrome (Privacy) lives in the header, not in the content.
+ */
 function Header() {
   const router = useRouter();
   const { mode, entries, progress, error, exploreSample, showPersonal, retry } = useLifeGraph();
   const nothingYet = entries.length === 0 && (progress === null || progress.purchases === 0);
   return (
     <View style={styles.header}>
-      <View style={styles.intro}>
-        <Text variant="eyebrow">{mode === 'sample' ? 'Fictional sample' : 'On this iPhone'}</Text>
-        <Text variant="title">What my agent knows</Text>
-        <Status />
-      </View>
-
       {mode === 'sample' ? (
         <Alert variant="muted">
-          <AlertTitle>You are viewing the Coffee Lab sample</AlertTitle>
+          <AlertTitle>Coffee Lab sample</AlertTitle>
           <AlertDescription>Fictional purchases, evaluated on 27 March 2026. Nothing here touches your own memory.</AlertDescription>
           <Button size="sm" variant="secondary" onPress={showPersonal} style={styles.alertAction}>
             Back to my memory
           </Button>
         </Alert>
-      ) : (
-        <Alert>
-          <AlertTitle>What your agent does</AlertTitle>
-          <AlertDescription>
-            Learns your routines from purchases you record, tells you when one changes, and answers questions about a place.
-            It cannot read your messages, bank or past purchases, and nothing leaves this iPhone.
-          </AlertDescription>
-        </Alert>
-      )}
+      ) : null}
 
-      <View style={styles.actions}>
-        <Button onPress={() => router.push('/chat')}>Message your agent</Button>
-        <Button variant="outline" onPress={() => router.push('/privacy')}>
-          Privacy Center
-        </Button>
-      </View>
+      <Briefing />
 
-      {mode === 'personal' ? <MemoryProgressCard /> : null}
+      {mode === 'personal' ? <NewPlacesCard /> : null}
 
       {error !== null ? (
         <Alert>
@@ -155,10 +142,13 @@ function Header() {
             </Button>
           </EmptyContent>
         </Empty>
-      ) : entries.length > 0 ? (
-        <Text variant="eyebrow" accessibilityRole="header">
-          Places
-        </Text>
+      ) : entries.some(isRoutine) ? (
+        <View style={styles.sectionHeader}>
+          <Text variant="title" accessibilityRole="header">
+            Places
+          </Text>
+          <Status />
+        </View>
       ) : null}
     </View>
   );
@@ -166,12 +156,14 @@ function Header() {
 
 function Footer() {
   const { mode, entries, exploreSample } = useLifeGraph();
-  if (mode !== 'personal' || entries.length === 0) return null;
   return (
     <View style={styles.footer}>
-      <Button variant="ghost" onPress={exploreSample}>
-        Explore the Coffee Lab sample
-      </Button>
+      {mode === 'personal' ? <LearningCard /> : null}
+      {mode === 'personal' && entries.length > 0 ? (
+        <Button variant="ghost" onPress={exploreSample} style={styles.centered}>
+          Explore the Coffee Lab sample
+        </Button>
+      ) : null}
     </View>
   );
 }
@@ -184,7 +176,7 @@ export default function Timeline() {
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.content}
-      data={entries}
+      data={entries.filter(isRoutine)}
       keyExtractor={(entry) => entry.merchant.id}
       ListHeaderComponent={Header}
       ListFooterComponent={Footer}
@@ -200,9 +192,9 @@ function Gap() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing[5] },
-  header: { gap: spacing[5], paddingBottom: spacing[4] },
-  intro: { gap: spacing[1] },
-  actions: { gap: spacing[3] },
+  header: { gap: spacing[6], paddingBottom: spacing[4] },
+  sectionHeader: { gap: spacing[1], paddingTop: spacing[2] },
+  centered: { alignSelf: 'center' },
   alertAction: { alignSelf: 'flex-start', marginTop: spacing[2] },
   cardBody: { gap: spacing[4] },
   cardHeader: { gap: spacing[2] },
@@ -210,6 +202,5 @@ const styles = StyleSheet.create({
   confidenceRow: { flexDirection: 'row', justifyContent: 'space-between' },
   cardFooter: { flexWrap: 'wrap' },
   gap: { height: spacing[4] },
-  footer: { paddingTop: spacing[6], alignItems: 'center' },
-  pressed: { opacity: 0.7 },
+  footer: { paddingTop: spacing[6], gap: spacing[6] },
 });
