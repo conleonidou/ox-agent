@@ -1,9 +1,47 @@
 name: Android bootstrap
+# The frozen Kotlin reference: runs only when it, its checks or the golden fixtures it exports change.
 on:
   push:
     branches: [main]
+    paths:
+      - 'app/**'
+      - 'benchmark/**'
+      - 'build-logic/**'
+      - 'core/**'
+      - 'data/**'
+      - 'domain/**'
+      - 'feature/**'
+      - 'platform/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'scripts/check_architecture.py'
+      - 'scripts/check_repository.py'
+      - 'mobile/test/golden/**'
+      - '.github/workflows/android.yml'
   pull_request:
     branches: [main]
+    paths:
+      - 'app/**'
+      - 'benchmark/**'
+      - 'build-logic/**'
+      - 'core/**'
+      - 'data/**'
+      - 'domain/**'
+      - 'feature/**'
+      - 'platform/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'scripts/check_architecture.py'
+      - 'scripts/check_repository.py'
+      - 'mobile/test/golden/**'
+      - '.github/workflows/android.yml'
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
