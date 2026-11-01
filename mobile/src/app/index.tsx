@@ -40,6 +40,8 @@ import {
 function RelationshipCard({ entry }: { entry: IntelligenceEntry }) {
   const router = useRouter();
   const r = entry.relationship;
+  const { subscriptions } = useLifeGraph();
+  const subscribed = subscriptions.some((c) => c.merchantId === entry.merchant.id);
   const explainable = { merchantId: entry.merchant.id, relationship: r, events: entry.events };
   const open = () => router.push(`/relationship/${encodeURIComponent(entry.merchant.id)}`);
   const ask = () => router.push({ pathname: '/chat', params: { q: `How am I doing with ${entry.merchant.displayName}?` } });
@@ -54,7 +56,10 @@ function RelationshipCard({ entry }: { entry: IntelligenceEntry }) {
         <CardHeader style={styles.cardHeader}>
           <View style={styles.titleRow}>
             <CardTitle>{entry.merchant.displayName}</CardTitle>
-            <Badge variant={r.state === 'AT_RISK' || r.state === 'LAPSED' ? 'default' : 'secondary'}>{stateLabel(r.state)}</Badge>
+            <View style={styles.badges}>
+              {subscribed ? <Badge variant="outline">Subscribed</Badge> : null}
+              <Badge variant={r.state === 'AT_RISK' || r.state === 'LAPSED' ? 'default' : 'secondary'}>{stateLabel(r.state)}</Badge>
+            </View>
           </View>
           <Text>{stateSentence(r.state)}</Text>
           <CardDescription>{routineSummary(explainable)}</CardDescription>
@@ -198,6 +203,7 @@ const styles = StyleSheet.create({
   alertAction: { alignSelf: 'flex-start', marginTop: spacing[2] },
   cardBody: { gap: spacing[4] },
   cardHeader: { gap: spacing[2] },
+  badges: { flexDirection: 'row', gap: spacing[1] },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing[2] },
   confidenceRow: { flexDirection: 'row', justifyContent: 'space-between' },
   cardFooter: { flexWrap: 'wrap' },

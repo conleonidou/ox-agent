@@ -43,6 +43,17 @@ export default function RootLayout() {
               sheetCornerRadius: 24,
             }}
           />
+          <Stack.Screen
+            name="lead/[merchantId]"
+            options={{
+              title: 'Subscribe',
+              headerLargeTitle: false,
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.85, 1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 24,
+            }}
+          />
           <Stack.Screen name="chat" options={{ title: 'OX Agent', headerLargeTitle: false, headerTransparent: false, headerBackTitle: 'Home' }} />
         </Stack>
       </LifeGraphProvider>

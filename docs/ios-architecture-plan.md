@@ -63,7 +63,7 @@ mobile/                              Expo app (TypeScript strict, development bu
     ox-foundation-models/            Swift: LanguageModelSession, on-device only → TextModel
     ox-storage/                      Swift: Life Graph directory, excluded from backup
     ox-notifications/                Swift: local notifications with inline reply, daily background refresh (no push)
-    ox-crypto/                       Swift: CryptoKit AES-GCM + Keychain key (SummaryCipher), with the lead preview
+    ox-crypto/                       Swift: CryptoKit AES-GCM + device-only Keychain key (SummaryCipher), L-1
   test/golden/                       JSON fixtures exported from the Kotlin reference
 ```
 

@@ -1,0 +1,87 @@
+{
+  "comment": "Generated from the Kotlin reference by LeadGoldenExport (domain:privacy). Do not edit; regenerate with OX_EXPORT_GOLDEN=1.",
+  "version": 1,
+  "reviewFields": ["merchantId", "recipientId", "recipientName", "purpose", "summary", "sample"],
+  "cases": [
+    {
+      "review": ["merchant-01", "demo-coffee-lab", "Coffee Lab", "Relevant coffee offers", "I have previously purchased from Coffee Lab and would like to hear about relevant offers.", true],
+      "valid": true,
+      "hash": "c1835c992a58dedc90a7c9242013eccc3cb4ea27d487713b4ba227cb7994862d"
+    },
+    {
+      "review": ["merchant-01", "demo-coffee-lab", "Coffee Lab", "Relevant coffee offers", "I have previously purchased from Coffee Lab and would like to hear about relevant offers.", false],
+      "valid": true,
+      "hash": "85512bcd0809e16715f439897495b283553f97843915615f2f5c62969eafdb81"
+    },
+    {
+      "review": ["merchant-01", "demo-coffee-lab", "Coffee Lab", "Relevant coffee offers", "I have previously purchased from Coffee Lab and would like to hear about relevant offers. ", true],
+      "valid": true,
+      "hash": "6cf321786687505d5dcbcd68fb63f13703c95bd01a4a6dcfdbd813298430b1ad"
+    },
+    {
+      "review": ["merchant-01", "demo-coffee-lab", "Coffee Lab", "Relevant coffee offers", "Café Ñandú ☕️ — καλημέρα \ud83d\udc4b\ud83c\udffd", true],
+      "valid": true,
+      "hash": "01228d4504bfd960a94d7bbbdeb87205a117a16f0b8d33d545c2ba329e05d35b"
+    },
+    {
+      "review": ["merchant-01", "demo-coffee-lab", "Coffee Lab", "Relevant coffee offers", "\ud83d", true],
+      "valid": true,
+      "hash": "a024d45d3eb55086e35dfe62becec763ad8147c228fa83a15e97e7955746d12a"
+    },
+    {
+      "review": ["merchant-01", "demo-coffee-lab", "Coffee Lab", "Relevant coffee offers", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", true],
+      "valid": true,
+      "hash": "9d4aa804a8885ad7998867a47b565e42e40b6cc133bc7acc0d27809bbb65882c"
+    },
+    {
+      "review": ["merchant-01", "demo-coffee-lab", "Coffee Lab", "Relevant coffee offers", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", true],
+      "valid": false,
+      "hash": null
+    },
+    {
+      "review": ["merchant-01", "demo-coffee-lab", "Coffee Lab", "Relevant coffee offers", " \u0009 ", true],
+      "valid": false,
+      "hash": null
+    },
+    {
+      "review": ["merchant-01", "demo-coffee-lab", "Coffee Lab", "Relevant coffee offers", "", true],
+      "valid": false,
+      "hash": null
+    },
+    {
+      "review": ["merchant-01", "demo-coffee-lab", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Relevant coffee offers", "I have previously purchased from Coffee Lab and would like to hear about relevant offers.", true],
+      "valid": true,
+      "hash": "47fc4e8b58696be17e327beb614c918d783ba4644798fa3ad13aecd0081f940b"
+    },
+    {
+      "review": ["merchant-01", "demo-coffee-lab", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "Relevant coffee offers", "I have previously purchased from Coffee Lab and would like to hear about relevant offers.", true],
+      "valid": false,
+      "hash": null
+    },
+    {
+      "review": [" ", "demo-coffee-lab", "Coffee Lab", "Relevant coffee offers", "I have previously purchased from Coffee Lab and would like to hear about relevant offers.", true],
+      "valid": false,
+      "hash": null
+    },
+    {
+      "review": ["merchant-01", "demo-coffee-lab", "Coffee Lab", "", "I have previously purchased from Coffee Lab and would like to hear about relevant offers.", true],
+      "valid": false,
+      "hash": null
+    },
+    {
+      "review": ["merchant-01", "1:a", "b", "Relevant coffee offers", "I have previously purchased from Coffee Lab and would like to hear about relevant offers.", true],
+      "valid": true,
+      "hash": "d5247d22f91f604695e5a042f9de75db628a696ee01379dc805a9ba828a87a97"
+    },
+    {
+      "review": ["merchant-01", "1", ":ab", "Relevant coffee offers", "I have previously purchased from Coffee Lab and would like to hear about relevant offers.", true],
+      "valid": true,
+      "hash": "994d3eea08920dc3b71192edd5a0785c990d30bcfd669f6479b42fcf9336ed1b"
+    },
+    {
+      "review": ["merchant: ", "demo-coffee-lab", "Coffee Lab", "Relevant coffee offers", "I have previously purchased from Coffee Lab and would like to hear about relevant offers.", true],
+      "valid": true,
+      "hash": "40b550e9d20a77c278dd55c85f5c49c98f2bc1218f8986f3a7299c23c1c4c74e"
+    }
+  ]
+}

@@ -1,0 +1,2887 @@
+{
+  "comment": "Generated from the Kotlin reference by LeadMatchGoldenExport (domain:offers). Do not edit; regenerate with OX_EXPORT_GOLDEN=1.",
+  "version": 1,
+  "partner": ["demo-coffee-lab", "merchant-01", "Coffee Lab", "Relevant coffee offers"],
+  "cases": [
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": ["Your local purchase history includes this merchant. Nothing is shared by matching.", "I have previously purchased from Coffee Lab and would like to hear about relevant offers."]
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": ["Your local purchase history includes this merchant. Nothing is shared by matching.", "I have previously purchased from Coffee Lab and would like to hear about relevant offers."]
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": ["Your local purchase history includes this merchant. Nothing is shared by matching.", "I have previously purchased from Coffee Lab and would like to hear about relevant offers."]
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": ["Your local purchase history includes this merchant. Nothing is shared by matching.", "I have previously purchased from Coffee Lab and would like to hear about relevant offers."]
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": ["Your local purchase history includes this merchant. Nothing is shared by matching.", "I have previously purchased from Coffee Lab and would like to hear about relevant offers."]
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": ["Your local purchase history includes this merchant. Nothing is shared by matching.", "I have previously purchased from Coffee Lab and would like to hear about relevant offers."]
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": ["Your local purchase history includes this merchant. Nothing is shared by matching.", "I have previously purchased from Coffee Lab and would like to hear about relevant offers."]
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": ["Your local purchase history includes this merchant. Nothing is shared by matching.", "I have previously purchased from Coffee Lab and would like to hear about relevant offers."]
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": ["Your local purchase history includes this merchant. Nothing is shared by matching.", "I have previously purchased from Coffee Lab and would like to hear about relevant offers."]
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": ["Your local purchase history includes this merchant. Nothing is shared by matching.", "I have previously purchased from Coffee Lab and would like to hear about relevant offers."]
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": ["Your local purchase history includes this merchant. Nothing is shared by matching.", "I have previously purchased from Coffee Lab and would like to hear about relevant offers."]
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": ["Your local purchase history includes this merchant. Nothing is shared by matching.", "I have previously purchased from Coffee Lab and would like to hear about relevant offers."]
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-01",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.79,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.8,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 3,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 4,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "SYNTHETIC",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": false,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": true,
+      "sample": false,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": true,
+      "match": null
+    },
+    {
+      "merchantId": "merchant-02",
+      "confidence": 0.98,
+      "count365": 8,
+      "source": "TRANSACTION_NOTIFICATION",
+      "provenanceMismatch": true,
+      "partnerDemo": false,
+      "sample": false,
+      "match": null
+    }
+  ]
+}

@@ -1,13 +1,19 @@
 import { AgentConversation, AgentNotifications } from '@/core/agent';
+import { matchLead, type LeadMatch } from '@/core/leads';
+import type { IntelligenceEntry } from '@/core/model';
+import { DeterministicPrivacyGate } from '@/core/privacy';
 import { validateWalletPurchase } from '@/core/transactions/wallet';
 import type { Clock } from '@/core/time';
 import { fixedClock } from '@/core/time';
 import { openDeviceLifeGraph } from '@/data/expo-sqlite';
+import { LeadConsentRepository } from '@/data/leads';
+import { partnersFor } from '@/data/partners';
 import { PurchaseRecorder } from '@/data/purchases';
 import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from '@/data/repositories';
 import { SAMPLE_EVALUATED_AT } from '@/data/sample';
 import type { Sql } from '@/data/sql';
 import { notificationPoster, OxNotifications, type Memory } from '@/platform/notifications';
+import { deviceCipher } from '@/platform/cipher';
 import { OxIntents } from '@/platform/wallet';
 
 /**
@@ -36,6 +42,7 @@ export function deleteObservation(memory: Memory, observationId: string): void {
   const clock = clockFor(memory);
   new ObservationRepository(sql, clock).delete(observationId);
   new HabitRecomputation(sql, clock).recomputePending();
+  reconcileLeads(memory, new IntelligenceRepository(sql).snapshot());
 }
 
 /** One connection per store for the app's lifetime, opened on first use. */
@@ -83,6 +90,7 @@ export function agent(memory: Memory): Agent {
 export async function dailyCheck(): Promise<void> {
   ingestWallet();
   new HabitRecomputation(store('personal'), systemClock).recomputeAll();
+  reconcileLeads('personal', new IntelligenceRepository(store('personal')).snapshot());
   const { conversation, notifications } = agent('personal');
   conversation.refresh();
   await notifications.postPending();
@@ -107,6 +115,32 @@ export function ingestWallet(): void {
     }
   }
   if (done.length > 0) OxIntents.removePurchases(done);
+}
+
+/**
+ * Local subscriptions in one memory. Receipts are LOCAL_PREVIEW only; the Privacy Gate has no
+ * protocol enabled, so nothing here can reach a merchant.
+ */
+export const leads = (memory: Memory) =>
+  new LeadConsentRepository(store(memory), deviceCipher, clockFor(memory), new DeterministicPrivacyGate(clockFor(memory)), newId);
+
+/** The subscription offer for an entry, if its merchant is a partner and the evidence qualifies. */
+export function leadMatchFor(memory: Memory, entry: IntelligenceEntry): LeadMatch | null {
+  for (const partner of partnersFor(memory === 'sample')) {
+    const match = matchLead(entry, partner, memory === 'sample');
+    if (match !== null) return match;
+  }
+  return null;
+}
+
+/** Withdraws subscriptions whose merchant no longer qualifies (deletion propagates). Idempotent. */
+export function reconcileLeads(memory: Memory, entries: readonly IntelligenceEntry[]): void {
+  const matched = new Set<string>();
+  for (const entry of entries) {
+    const match = leadMatchFor(memory, entry);
+    if (match !== null) matched.add(`${entry.merchant.id}|${match.partner.id}`);
+  }
+  leads(memory).withdrawUnmatched(matched);
 }
 
 const memoryOf = (value: string): Memory => (value === 'sample' ? 'sample' : 'personal');
