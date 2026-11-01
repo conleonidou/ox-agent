@@ -4,11 +4,12 @@ import { verifyCatalog, type PartnerCatalog, type SignatureVerifier } from '@/co
 import SIGNED_CATALOG from '@/data/partner-catalog.signed.json';
 
 /**
- * OX's Ed25519 catalog-signing public key (raw 32 bytes, base64), pinned in the app. Null until the
- * owner generates the key pair (scripts/partner_catalog.mjs keygen); the private key never enters
- * the repository. With no pinned key or no signed catalog, personal memory has no partners.
+ * OX's Ed25519 catalog-signing public key (raw 32 bytes, base64), pinned in the app. The owner made
+ * it on 1 November 2026 with scripts/partner_catalog.mjs keygen and keeps the private key outside
+ * the repository. Replacing it needs an app release. Until a catalog signed with it is bundled,
+ * personal memory has no partners.
  */
-const CATALOG_PUBLIC_KEY: string | null = null;
+const CATALOG_PUBLIC_KEY: string | null = '0+B0S564Q0V7WOKCeO1crNZJRycRsWLXNSC3pqdr2VI=';
 
 const verify: SignatureVerifier = (message, signature, publicKey) =>
   OxCrypto.verifySignature(btoaBytes(message), btoaBytes(signature), btoaBytes(publicKey));
