@@ -44,7 +44,9 @@ public enum class PayloadClass(public val restricted: Boolean) {
     EXPLANATION_FACTS(false),
     /** The user's own question plus one merchant's [EXPLANATION_FACTS]. */
     QUESTION_WITH_FACTS(false),
-    /** A sealed request to delete an earlier delivery: the lead's digest and its reply mailbox ID. */
+    /**
+     * A sealed request to delete an earlier delivery: the lead's digest and its reply mailbox ID.
+     */
     DELETION_REQUEST(false),
 }
 
