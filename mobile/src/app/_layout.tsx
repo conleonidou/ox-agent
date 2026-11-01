@@ -49,7 +49,7 @@ export default function RootLayout() {
               title: 'Subscribe',
               headerLargeTitle: false,
               presentation: 'formSheet',
-              sheetAllowedDetents: [0.85, 1],
+              sheetAllowedDetents: [1],
               sheetGrabberVisible: true,
               sheetCornerRadius: 24,
             }}
