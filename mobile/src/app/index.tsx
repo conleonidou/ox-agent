@@ -27,6 +27,7 @@ import {
   EmptyTitle,
   PressableScale,
   Progress,
+  Separator,
   Text,
   spacing,
   useTheme,
@@ -40,6 +41,11 @@ import {
 function RelationshipCard({ entry }: { entry: IntelligenceEntry }) {
   const router = useRouter();
   const r = entry.relationship;
+  const { subscriptions, leadMatch } = useLifeGraph();
+  const subscribed = subscriptions.some((c) => c.merchantId === entry.merchant.id);
+  // Partner offers live on the card itself; the tap opens the review of the exact text (guardrail 10).
+  const offer = leadMatch(entry);
+  const review = () => router.push(`/lead/${encodeURIComponent(entry.merchant.id)}`);
   const explainable = { merchantId: entry.merchant.id, relationship: r, events: entry.events };
   const open = () => router.push(`/relationship/${encodeURIComponent(entry.merchant.id)}`);
   const ask = () => router.push({ pathname: '/chat', params: { q: `How am I doing with ${entry.merchant.displayName}?` } });
@@ -70,6 +76,28 @@ function RelationshipCard({ entry }: { entry: IntelligenceEntry }) {
           ) : null}
         </CardContent>
       </PressableScale>
+      {offer !== null ? (
+        <>
+          <Separator />
+          <CardContent style={styles.offer}>
+            <View style={styles.offerText}>
+              <Text variant="heading">{subscribed ? 'Subscribed to offers' : `Offers from ${offer.partner.displayName}`}</Text>
+              <Text variant="muted">
+                {subscribed
+                  ? 'On this iPhone only. Nothing has been sent.'
+                  : `${offer.partner.demo ? 'Fictional partner · ' : ''}${offer.partner.purpose}. You review the exact text first.`}
+              </Text>
+            </View>
+            <Button
+              size="sm"
+              variant={subscribed ? 'outline' : 'default'}
+              onPress={review}
+              accessibilityHint={subscribed ? 'Review or cancel your subscription' : 'Review the exact text before subscribing; nothing is sent'}>
+              {subscribed ? 'Review' : 'Subscribe'}
+            </Button>
+          </CardContent>
+        </>
+      ) : null}
       <CardFooter style={styles.cardFooter}>
         <Button size="sm" variant="secondary" onPress={open} accessibilityHint="Shows the evidence and lets you correct it">
           Why?
@@ -198,6 +226,8 @@ const styles = StyleSheet.create({
   alertAction: { alignSelf: 'flex-start', marginTop: spacing[2] },
   cardBody: { gap: spacing[4] },
   cardHeader: { gap: spacing[2] },
+  offer: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  offerText: { flex: 1, gap: spacing[1] },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing[2] },
   confidenceRow: { flexDirection: 'row', justifyContent: 'space-between' },
   cardFooter: { flexWrap: 'wrap' },

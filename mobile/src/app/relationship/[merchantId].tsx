@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert as NativeAlert, StyleSheet, View } from 'react-native';
+import { Alert as NativeAlert, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { IntelligenceEntry, MerchantEvent } from '@/core/model';
 import {
@@ -50,6 +50,34 @@ import {
  * relationship and its supporting events only (never a model), and each supporting purchase can be
  * removed, which recomputes the conclusion (guardrail 8).
  */
+/** A partner's subscription for this place, when its evidence qualifies. Nothing is shared by showing it. */
+function Offers({ entry }: { entry: IntelligenceEntry }) {
+  const router = useRouter();
+  const { leadMatch, subscriptions } = useLifeGraph();
+  const match = leadMatch(entry);
+  if (match === null) return null;
+  const subscribed = subscriptions.some((c) => c.merchantId === entry.merchant.id && c.recipientId === match.partner.id);
+  const open = () => router.push(`/lead/${encodeURIComponent(entry.merchant.id)}`);
+  return (
+    <Card>
+      <CardHeader>
+        {match.partner.demo ? <Badge variant="secondary">Fictional partner</Badge> : null}
+        <CardTitle>{`Offers from ${match.partner.displayName}`}</CardTitle>
+        <CardDescription>
+          {subscribed
+            ? 'Subscribed, on this iPhone only. Nothing has been sent.'
+            : `${match.partner.displayName} is a partner. Subscribe to say you’d like to hear about ${match.partner.purpose.toLowerCase()}; you review the exact text first.`}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button size="sm" variant={subscribed ? 'outline' : 'default'} style={styles.ask} onPress={open}>
+          {subscribed ? 'Review subscription' : 'Subscribe'}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
 function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean }) {
   const router = useRouter();
   const r = entry.relationship;
@@ -79,6 +107,8 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
           Ask the agent about this
         </Button>
       </View>
+
+      <Offers entry={entry} />
 
       <Card>
         <CardHeader>
@@ -174,7 +204,7 @@ export default function RelationshipDetail() {
 
   if (entry === undefined) {
     return (
-      <View style={[styles.content, { backgroundColor: theme.background, flex: 1 }]}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: theme.background }} contentContainerStyle={styles.content}>
         <Empty>
           <EmptyHeader>
             <EmptyTitle>This routine is no longer in your memory</EmptyTitle>
@@ -183,7 +213,7 @@ export default function RelationshipDetail() {
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
-      </View>
+      </ScrollView>
     );
   }
 

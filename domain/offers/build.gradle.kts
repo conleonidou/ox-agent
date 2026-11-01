@@ -8,3 +8,5 @@ dependencies {
 dependencies { api(project(":domain:lifegraph")) }
 
 dependencies { implementation(libs.serialization.json) }
+
+dependencies { testImplementation(project(":core:testing")) }

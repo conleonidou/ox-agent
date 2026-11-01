@@ -59,9 +59,10 @@ Delivery follows the slices in the [iOS architecture plan](docs/ios-architecture
 | [RN-4](docs/RN-4-report.md) | Timeline, explanations, Coffee Lab sample, Privacy Center |
 | [RN-5](docs/RN-5-report.md) | Agent conversation, chat, local notifications with inline reply |
 | [RN-6](docs/RN-6-report.md) | Apple Pay recording through an App Intent, "Building your memory" |
+| [L-1](docs/L-1-report.md) | Local merchant subscriptions: review the exact text, opt in, encrypted on the phone; nothing is sent |
 
 **Next:**
-- **L-1, local merchant subscriptions and lead review.** Part of the approved [lead delivery plan](docs/lead-delivery-plan.md). Real delivery waits for later slices and a pilot merchant.
+- **L-2, lead payload, signed partner catalog and sealing.** Part of the approved [lead delivery plan](docs/lead-delivery-plan.md), with no networking. Real delivery waits for later slices and a pilot merchant.
 - **RN-6b, bank text messages.** The on-device model proposes a purchase and deterministic rules validate it.
 - **RN-7, optional on-device Apple Foundation Models.**
 
@@ -78,7 +79,7 @@ Delivery follows the slices in the [iOS architecture plan](docs/ios-architecture
 
 The Kotlin Android MVP (PR-001 to PR-016) was frozen on 31 October 2026. It receives only security and build fixes, and its CI keeps running.
 
-**Its role:** to export the golden fixtures the TypeScript core must reproduce. It will be archived (tagged and removed from `main`) once the last ports that rely on it, the lead preview (L-1) and campaign evaluation, have golden parity.
+**Its role:** to export the golden fixtures the TypeScript core must reproduce. It will be archived (tagged and removed from `main`) once the last port that relies on it, campaign evaluation, has golden parity.
 
 **Build it** with JDK 17 and Android SDK 36:
 
