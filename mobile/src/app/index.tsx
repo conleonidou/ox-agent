@@ -117,6 +117,9 @@ function Footer() {
       <Button size="sm" variant="outline" onPress={() => router.push('/wallet-setup')}>
         Apple Pay recording
       </Button>
+      <Button size="sm" variant="outline" onPress={() => router.push('/visit-setup')}>
+        Visit recording
+      </Button>
       <Button size="sm" variant="outline" onPress={() => router.push('/example')}>
         Fictional example
       </Button>
@@ -195,7 +198,7 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   cardText: { flex: 1, gap: 2 },
   gap: { height: spacing[3] },
-  footer: { flexDirection: 'row', gap: spacing[3], paddingTop: spacing[6] },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3], paddingTop: spacing[6] },
   dock: {
     position: 'absolute',
     left: 0,

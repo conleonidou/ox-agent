@@ -8,6 +8,7 @@ import type { MemoryProgress } from '@/data/purchases';
 import { IntelligenceRepository } from '@/data/repositories';
 import { loadCoffeeLabSample } from '@/data/sample';
 import { OxNotifications, type NotificationAuthorization } from '@/platform/notifications';
+import { OxLocation } from '@/platform/visits';
 import { OxIntents } from '@/platform/wallet';
 
 import type { LeadMatch, LeadReview } from '@/core/leads';
@@ -16,6 +17,7 @@ import type { LeadConsent } from '@/data/leads';
 import {
   agent,
   dailyCheck,
+  deleteAllVisits,
   deleteObservation,
   forgetUnread,
   handleNativeWork,
@@ -24,6 +26,7 @@ import {
   recorder,
   store,
   unreadPurchases,
+  visits,
   type Memory,
   type UnreadPurchase,
 } from './memory';
@@ -39,6 +42,8 @@ type Snapshot = {
   subscriptions: LeadConsent[];
   /** Apple Pay purchases OX could not read; personal memory only. */
   unread: UnreadPurchase[];
+  /** Stored visits; personal memory only. */
+  visitCount: number;
   error: string | null;
 };
 
@@ -66,6 +71,10 @@ type LifeGraph = Snapshot & {
   dismissPlace(normalizedName: string): void;
   /** Deletes a purchase OX could not read. */
   forgetUnread(id: string): void;
+  /** Stops visit recording and deletes every stored visit. */
+  deleteAllVisits(): void;
+  /** Re-reads memory, e.g. after visit recording was turned on. */
+  reload(): void;
   /** "Not my purchase": deletes one observation in the shown memory; dependent records follow. */
   deletePurchase(observationId: string): void;
   /** The partner subscription offered for an entry, if any (computed, never stored). */
@@ -75,7 +84,7 @@ type LifeGraph = Snapshot & {
   unsubscribe(consentId: string): void;
 };
 
-const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], error: null };
+const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, error: null };
 
 /** One memory as read now. Subscriptions are read apart, so one unreadable receipt cannot hide the rest. */
 function read(memory: Memory): Snapshot {
@@ -93,12 +102,19 @@ function read(memory: Memory): Snapshot {
     } catch {
       // The inbox is read again on the next reload.
     }
+    let visitCount = 0;
+    try {
+      if (memory === 'personal') visitCount = visits().count();
+    } catch {
+      // Shown as no visits; the next reload reads again.
+    }
     return {
       entries: new IntelligenceRepository(store(memory)).snapshot(),
       messages: agent(memory).messages.messages(),
       progress: memory === 'personal' ? recorder().progress() : null,
       subscriptions,
       unread,
+      visitCount,
       error: null,
     };
   } catch {
@@ -168,10 +184,13 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
     const responses = OxNotifications.addListener('onResponse', () => void work(false));
     // An Apple Pay purchase recorded by the App Intent while the app is open.
     const purchases = OxIntents.addListener('onPurchase', () => void work(true));
+    // A visit iOS delivered while the app is open.
+    const visits = OxLocation.addListener('onVisit', () => void work(true));
     return () => {
       foreground.remove();
       responses.remove();
       purchases.remove();
+      visits.remove();
     };
   }, [router, reload, openSample]);
 
@@ -264,6 +283,14 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
           reload();
         }
       },
+      deleteAllVisits: () => {
+        try {
+          deleteAllVisits();
+        } finally {
+          reload();
+        }
+      },
+      reload,
       forgetUnread: (id) => {
         try {
           forgetUnread(id);

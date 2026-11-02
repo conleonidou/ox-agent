@@ -10,6 +10,7 @@ import { openDeviceLifeGraph } from '@/data/expo-sqlite';
 import { LeadConsentRepository } from '@/data/leads';
 import { partnersFor } from '@/data/partners';
 import { PurchaseRecorder } from '@/data/purchases';
+import { VisitStore } from '@/data/visits';
 import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from '@/data/repositories';
 import { SAMPLE_EVALUATED_AT } from '@/data/sample';
 import type { Sql } from '@/data/sql';
@@ -17,6 +18,7 @@ import { notificationPoster, OxNotifications, type Memory } from '@/platform/not
 import { verifiedCatalog } from '@/platform/catalog';
 import { deviceCipher } from '@/platform/cipher';
 import { deviceModel } from '@/platform/model';
+import { OxLocation } from '@/platform/visits';
 import { OxIntents } from '@/platform/wallet';
 
 /**
@@ -95,6 +97,8 @@ export function agent(memory: Memory): Agent {
  */
 export async function dailyCheck(): Promise<void> {
   ingestWallet();
+  ingestVisits();
+  visits().prune();
   await ingestMessages();
   new HabitRecomputation(store('personal'), systemClock).recomputeAll();
   reconcileLeads('personal', new IntelligenceRepository(store('personal')).snapshot());
@@ -104,6 +108,32 @@ export async function dailyCheck(): Promise<void> {
 }
 
 export const recorder = () => new PurchaseRecorder(store('personal'), systemClock);
+
+/** Visits live in personal memory only (docs/visits-design.md). */
+export const visits = () => new VisitStore(store('personal'), systemClock);
+
+/**
+ * Stores the completed visits iOS delivered. Stored, already stored or rejected, each then leaves the
+ * inbox; one that fails to store stays queued and is retried on the next trigger.
+ */
+export function ingestVisits(): void {
+  const done: string[] = [];
+  for (const v of OxLocation.pendingVisits()) {
+    try {
+      visits().record(v);
+      done.push(v.id);
+    } catch {
+      // Kept for the next trigger.
+    }
+  }
+  if (done.length > 0) OxLocation.removeVisits(done);
+}
+
+/** "Delete all visits": stops recording, empties the inbox and deletes every stored visit. */
+export function deleteAllVisits(): number {
+  OxLocation.stop();
+  return visits().deleteAll();
+}
 
 /**
  * Records the Apple Pay purchases the App Intent queued, into personal memory only. Each one is

@@ -62,6 +62,17 @@ export default function RootLayout() {
             }}
           />
           <Stack.Screen
+            name="visit-setup"
+            options={{
+              title: 'Visit recording',
+              headerLargeTitle: false,
+              presentation: 'formSheet',
+              sheetAllowedDetents: [0.6, 1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 24,
+            }}
+          />
+          <Stack.Screen
             name="lead/[merchantId]"
             options={{
               title: 'Subscribe',
