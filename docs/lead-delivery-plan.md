@@ -1,6 +1,6 @@
 # Plan: merchant subscriptions and real lead delivery
 
-Status: **approved by the owner on 1 November 2026** (section 8), except for the pilot merchant (D7). Nothing is implemented yet. Written on 1 November 2026, at the owner's request ("Plan real delivery").
+Status: **approved by the owner on 1 November 2026** (section 8), except for the pilot merchant (D7). L-1 and L-2 are implemented ([L-1 report](reports/L-1-report.md), [L-2 report](reports/L-2-report.md)); L-3 and L-4, the relay and real delivery, are not. Written on 1 November 2026, at the owner's request ("Plan real delivery").
 
 Adding networking is an architecture change under guardrails 4, 5, 9, 10 and 13 in [`AGENTS.md`](../AGENTS.md). This document is the review those guardrails require. Nothing here may be built until this plan is merged; L-5 also waits for D7.
 

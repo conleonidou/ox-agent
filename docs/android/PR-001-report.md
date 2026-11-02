@@ -117,8 +117,8 @@ Empty modules reserve RFC boundaries and are documented as scaffolding. Onboardi
 - `data/observations/build.gradle.kts`
 - `data/relationships/README.md`
 - `data/relationships/build.gradle.kts`
-- `docs/PR-001-plan.md`
-- `docs/PR-001-report.md`
+- `docs/android/PR-001-plan.md`
+- `docs/android/PR-001-report.md`
 - `domain/habits/README.md`
 - `domain/habits/build.gradle.kts`
 - `domain/lifegraph/README.md`

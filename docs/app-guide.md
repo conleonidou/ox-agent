@@ -1,0 +1,102 @@
+# OX on iPhone: a guide to the app
+
+What each screen does and where it gets its information, as of `main` after PR #43 (2 November 2026). The screenshots were taken on an iPhone 16 Pro running the Release build. Home and Chat show the owner's own memory; the place detail and subscription screens use the fictional Coffee Lab example.
+
+OX learns your purchase routines from Apple Pay, and optionally from your bank's text messages and the places you visit. Every conclusion comes from fixed rules over records kept on the iPhone. OX's on-device language model only puts those conclusions into words, and everything it writes is checked before it is shown.
+
+## Home
+
+<img src="screenshots/app/home.png" width="300" alt="Home: the OX briefing card with places, routines and purchases, and the list of places">
+
+- **The OX card** is the briefing. In order of preference it shows:
+  - the latest routine change ("Routine change"), when there is one;
+  - otherwise OX's summary of your places, written by the on-device model from the same facts as a chat answer and checked the same way;
+  - otherwise a fixed introduction.
+
+  Below it are three totals: places, routines and purchases.
+- **Set up OX** (shown until setup is done) lists Apple Pay recording and Visit recording, each marked Set up, Review or Fix.
+- **Places** lists every place OX knows, most recent first, with where it stands: "Learning · 1 of about 4 purchases" until there is enough evidence, then the routine, such as "About every 7 days".
+  - **A place seen for the first time** waits for you to confirm it. "Not a place I shop" deletes its purchases.
+  - Tap a place to open its detail page.
+- **Ask OX about a place** opens the chat.
+- **Privacy** opens the Privacy Center.
+
+## A place
+
+<img src="screenshots/app/place.png" width="300" alt="Place detail for the fictional Coffee Lab: usual gap, days since the last purchase, confidence and why OX thinks so">
+
+- **The header** gives the conclusion in plain words ("Looks like you stopped going"), the usual gap between purchases, days since the last one, and how confident OX is.
+- **Why OX thinks so** gives the deterministic reasoning: how many observations support it, the learned interval and the threshold that was crossed. It always adds that a missing record doesn't prove you made no purchase.
+- **Show details** lists the purchases behind the conclusion. Removing one recalculates everything derived from it, including any of OX's messages that relied on it.
+- **Offers from …** appears only for a partner in the signed partner catalog (see [Subscribe](#subscribe-to-a-partner)).
+
+## Chat with OX
+
+<img src="screenshots/app/chat.png" width="300" alt="Chat: questions about places and OX's answers">
+
+- **What you can ask:** anything about your places, by name. OX answers in at most three short sentences.
+- **Where the answer comes from:** the facts the fixed rules worked out, such as each place's state, usual gap, last purchase and counts. The on-device model writes the reply.
+- **How it's checked:** every number and place name must appear in those facts, and links and addresses are refused. If a reply fails, OX uses its standard answer. Without the model, OX always answers with fixed sentences.
+- **Answers are deleted with their evidence:** each answer is tied to the purchases it relied on.
+- **Suggestions above the field** fill in a question about one of your places.
+
+## Apple Pay recording
+
+<img src="screenshots/app/wallet.png" width="300" alt="Apple Pay recording sheet: the steps to create a Shortcuts Wallet automation">
+
+iOS lets no app read your past purchases, so OX records them through a Shortcuts automation you create once:
+
+1. **Create a Wallet automation:** a Transaction trigger, set to Run Immediately.
+2. **Pass the purchase to OX:** add OX's "Record Apple Pay purchase" action and give it the merchant and amount.
+
+From then on, each Apple Pay purchase reaches OX on the iPhone. The card name is never requested. A ready-made shortcut is also offered: tapping it opens Apple's iCloud link in the Shortcuts app ([docs/apple-pay-shortcut.md](apple-pay-shortcut.md)).
+
+**Bank text messages** (optional, on the same sheet) work the same way through a Message automation for your bank's sender. OX's on-device model reads each message and proposes a purchase. OX keeps it only if the merchant, amount and currency all appear in the message and nothing suggests a refund or a pending payment. It is stored at lower confidence than Apple Pay.
+
+## Visit recording
+
+<img src="screenshots/app/visits.png" width="300" alt="Visit recording sheet: Learn the places you go, recording on, last visit received">
+
+- **When a visit is recorded:** iOS reports one whenever you stay somewhere for a few minutes, whether or not you pay. OX needs Always and Precise location for this.
+- **What is kept:** visits from 3 minutes to 16 hours long, accurate to 100 m or better, at the position iOS reports. They are kept for a year, or until you delete them.
+- **Recent visits** lists the last 20, each with a Delete button. Each shows the shop line, the day, and how long you stayed:
+  - **"At *shop* · paid there with Apple Pay"** when an Apple Pay purchase during the visit (with 10 minutes either side) matches exactly one nearby shop;
+  - **"Near *A*, *B* · about *N* m"** otherwise;
+  - **"Position within about *N* m"** before the shops have been looked up.
+- **Name nearby shops** (on by default): OX sends each new visit's position, and nothing else, to Apple Maps to find the shops nearby. Apple can see the iPhone was near that point, but not when, for how long or what was bought.
+  - **The check before each lookup** is deterministic and audited: at most 50 a day, at least 10 seconds apart, and a place looked up in the last 30 days is not looked up again.
+  - **Turning it off** stops every lookup at once.
+- **Does not change:** routines, missed-purchase detection or place matching.
+
+The design is in [docs/visits-design.md](visits-design.md) and [docs/place-lookup-design.md](place-lookup-design.md).
+
+## Privacy Center
+
+<img src="screenshots/app/privacy.png" width="300" alt="Privacy Center: OX's own words, notifications from OX, and the other sections">
+
+It states only what is true of the installed build:
+
+- **OX's own words:** whether the on-device model is available, or why not.
+- **Notifications from OX:** turn on local notifications for routine changes and a weekly summary. They are posted by the iPhone itself, never through a push service, and you can reply to them inline.
+- **Visits:** whether recording and shop naming are on, the number of visits, and exactly what leaves the iPhone.
+- **On this iPhone only, Not in backups, Deterministic conclusions, Sources:** where the memory lives (excluded from iCloud and computer backups), how conclusions are reached, and how each source reaches OX.
+
+## Fictional example
+
+<img src="screenshots/app/example.png" width="300" alt="Fictional example: Coffee Lab with one routine and eight purchases">
+
+Coffee Lab is a fictional café with eight purchases and a routine that lapsed. It lives in a separate store, so exploring it never touches your memory. It shows every part of the app before you have enough purchases of your own.
+
+## Subscribe to a partner
+
+<img src="screenshots/app/subscribe.png" width="300" alt="Subscribe sheet: the exact text you would share with Coffee Lab, and Nothing is sent">
+
+- **Who appears:** only places in the signed partner catalog.
+- **What you see:** the exact text you would share, which you can edit. It contains no amounts, dates, purchase counts or identity.
+- **What subscribing does:** records your choice, encrypted, on the iPhone. **Nothing is sent:** no merchant delivery is connected, and any future delivery will ask you again for the exact text ([docs/lead-delivery-plan.md](lead-delivery-plan.md)).
+
+## Where to go next
+
+- [README](../README.md): building, checks and status.
+- [AGENTS.md](../AGENTS.md): the permanent privacy and architecture guardrails.
+- [docs/reports/](reports/): what each delivery slice built and how it was verified.

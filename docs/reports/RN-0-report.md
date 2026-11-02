@@ -1,6 +1,6 @@
 # RN-0 implementation report: Expo scaffold
 
-Implemented on 31 October 2026 on `claude/rn-0-expo-scaffold`, built on the plan branch of PR #9 so the guardrail 11 amendment is in history. It follows slice RN-0 of the [iOS plan](ios-architecture-plan.md).
+Implemented on 31 October 2026 on `claude/rn-0-expo-scaffold`, built on the plan branch of PR #9 so the guardrail 11 amendment is in history. It follows slice RN-0 of the [iOS plan](../ios-architecture-plan.md).
 
 ## Implemented
 

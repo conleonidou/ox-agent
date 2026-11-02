@@ -10,7 +10,7 @@ Implemented on 30 October 2026 on `claude/pr-014-agent-conversation`, branched f
   - **Idempotency:** a unique `topic` makes proactive messages idempotent.
   - **Atomic append:** `GraphTransactions.appendAgentMessages` rejects missing or deleted evidence.
   - **Migration:** explicit `MIGRATION_3_4`.
-- **`domain:agent` (new, pure JVM).** `AgentMessage`/`AgentMessageDraft`, `AgentComposer`, `AgentConversation` and `AnswerPhraser`; see its [README](../domain/agent/README.md).
+- **`domain:agent` (new, pure JVM).** `AgentMessage`/`AgentMessageDraft`, `AgentComposer`, `AgentConversation` and `AnswerPhraser`; see `domain/agent/README.md` at tag `android-mvp-final`.
 - **`data:relationships`.** `RoomAgentConversationRepository`, ordered by time and then insertion order.
 - **Privacy Gate and model.**
   - Payload class `QUESTION_WITH_FACTS` (the user's question plus one merchant's on-screen facts) under the existing debug-only `LOCAL_MODEL_EXPLANATION_V1`.

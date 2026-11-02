@@ -1,6 +1,6 @@
 # L-1 implementation report: local merchant subscriptions and lead review
 
-Implemented on 1 November 2026 on `claude/l-1-subscriptions`, branched from `main` after the redesign (PR #21). It is slice L-1 of the approved [lead delivery plan](lead-delivery-plan.md) and ports the Android lead preview (PR-009) to the iPhone. **It adds no networking: nothing can reach a merchant.**
+Implemented on 1 November 2026 on `claude/l-1-subscriptions`, branched from `main` after the redesign (PR #21). It is slice L-1 of the approved [lead delivery plan](../lead-delivery-plan.md) and ports the Android lead preview (PR-009) to the iPhone. **It adds no networking: nothing can reach a merchant.**
 
 ## Implemented
 

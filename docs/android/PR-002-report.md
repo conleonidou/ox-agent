@@ -32,7 +32,7 @@ Section 39's reserved nullable ciphertext column takes precedence over section 6
 
 Instant values use fixed-width UTC text with nanosecond precision and supported years 0001–9999, so SQL ordering and round trips are deterministic. This representation and its range are tested.
 
-Version 1 is the first schema. There is no invented migration from version zero and no destructive fallback. MigrationTestHelper builds the test database from the exported v1 JSON, validates its shape, and verifies production reopening/data preservation. Tests reject incompatible shapes and unsupported versions without erasing stored data. Future schema changes require a version bump, registered migration and preservation tests. CI rejects uncommitted/unexpected schema export changes. See [migration policy](../core/database/schemas/README.md).
+Version 1 is the first schema. There is no invented migration from version zero and no destructive fallback. MigrationTestHelper builds the test database from the exported v1 JSON, validates its shape, and verifies production reopening/data preservation. Tests reject incompatible shapes and unsupported versions without erasing stored data. Future schema changes require a version bump, registered migration and preservation tests. CI rejects uncommitted/unexpected schema export changes. See the migration policy in `core/database/schemas/README.md` at tag `android-mvp-final`.
 
 ## Verification results
 
@@ -105,8 +105,8 @@ PR-003 adds reproducible synthetic fixture ingestion. Parser/resolver, feature c
 - `data/relationships/src/main/kotlin/com/personalagent/data/relationships/RoomRelationshipRepositories.kt`
 - `data/relationships/src/sharedTest/kotlin/com/personalagent/data/relationships/RepositoryContract.kt`
 - `data/relationships/src/test/kotlin/com/personalagent/data/relationships/RepositoryTest.kt`
-- `docs/PR-002-plan.md`
-- `docs/PR-002-report.md`
+- `docs/android/PR-002-plan.md`
+- `docs/android/PR-002-report.md`
 - `domain/lifegraph/src/main/kotlin/com/personalagent/domain/lifegraph/Repositories.kt`
 
 ## Existing files updated

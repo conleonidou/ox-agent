@@ -1,6 +1,6 @@
 # L-2 implementation report: lead payload, deletion requests, signed catalog and sealing
 
-Implemented on 1 November 2026 on `claude/l-2-lead-payload`, branched from `main` after the simplified UI (PR #24). It is slice L-2 of the approved [lead delivery plan](lead-delivery-plan.md). **It adds no networking:** everything here prepares a delivery that only L-4 could send, after a Privacy Gate `ALLOW`, and the gate still enables no protocol in any build.
+Implemented on 1 November 2026 on `claude/l-2-lead-payload`, branched from `main` after the simplified UI (PR #24). It is slice L-2 of the approved [lead delivery plan](../lead-delivery-plan.md). **It adds no networking:** everything here prepares a delivery that only L-4 could send, after a Privacy Gate `ALLOW`, and the gate still enables no protocol in any build.
 
 ## Implemented
 

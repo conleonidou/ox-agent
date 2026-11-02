@@ -1,6 +1,6 @@
 # Exact visits and shop lookup: design amendment
 
-Status: **Proposed, 2 November 2026.** This amends `docs/visits-design.md` (decision D3 and its "no reverse geocoding or maps" rule) and AGENTS.md guardrails 1 and 5. Nothing here is built until the owner approves decisions P1–P6 in section 9. After approval, this document is the source of truth for implementing them, as `docs/visits-design.md` is for the rest of visits.
+Status: **Approved by the owner on 2 November 2026** (P1–P6, all as recommended) **and implemented:** L-1 in PR #40, L-2 in PR #41, L-3 in PR #42. This amends `docs/visits-design.md` (decision D3 and its "no reverse geocoding or maps" rule) and AGENTS.md guardrails 1 and 5. This document is the source of truth for implementing them, as `docs/visits-design.md` is for the rest of visits.
 
 Written against: `main` at `68bdb67` (after PR #38).
 

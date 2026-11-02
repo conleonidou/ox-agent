@@ -178,7 +178,7 @@ Do not add:
 3. Integrate local lead preview decisions without enabling delivery.
 4. Strengthen architecture/repository checks if needed.
 5. Run focused tests, then full CI-equivalent verification.
-6. Document results in `docs/PR-010-report.md`.
+6. Document results in `docs/android/PR-010-report.md`.
 
 ## Stop condition
 
