@@ -1,6 +1,6 @@
 # Visits in the Life Graph: design proposal
 
-Status: **Approved by the owner on 2 November 2026** (decisions D1–D8 in section 13, all as recommended). V-1 is implemented (PR #36); V-1b, V-2 and V-3 are not built yet. Decision D3 was later replaced by `docs/place-lookup-design.md` (full precision and shop lookup). This document is the source of truth for implementing visits. A change to any decision marked **Decision** needs a new owner decision recorded here first.
+Status: **Approved by the owner on 2 November 2026** (decisions D1–D8 in section 13, all as recommended). V-1 is implemented (PR #36) and V-2 on the `claude/visits-v2` branch; V-1b and V-3 are not built yet. Decision D3 was later replaced by `docs/place-lookup-design.md` (full precision and shop lookup). This document is the source of truth for implementing visits. A change to any decision marked **Decision** needs a new owner decision recorded here first.
 
 
 Written against: `main` at `b7f42ea` (after PR #33).
@@ -230,6 +230,12 @@ A purchase observation `p` (live, source `WALLET_SHORTCUT` or `BANK_MESSAGE`, ex
 - **Excluded:** any visit also within `placeRadiusM` of another merchant's anchor. Shopping centres are ambiguous, so the visit counts for neither place.
 - **Each visit** is marked `paid` if any purchase of `M` matches it (rule 7.2), otherwise `noPurchaseRecorded`.
 - **Output:** the visit list, the count in the last 30 days, the count paid in the last 30 days, the last visit, and the `observationIds` of everything used.
+
+Clarified in V-2:
+- **Times** are shown in the iPhone's own time zone, as the visit sheet shows them, not in UTC.
+- **No anchor, no card:** the place detail shows the Visits card only when the place has an anchor (section 5.2, last paragraph), so the "OX learns where this place is…" description is never shown. With no visit in the last 30 days, it reads "Not seen here in the last 30 days".
+- **The 30-day rule keeps more:** a visit made during any live purchase is kept, whether or not that purchase was resolved to a place, and bank messages included. Only anchors and the paid marks follow D5.
+- **Two windows:** the shop naming of `docs/place-lookup-design.md` keeps its 10 minutes either side; anchors and the paid marks use the 2 and 10 minutes of section 7.2.
 
 ### 7.5 Where it runs
 

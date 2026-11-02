@@ -5,11 +5,17 @@ import {
   DEFAULT_VISIT_POLICY,
   parseCandidates,
   PURCHASE_GRACE_MS,
+  placeAnchors,
   placesObservation,
+  unmatchedVisits,
   validateVisit,
+  visitsByPlace,
   visitObservation,
   type PlaceCandidate,
+  type PlacedVisit,
+  type PlacePurchase,
   type PlacesResult,
+  type PlaceVisits,
   type VisitInput,
   type VisitReason,
 } from '../core/visits';
@@ -174,6 +180,45 @@ export class VisitStore {
       `SELECT COUNT(*) AS n FROM observations WHERE ${LIVE_PLACES} AND json_extract(normalizedPayloadJson, '$.visit_id') = ? AND json_extract(normalizedPayloadJson, '$.status') = 'FAILED'`,
       visitId,
     )!.n;
+  }
+
+  /** Every live visit's times and E4 position, for the place rules (docs/visits-design.md, section 7). */
+  private placedVisits(): PlacedVisit[] {
+    return this.sql
+      .all<{ id: string; json: string }>("SELECT id, normalizedPayloadJson AS json FROM observations WHERE deletedAt IS NULL AND sourceType = 'VISIT'")
+      .map(({ id, json }) => {
+        const p = decodePayload(json);
+        return { id, arrival: Number(p.arrival), departure: Number(p.departure), latE4: Number(p.lat_e4), lonE4: Number(p.lon_e4) };
+      });
+  }
+
+  /** Live Apple Pay purchases and the place each was resolved to. Bank messages don't count (D5). */
+  private placePurchases(): PlacePurchase[] {
+    return this.sql
+      .all<{ id: string; merchantId: string; occurredAt: string }>(
+        `SELECT DISTINCT o.id, e.merchantId, o.occurredAt FROM merchant_events e
+         JOIN provenance_edges p ON p.derivedId = e.id JOIN observations o ON o.id = p.sourceId
+         WHERE o.deletedAt IS NULL AND o.sourceType = 'WALLET_SHORTCUT'`,
+      )
+      .map((r) => ({ id: r.id, merchantId: r.merchantId, occurredAtMillis: decodeInstant(r.occurredAt) }));
+  }
+
+  /** The visits at each place that has an anchor, by merchant ID, as of now. */
+  atPlaces(): ReadonlyMap<string, PlaceVisits> {
+    return visitsByPlace(this.placedVisits(), this.placePurchases(), this.clock.now());
+  }
+
+  /**
+   * The daily 30-day rule: deletes visits near no place and made during no purchase. Any live
+   * purchase keeps a visit, resolved or not and bank messages included.
+   */
+  pruneUnmatched(): number {
+    const visits = this.placedVisits();
+    const times = this.sql
+      .all<{ occurredAt: string }>("SELECT occurredAt FROM observations WHERE deletedAt IS NULL AND sourceType IN ('WALLET_SHORTCUT', 'BANK_MESSAGE')")
+      .map((r) => decodeInstant(r.occurredAt));
+    const ids = unmatchedVisits(visits, placeAnchors(visits, this.placePurchases()), times, this.clock.now());
+    return ids.reduce((n, id) => n + (this.delete(id) ? 1 : 0), 0);
   }
 
   /** Deletes one visit and what was found near it; false when it is not a live visit. */

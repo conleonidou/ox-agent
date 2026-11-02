@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import type { AgentMessage } from '@/core/agent';
 import type { IntelligenceEntry } from '@/core/model';
 import type { MemoryProgress } from '@/data/purchases';
+import type { PlaceVisits } from '@/core/visits';
 import type { StoredVisit } from '@/data/visits';
 import { IntelligenceRepository } from '@/data/repositories';
 import { loadCoffeeLabSample } from '@/data/sample';
@@ -49,6 +50,8 @@ type Snapshot = {
   visitCount: number;
   /** The newest stored visits, newest first; personal memory only. */
   recentVisits: StoredVisit[];
+  /** The visits at each place with a known location, by merchant ID; personal memory only. */
+  placeVisits: ReadonlyMap<string, PlaceVisits>;
   error: string | null;
 };
 
@@ -78,6 +81,8 @@ type LifeGraph = Snapshot & {
   forgetUnread(id: string): void;
   /** Stops visit recording and deletes every stored visit. */
   deleteAllVisits(): void;
+  /** The visits at a place, or null while OX doesn't know where it is (docs/visits-design.md, 5.2). */
+  visitsFor(merchantId: string): PlaceVisits | null;
   /** Deletes one stored visit. */
   deleteVisit(id: string): void;
   /** "Name nearby shops": on starts looking up new visits; off stops every lookup at once. */
@@ -96,7 +101,7 @@ type LifeGraph = Snapshot & {
 /** How many visits the visit sheet lists (docs/place-lookup-design.md, section 6). */
 const RECENT_VISITS = 20;
 
-const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, recentVisits: [], error: null };
+const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, recentVisits: [], placeVisits: new Map(), error: null };
 
 /** One memory as read now. Subscriptions are read apart, so one unreadable receipt cannot hide the rest. */
 function read(memory: Memory): Snapshot {
@@ -116,10 +121,12 @@ function read(memory: Memory): Snapshot {
     }
     let visitCount = 0;
     let recentVisits: StoredVisit[] = [];
+    let placeVisits: ReadonlyMap<string, PlaceVisits> = new Map();
     try {
       if (memory === 'personal') {
         visitCount = visits().count();
         recentVisits = visits().recent(RECENT_VISITS);
+        placeVisits = visits().atPlaces();
       }
     } catch {
       // Shown as no visits; the next reload reads again.
@@ -132,6 +139,7 @@ function read(memory: Memory): Snapshot {
       unread,
       visitCount,
       recentVisits,
+      placeVisits,
       error: null,
     };
   } catch {
@@ -309,6 +317,7 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
           reload();
         }
       },
+      visitsFor: (merchantId) => snapshots[memory].placeVisits.get(merchantId) ?? null,
       deleteVisit: (id) => {
         try {
           visits().delete(id);
