@@ -1,6 +1,6 @@
 # Visits in the Life Graph: design proposal
 
-Status: **Approved by the owner on 2 November 2026** (decisions D1–D8 in section 13, all as recommended). V-1 is implemented (PR #36) and V-2 on the `claude/visits-v2` branch; V-1b and V-3 are not built yet. Decision D3 was later replaced by `docs/place-lookup-design.md` (full precision and shop lookup). This document is the source of truth for implementing visits. A change to any decision marked **Decision** needs a new owner decision recorded here first.
+Status: **Approved by the owner on 2 November 2026** (decisions D1–D8 in section 13, all as recommended). V-1 is implemented (PR #36) and V-2 (PR #45); V-1b and V-3 are not built yet. Decision D3 was later replaced by `docs/place-lookup-design.md` (full precision and shop lookup). This document is the source of truth for implementing visits. A change to any decision marked **Decision** needs a new owner decision recorded here first.
 
 
 Written against: `main` at `b7f42ea` (after PR #33).

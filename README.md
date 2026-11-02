@@ -75,7 +75,7 @@ Delivery follows the slices in the [iOS architecture plan](docs/ios-architecture
 | [Visits V-1](docs/visits-design.md) (PR #36) | Visit recording through iOS `CLVisit`, kept on the phone for a year, deletable |
 | PR #38, #43 | The Home briefing in OX's own words |
 | [Shop lookup L-1 to L-3](docs/place-lookup-design.md) (PRs #40–#42) | Full-precision visits, Recent visits, nearby shops from Apple Maps behind an audited check, and the shop named when an Apple Pay purchase confirms it |
-| [Visits V-2](docs/visits-design.md) | Where each place is, learned from two Apple Pay purchases made during visits; a Visits card on the place with **Not me**; unmatched visits deleted after 30 days |
+| [Visits V-2](docs/visits-design.md) (PR #45) | Where each place is, learned from two Apple Pay purchases made during visits; a Visits card on the place with **Not me**; unmatched visits deleted after 30 days |
 
 **Next:**
 - **Visits V-1b and V-3:** a Shortcuts fallback for visit delivery, and OX mentioning visit counts once V-2 has run on the iPhone for a few weeks ([visits design](docs/visits-design.md)).
