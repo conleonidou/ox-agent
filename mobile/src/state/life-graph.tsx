@@ -13,7 +13,20 @@ import { OxIntents } from '@/platform/wallet';
 import type { LeadMatch, LeadReview } from '@/core/leads';
 import type { LeadConsent } from '@/data/leads';
 
-import { agent, dailyCheck, deleteObservation, handleNativeWork, leadMatchFor, leads, recorder, store, type Memory } from './memory';
+import {
+  agent,
+  dailyCheck,
+  deleteObservation,
+  forgetUnread,
+  handleNativeWork,
+  leadMatchFor,
+  leads,
+  recorder,
+  store,
+  unreadPurchases,
+  type Memory,
+  type UnreadPurchase,
+} from './memory';
 
 export type MemoryMode = Memory;
 
@@ -24,6 +37,8 @@ type Snapshot = {
   progress: MemoryProgress | null;
   /** Active local subscriptions in the shown memory. */
   subscriptions: LeadConsent[];
+  /** Apple Pay purchases OX could not read; personal memory only. */
+  unread: UnreadPurchase[];
   error: string | null;
 };
 
@@ -49,6 +64,8 @@ type LifeGraph = Snapshot & {
   confirmPlace(normalizedName: string, displayName: string): void;
   /** "Not a place I shop": deletes its purchases. */
   dismissPlace(normalizedName: string): void;
+  /** Deletes a purchase OX could not read. */
+  forgetUnread(id: string): void;
   /** "Not my purchase": deletes one observation in the shown memory; dependent records follow. */
   deletePurchase(observationId: string): void;
   /** The partner subscription offered for an entry, if any (computed, never stored). */
@@ -58,7 +75,7 @@ type LifeGraph = Snapshot & {
   unsubscribe(consentId: string): void;
 };
 
-const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], error: null };
+const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], error: null };
 
 /** One memory as read now. Subscriptions are read apart, so one unreadable receipt cannot hide the rest. */
 function read(memory: Memory): Snapshot {
@@ -70,11 +87,18 @@ function read(memory: Memory): Snapshot {
       // An unreadable receipt (for example after the device key changed) counts as not subscribed;
       // subscribing again replaces it.
     }
+    let unread: UnreadPurchase[] = [];
+    try {
+      if (memory === 'personal') unread = unreadPurchases();
+    } catch {
+      // The inbox is read again on the next reload.
+    }
     return {
       entries: new IntelligenceRepository(store(memory)).snapshot(),
       messages: agent(memory).messages.messages(),
       progress: memory === 'personal' ? recorder().progress() : null,
       subscriptions,
+      unread,
       error: null,
     };
   } catch {
@@ -236,6 +260,13 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
       deletePurchase: (observationId) => {
         try {
           deleteObservation(memory, observationId);
+        } finally {
+          reload();
+        }
+      },
+      forgetUnread: (id) => {
+        try {
+          forgetUnread(id);
         } finally {
           reload();
         }

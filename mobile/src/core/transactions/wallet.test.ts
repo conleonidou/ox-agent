@@ -1,4 +1,4 @@
-import { validateWalletPurchase, type WalletResult } from './wallet';
+import { describeWalletReason, validateWalletPurchase, type WalletResult } from './wallet';
 
 const AT = Date.parse('2026-11-01T10:00:00Z');
 const check = (merchant: string, amount: string, at = AT): WalletResult => validateWalletPurchase({ merchant, amount, receivedAtMillis: at });
@@ -48,5 +48,11 @@ describe('Wallet purchase validator', () => {
   it('rejects oversized fields and invalid times', () => {
     expect(check('a'.repeat(257), '€4.20')).toEqual({ kind: 'unresolved', reason: 'INPUT_TOO_LONG' });
     expect(check('Coffee Lab', '€4.20', Number.NaN)).toEqual({ kind: 'unresolved', reason: 'INVALID_TIMESTAMP' });
+  });
+
+  it('explains why a purchase could not be read', () => {
+    const result = check('Revolut', '10.00');
+    expect(result).toEqual({ kind: 'unresolved', reason: 'UNSUPPORTED_CURRENCY' });
+    if (result.kind === 'unresolved') expect(describeWalletReason(result.reason)).toMatch(/currency/);
   });
 });

@@ -3,7 +3,7 @@ import { matchLead, type LeadMatch } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
 import { DeterministicPrivacyGate } from '@/core/privacy';
 import { validateMessagePurchase } from '@/core/transactions/message';
-import { validateWalletPurchase } from '@/core/transactions/wallet';
+import { describeWalletReason, validateWalletPurchase } from '@/core/transactions/wallet';
 import type { Clock } from '@/core/time';
 import { fixedClock } from '@/core/time';
 import { openDeviceLifeGraph } from '@/data/expo-sqlite';
@@ -24,6 +24,9 @@ import { OxIntents } from '@/platform/wallet';
  * or loading it never imports into, or deletes from, personal memory.
  */
 export type { Memory };
+
+/** An Apple Pay purchase the core could not read, as the automation passed it. */
+export type UnreadPurchase = Readonly<{ id: string; merchant: string; amount: string; receivedAt: number; reason: string }>;
 
 const FILES: Record<Memory, string> = { personal: 'personal-life-graph.db', sample: 'coffee-lab-sample.db' };
 
@@ -104,8 +107,9 @@ export const recorder = () => new PurchaseRecorder(store('personal'), systemCloc
 
 /**
  * Records the Apple Pay purchases the App Intent queued, into personal memory only. Each one is
- * validated by the deterministic core; recorded, held for review or rejected, it then leaves the
- * inbox. A purchase that fails to store stays queued and is retried on the next trigger.
+ * validated by the deterministic core; recorded or held for review, it then leaves the inbox. One the
+ * core cannot read stays in the inbox, unrecorded, so Home can show it with the reason until the user
+ * dismisses it. A purchase that fails to store stays queued and is retried on the next trigger.
  */
 export function ingestWallet(): void {
   const done: string[] = [];
@@ -113,13 +117,32 @@ export function ingestWallet(): void {
     if (p.kind === 'message') continue;
     try {
       const result = validateWalletPurchase({ merchant: p.merchant, amount: p.amount, receivedAtMillis: p.receivedAt });
-      if (result.kind === 'purchase') recorder().recordWallet(p.id, result.value);
+      if (result.kind !== 'purchase') continue;
+      recorder().recordWallet(p.id, result.value);
       done.push(p.id);
     } catch {
       // Kept for the next trigger.
     }
   }
   if (done.length > 0) OxIntents.removePurchases(done);
+}
+
+/** Apple Pay purchases OX could not read, newest first, each with why. They exist only in the inbox. */
+export function unreadPurchases(): UnreadPurchase[] {
+  const unread: UnreadPurchase[] = [];
+  for (const p of OxIntents.pendingPurchases()) {
+    if (p.kind === 'message') continue;
+    const result = validateWalletPurchase({ merchant: p.merchant, amount: p.amount, receivedAtMillis: p.receivedAt });
+    if (result.kind === 'unresolved') {
+      unread.push({ id: p.id, merchant: p.merchant, amount: p.amount, receivedAt: p.receivedAt, reason: describeWalletReason(result.reason) });
+    }
+  }
+  return unread.reverse();
+}
+
+/** "Dismiss": deletes an unread purchase from the inbox; nothing else refers to it. */
+export function forgetUnread(id: string): void {
+  OxIntents.removePurchases([id]);
 }
 
 /**
