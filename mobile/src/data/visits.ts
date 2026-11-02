@@ -1,8 +1,10 @@
 import type { Clock } from '../core/time';
 import { PLACE_LOOKUP_POLICY } from '../core/privacy';
 import {
+  confirmedShop,
   DEFAULT_VISIT_POLICY,
   parseCandidates,
+  PURCHASE_GRACE_MS,
   placesObservation,
   validateVisit,
   visitObservation,
@@ -23,8 +25,18 @@ import type { Sql } from './sql';
 
 export type VisitOutcome = 'STORED' | 'ALREADY_STORED' | 'DELETED' | VisitReason;
 
-/** A stored visit as the visit sheet lists it; `places` is null until a lookup found an answer. */
-export type StoredVisit = Readonly<{ id: string; arrival: number; departure: number; accuracyM: number; places: PlaceCandidate[] | null }>;
+/**
+ * A stored visit as the visit sheet lists it. `places` is null until a lookup found an answer; `shop`
+ * is the one candidate an Apple Pay purchase during the visit confirms (docs/place-lookup-design.md, 5).
+ */
+export type StoredVisit = Readonly<{
+  id: string;
+  arrival: number;
+  departure: number;
+  accuracyM: number;
+  places: PlaceCandidate[] | null;
+  shop: PlaceCandidate | null;
+}>;
 
 /** A visit whose nearby shops are still to be looked up. */
 export type PendingLookup = Readonly<{ id: string; arrival: number; latE4: number; lonE4: number; lat: number; lon: number; accuracyM: number }>;
@@ -75,8 +87,23 @@ export class VisitStore {
       )
       .map(({ id, normalizedPayloadJson }) => {
         const p = decodePayload(normalizedPayloadJson);
-        return { id, arrival: Number(p.arrival), departure: Number(p.departure), accuracyM: Number(p.accuracy_m), places: this.found(id) };
+        const arrival = Number(p.arrival);
+        const departure = Number(p.departure);
+        const places = this.found(id);
+        const shop = places === null ? null : confirmedShop({ arrival, departure }, places, this.applePayBetween(arrival, departure));
+        return { id, arrival, departure, accuracyM: Number(p.accuracy_m), places, shop };
       });
+  }
+
+  /** Live Apple Pay purchases during a visit, with the grace either side. Bank messages don't count (D5). */
+  private applePayBetween(arrival: number, departure: number): { descriptor: string; occurredAtMillis: number }[] {
+    return this.sql
+      .all<{ occurredAt: string; json: string }>(
+        "SELECT occurredAt, normalizedPayloadJson AS json FROM observations WHERE deletedAt IS NULL AND sourceType = 'WALLET_SHORTCUT' AND occurredAt >= ? AND occurredAt <= ?",
+        encodeInstant(arrival - PURCHASE_GRACE_MS),
+        encodeInstant(departure + PURCHASE_GRACE_MS),
+      )
+      .map((r) => ({ descriptor: decodePayload(r.json).merchant_descriptor ?? '', occurredAtMillis: decodeInstant(r.occurredAt) }));
   }
 
   /** The candidates found for a visit; null while none were found. */

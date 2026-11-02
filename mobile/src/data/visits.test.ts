@@ -1,7 +1,7 @@
 import { nodeSqlite } from '../../test/node-sqlite';
 import { fixedClock } from '../core/time';
 import type { VisitInput } from '../core/visits';
-import { IntelligenceRepository } from './repositories';
+import { IntelligenceRepository, ObservationRepository } from './repositories';
 import { PurchaseRecorder } from './purchases';
 import { openLifeGraph } from './schema';
 import { VisitStore } from './visits';
@@ -151,6 +151,23 @@ describe('VisitStore', () => {
       store.deleteAll();
       expect(live()).toBe(0);
       expect(store.cachedPlaces(351_702, 333_581)).toBeNull();
+    });
+
+    it('names the shop an Apple Pay purchase during the visit confirms, until the purchase is deleted', () => {
+      const { sql, store } = setup();
+      store.record(visit(NOW - DAY, exact));
+      store.recordPlaces(store.pendingLookup(new Set())!, {
+        kind: 'found',
+        candidates: [{ name: 'Starbucks', category: 'MKPOICategoryCafe', distanceM: 8 }, shop],
+      });
+      expect(store.recent(1)[0]!.shop).toBeNull();
+      const recorder = new PurchaseRecorder(sql, fixedClock(NOW));
+      const p = validateWalletPurchase({ merchant: 'ALPHAMEGA ACROPOLIS', amount: '€12.40', receivedAtMillis: NOW - DAY + 15 * MIN });
+      if (p.kind !== 'purchase') throw new Error(p.reason);
+      recorder.recordWallet('during', p.value);
+      expect(store.recent(1)[0]!.shop).toEqual(shop);
+      new ObservationRepository(sql, fixedClock(NOW)).delete('wallet:during');
+      expect(store.recent(1)[0]!.shop).toBeNull();
     });
   });
 });
