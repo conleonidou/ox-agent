@@ -41,8 +41,12 @@ const ROW_REFLOW = LinearTransition.duration(200).easing(EASE_OUT);
 const when = (millis: number) =>
   new Date(millis).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/** The shops near a visit, never "at" one (docs/place-lookup-design.md, section 5). */
+/**
+ * Where a visit was (docs/place-lookup-design.md, section 5): "At" only when an Apple Pay purchase
+ * during the visit confirms the shop, otherwise the shops near it.
+ */
 function placeLine(visit: StoredVisit): string {
+  if (visit.shop !== null) return `At ${visit.shop.name} · paid there with Apple Pay`;
   if (visit.places === null) return `Position within about ${visit.accuracyM} m`;
   return nearLine(visit.places) ?? `No shops found nearby · within about ${visit.accuracyM} m`;
 }

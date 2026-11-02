@@ -87,6 +87,12 @@ Deterministic, in `mobile/src/core/visits/`:
 2. **Otherwise:** shown as "Near: A, B" with the two nearest candidates, and "about N m" for the nearest. Never as "at A".
 3. **No candidates:** shown with its time and duration only.
 
+Clarified in L-3:
+- **Apple Pay only:** purchases from bank text messages don't name a visit; their time is the message's arrival, as D5 found.
+- **One shop only:** if purchases during a visit match two different candidates, the visit stays "Near …".
+- **One name must cover the other:** "Alphamega Acropolis" matches "Alphamega" but not "Alphamega Hypermarket", which has a different extra word. That keeps uncertainty rather than guessing.
+- **Computed when shown, never stored:** deleting the purchase, the visit or its candidates un-names the visit at once.
+
 Nothing here changes routines, missed-purchase detection or merchant resolution; those stay as `docs/visits-design.md` decided (guardrail 2). A model never chooses between candidates.
 
 ## 6. Where it shows
