@@ -86,3 +86,21 @@ function minorUnits(value: string): number | null {
 }
 
 const unresolved = (reason: WalletReason): WalletResult => ({ kind: 'unresolved', reason });
+
+/** Why a purchase could not be read, in words for the person who made it. */
+export function describeWalletReason(reason: WalletReason): string {
+  switch (reason) {
+    case 'INVALID_TIMESTAMP':
+      return 'Its time could not be read';
+    case 'INPUT_TOO_LONG':
+      return 'The details were too long';
+    case 'AMBIGUOUS_MERCHANT':
+      return 'The place name was missing or unclear';
+    case 'UNSUPPORTED_CURRENCY':
+      return 'The amount had no currency OX knows (€, £, EUR, GBP or USD)';
+    case 'INVALID_AMOUNT':
+      return 'The amount was not a plain price';
+    case 'NOT_A_PURCHASE':
+      return 'It looked like a refund or a card check, not a purchase';
+  }
+}

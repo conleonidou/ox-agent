@@ -102,6 +102,54 @@ export function NewPlacesCard() {
 }
 
 /**
+ * Apple Pay purchases the core could not read, with the reason, so a wrongly wired automation is
+ * visible instead of silently losing purchases. Nothing here is recorded; dismissing deletes it.
+ */
+export function UnreadPurchasesCard() {
+  const router = useRouter();
+  const { mode, unread, forgetUnread } = useLifeGraph();
+  if (mode !== 'personal' || unread.length === 0) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{`OX couldn’t read ${plural(unread.length, 'purchase')}`}</CardTitle>
+        <CardDescription>Nothing was recorded. Check how your automation passes Merchant and Amount.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {unread.map((p, i) => (
+          <Animated.View key={p.id} exiting={ROW_EXIT} layout={ROW_REFLOW}>
+            {i > 0 ? <Separator /> : null}
+            <Item>
+              <ItemContent>
+                <ItemTitle>{`${p.merchant.trim() || 'No place name'} · ${p.amount.trim() || 'no amount'}`}</ItemTitle>
+                <ItemDescription>{`${p.reason} · ${formatDate(p.receivedAt)}`}</ItemDescription>
+              </ItemContent>
+              <ItemActions>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onPress={() => {
+                    haptic.remove();
+                    forgetUnread(p.id);
+                  }}
+                  accessibilityHint="Deletes this unread purchase">
+                  Dismiss
+                </Button>
+              </ItemActions>
+            </Item>
+          </Animated.View>
+        ))}
+      </CardContent>
+      <CardFooter>
+        <Button size="sm" variant="outline" onPress={() => router.push('/wallet-setup')}>
+          Apple Pay recording
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
+/**
  * Quiet status at the end of the home screen: how memory is growing, with each confirmed place's
  * progress toward the engine's real routine threshold. Everything is counted on this iPhone.
  */

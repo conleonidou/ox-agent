@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Briefing } from '@/components/briefing';
-import { NewPlacesCard } from '@/components/memory-progress';
+import { NewPlacesCard, UnreadPurchasesCard } from '@/components/memory-progress';
 import { LEAD_MIN_PURCHASES_365D } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
 import { formatInterval, stateSentence } from '@/core/presentation';
@@ -81,6 +81,7 @@ function Header() {
       <Briefing />
 
       {mode === 'personal' ? <NewPlacesCard /> : null}
+      <UnreadPurchasesCard />
 
       {error !== null ? (
         <View style={styles.message}>
