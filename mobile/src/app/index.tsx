@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Briefing } from '@/components/briefing';
 import { NewPlacesCard, UnreadPurchasesCard } from '@/components/memory-progress';
+import { SetupCard } from '@/components/setup-card';
 import { LEAD_MIN_PURCHASES_365D } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
 import { formatInterval, stateSentence } from '@/core/presentation';
@@ -80,6 +81,8 @@ function Header() {
 
       <Briefing />
 
+      <SetupCard />
+
       {mode === 'personal' ? <NewPlacesCard /> : null}
       <UnreadPurchasesCard />
 
@@ -92,9 +95,7 @@ function Header() {
         </View>
       ) : nothingYet && mode === 'personal' ? (
         <View style={styles.message}>
-          <Text variant="title">Start with Apple Pay</Text>
-          <Text variant="muted">Your places appear here after a few purchases. Nothing leaves this iPhone.</Text>
-          <Button onPress={() => router.push('/wallet-setup')}>Set up Apple Pay recording</Button>
+          <Text variant="muted">Your places appear here after a few purchases. To see what OX does with them first:</Text>
           <Button variant="outline" onPress={() => router.push('/example')}>
             Explore a fictional example
           </Button>
