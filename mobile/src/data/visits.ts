@@ -1,18 +1,35 @@
 import type { Clock } from '../core/time';
-import { DEFAULT_VISIT_POLICY, validateVisit, visitObservation, type VisitInput, type VisitReason } from '../core/visits';
+import { PLACE_LOOKUP_POLICY } from '../core/privacy';
+import {
+  DEFAULT_VISIT_POLICY,
+  parseCandidates,
+  placesObservation,
+  validateVisit,
+  visitObservation,
+  type PlaceCandidate,
+  type PlacesResult,
+  type VisitInput,
+  type VisitReason,
+} from '../core/visits';
 import { decodeInstant, decodePayload, encodeInstant } from './codec';
 import { ObservationRepository } from './repositories';
 import type { Sql } from './sql';
 
 /**
- * Stores validated iOS visits as Life Graph observations (docs/visits-design.md, sections 6 and 8).
- * Visits have no derived records yet, so deleting one only tombstones it.
+ * Stores validated iOS visits as Life Graph observations (docs/visits-design.md, sections 6 and 8),
+ * and the shops found near each (docs/place-lookup-design.md, section 4.4) as VISIT_PLACES
+ * observations that name their visit. Deleting a visit deletes those with it (guardrail 8).
  */
 
 export type VisitOutcome = 'STORED' | 'ALREADY_STORED' | 'DELETED' | VisitReason;
 
-/** A stored visit as the visit sheet lists it. */
-export type StoredVisit = Readonly<{ id: string; arrival: number; departure: number; accuracyM: number }>;
+/** A stored visit as the visit sheet lists it; `places` is null until a lookup found an answer. */
+export type StoredVisit = Readonly<{ id: string; arrival: number; departure: number; accuracyM: number; places: PlaceCandidate[] | null }>;
+
+/** A visit whose nearby shops are still to be looked up. */
+export type PendingLookup = Readonly<{ id: string; arrival: number; latE4: number; lonE4: number; lat: number; lon: number; accuracyM: number }>;
+
+const LIVE_PLACES = "deletedAt IS NULL AND sourceType = 'VISIT_PLACES'";
 
 const DAY = 86_400_000;
 
@@ -58,11 +75,81 @@ export class VisitStore {
       )
       .map(({ id, normalizedPayloadJson }) => {
         const p = decodePayload(normalizedPayloadJson);
-        return { id, arrival: Number(p.arrival), departure: Number(p.departure), accuracyM: Number(p.accuracy_m) };
+        return { id, arrival: Number(p.arrival), departure: Number(p.departure), accuracyM: Number(p.accuracy_m), places: this.found(id) };
       });
   }
 
-  /** Deletes one visit; false when it is not a live visit. */
+  /** The candidates found for a visit; null while none were found. */
+  private found(visitId: string): PlaceCandidate[] | null {
+    const row = this.sql.get<{ json: string }>(
+      `SELECT normalizedPayloadJson AS json FROM observations WHERE ${LIVE_PLACES} AND json_extract(normalizedPayloadJson, '$.visit_id') = ? AND json_extract(normalizedPayloadJson, '$.status') = 'FOUND'`,
+      visitId,
+    );
+    return row === undefined ? null : parseCandidates(decodePayload(row.json).candidates);
+  }
+
+  /**
+   * The newest full-precision visit with no answer yet, fewer than 3 failed attempts and not in
+   * `skip`. Visits stored rounded only are never looked up.
+   */
+  pendingLookup(skip: ReadonlySet<string>): PendingLookup | null {
+    const rows = this.sql.all<{ id: string; json: string }>(
+      `SELECT v.id, v.normalizedPayloadJson AS json FROM observations v
+       WHERE v.deletedAt IS NULL AND v.sourceType = 'VISIT' AND json_extract(v.normalizedPayloadJson, '$.lat') IS NOT NULL
+       AND (SELECT COUNT(*) FROM observations p WHERE p.deletedAt IS NULL AND p.sourceType = 'VISIT_PLACES' AND json_extract(p.normalizedPayloadJson, '$.visit_id') = v.id AND json_extract(p.normalizedPayloadJson, '$.status') = 'FOUND') = 0
+       AND (SELECT COUNT(*) FROM observations p WHERE p.deletedAt IS NULL AND p.sourceType = 'VISIT_PLACES' AND json_extract(p.normalizedPayloadJson, '$.visit_id') = v.id) < ?
+       ORDER BY v.occurredAt DESC, v.id`,
+      PLACE_LOOKUP_POLICY.maxAttempts,
+    );
+    const row = rows.find((r) => !skip.has(r.id));
+    if (row === undefined) return null;
+    const p = decodePayload(row.json);
+    return {
+      id: row.id,
+      arrival: Number(p.arrival),
+      latE4: Number(p.lat_e4),
+      lonE4: Number(p.lon_e4),
+      lat: Number(p.lat),
+      lon: Number(p.lon),
+      accuracyM: Number(p.accuracy_m),
+    };
+  }
+
+  /** Candidates found for the same E4 cell in the last 30 days, so that place is not asked about again. */
+  cachedPlaces(latE4: number, lonE4: number): PlaceCandidate[] | null {
+    const since = encodeInstant(this.clock.now() - PLACE_LOOKUP_POLICY.cacheDays * DAY);
+    const row = this.sql.get<{ json: string }>(
+      `SELECT normalizedPayloadJson AS json FROM observations WHERE ${LIVE_PLACES} AND receivedAt >= ?
+       AND json_extract(normalizedPayloadJson, '$.status') = 'FOUND' AND json_extract(normalizedPayloadJson, '$.lat_e4') = ? AND json_extract(normalizedPayloadJson, '$.lon_e4') = ?
+       ORDER BY receivedAt DESC LIMIT 1`,
+      since,
+      String(latE4),
+      String(lonE4),
+    );
+    return row === undefined ? null : parseCandidates(decodePayload(row.json).candidates);
+  }
+
+  /** Records a lookup's outcome for a live visit; false when the visit is gone or already answered. */
+  recordPlaces(visit: PendingLookup, result: PlacesResult): boolean {
+    const observation = placesObservation(visit, result);
+    return this.sql.atomic(() => {
+      const live = this.sql.get("SELECT 1 FROM observations WHERE id = ? AND deletedAt IS NULL AND sourceType = 'VISIT'", visit.id);
+      const exists = this.sql.get('SELECT 1 FROM observations WHERE id = ?', observation.id);
+      if (live === undefined || exists !== undefined) return false;
+      new ObservationRepository(this.sql, this.clock).ingest(observation);
+      return true;
+    });
+  }
+
+  /** Failed lookups recorded for a visit. */
+  failedAttempts(visitId: string): number {
+    return this.sql.get<{ n: number }>(
+      `SELECT COUNT(*) AS n FROM observations WHERE ${LIVE_PLACES} AND json_extract(normalizedPayloadJson, '$.visit_id') = ? AND json_extract(normalizedPayloadJson, '$.status') = 'FAILED'`,
+      visitId,
+    )!.n;
+  }
+
+  /** Deletes one visit and what was found near it; false when it is not a live visit. */
   delete(id: string): boolean {
     return this.deleteWhere('AND id = ?', id) === 1;
   }
@@ -84,7 +171,12 @@ export class VisitStore {
         .all<{ id: string }>(`SELECT id FROM observations WHERE deletedAt IS NULL AND sourceType = 'VISIT' ${condition}`, ...args)
         .map((r) => r.id);
       const observations = new ObservationRepository(this.sql, this.clock);
-      ids.forEach((id) => observations.delete(id));
+      for (const id of ids) {
+        observations.delete(id);
+        this.sql
+          .all<{ id: string }>(`SELECT id FROM observations WHERE ${LIVE_PLACES} AND json_extract(normalizedPayloadJson, '$.visit_id') = ?`, id)
+          .forEach((p) => observations.delete(p.id));
+      }
       return ids.length;
     });
   }

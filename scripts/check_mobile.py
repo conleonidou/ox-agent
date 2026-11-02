@@ -31,11 +31,14 @@ FORBIDDEN_CODE = {
     "eval(": re.compile(r"(?<![\w.])eval\s*\("),
     "new Function(": re.compile(r"\bnew\s+Function\s*\("),
     "expo-updates import": re.compile(r"['\"]expo-updates['\"]"),
-    # Place names and maps contact Apple's servers; visits stay coordinates only (docs/visits-design.md).
+    # Geocoding is never used (docs/visits-design.md; still forbidden by docs/place-lookup-design.md).
     "CLGeocoder": re.compile(r"\bCLGeocoder\b"),
     # Every MapKit API (search, reverse geocoding, maps, snapshots) loads data from Apple's servers.
     "MapKit import": re.compile(r"\bimport\s+MapKit\b"),
 }
+# The one reviewed MapKit use (owner decision, 2 November 2026): the shop lookup near a visit, behind
+# its own deterministic check (docs/place-lookup-design.md, section 4.6). Allowed in this file only.
+ALLOWED_CODE = {"MapKit import": {"mobile/modules/ox-places/ios/OxPlacesModule.swift"}}
 # The one reviewed remote address (owner decision, 1 November 2026): an iCloud shortcut link, opened
 # by iOS in the Shortcuts app. Any other http(s) URL in shipped sources must be reviewed first.
 ALLOWED_URL = re.compile(r"https://www\.icloud\.com/shortcuts/(?:[0-9a-f]{32}|…)")
@@ -73,7 +76,7 @@ for folder in SOURCE_DIRS:
             continue
         text = path.read_text()
         for name, pattern in FORBIDDEN_CODE.items():
-            if pattern.search(text):
+            if pattern.search(text) and str(path.relative_to(root)) not in ALLOWED_CODE.get(name, set()):
                 errors.append(f"Forbidden network/dynamic-code API ({name}): {path.relative_to(root)}")
         if not path.name.endswith((".test.ts", ".test.tsx")):
             for url in REMOTE_URL.findall(text):

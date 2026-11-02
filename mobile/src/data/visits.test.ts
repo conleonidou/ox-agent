@@ -98,4 +98,59 @@ describe('VisitStore', () => {
     expect(store.recent(20).map((v) => v.arrival)).toEqual([NOW - 2 * DAY]);
     expect(store.record(visit(NOW - DAY, { lat: 35.170_213_7, lon: 33.358_08 }))).toBe('DELETED');
   });
+
+  describe('shops near a visit', () => {
+    const exact = { lat: 35.170_213_7, lon: 33.358_08 };
+    const shop = { name: 'Alphamega', category: 'MKPOICategoryFoodMarket', distanceM: 12 };
+
+    it('looks up only full-precision visits, newest first, until answered', () => {
+      const { store } = setup();
+      store.record(visit(NOW - 3 * DAY));
+      store.record(visit(NOW - 2 * DAY, exact));
+      store.record(visit(NOW - DAY, { ...exact, latE4: 351_703, lat: 35.170_31 }));
+      const first = store.pendingLookup(new Set())!;
+      expect(first).toMatchObject({ arrival: NOW - DAY, lat: 35.170_31, lon: 33.358_08, latE4: 351_703, accuracyM: 30 });
+      expect(store.pendingLookup(new Set([first.id]))!.arrival).toBe(NOW - 2 * DAY);
+      expect(store.recordPlaces(first, { kind: 'found', candidates: [shop] })).toBe(true);
+      expect(store.recordPlaces(first, { kind: 'found', candidates: [] })).toBe(false);
+      expect(store.pendingLookup(new Set())!.arrival).toBe(NOW - 2 * DAY);
+      expect(store.recent(1)[0]!.places).toEqual([shop]);
+      expect(store.recent(3)[2]!.places).toBeNull();
+    });
+
+    it('stops after 3 failed attempts', () => {
+      const { store } = setup();
+      store.record(visit(NOW - DAY, exact));
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const pending = store.pendingLookup(new Set())!;
+        expect(store.failedAttempts(pending.id)).toBe(attempt - 1);
+        store.recordPlaces(pending, { kind: 'failed', attempt });
+      }
+      expect(store.pendingLookup(new Set())).toBeNull();
+      expect(store.recent(1)[0]!.places).toBeNull();
+    });
+
+    it('reuses an answer for the same cell for 30 days', () => {
+      const { sql, store } = setup();
+      store.record(visit(NOW - DAY, exact));
+      store.recordPlaces(store.pendingLookup(new Set())!, { kind: 'found', candidates: [shop] });
+      expect(store.cachedPlaces(351_702, 333_581)).toEqual([shop]);
+      expect(store.cachedPlaces(351_703, 333_581)).toBeNull();
+      expect(new VisitStore(sql, fixedClock(NOW + 31 * DAY)).cachedPlaces(351_702, 333_581)).toBeNull();
+    });
+
+    it('deletes the shops with their visit, one or all', () => {
+      const { sql, store } = setup();
+      const live = () => sql.get<{ n: number }>("SELECT COUNT(*) AS n FROM observations WHERE deletedAt IS NULL AND sourceType = 'VISIT_PLACES'")!.n;
+      store.record(visit(NOW - 2 * DAY, exact));
+      store.record(visit(NOW - DAY, exact));
+      for (const v of store.recent(2)) store.recordPlaces({ ...store.pendingLookup(new Set())!, id: v.id }, { kind: 'found', candidates: [shop] });
+      expect(live()).toBe(2);
+      expect(store.delete(store.recent(1)[0]!.id)).toBe(true);
+      expect(live()).toBe(1);
+      store.deleteAll();
+      expect(live()).toBe(0);
+      expect(store.cachedPlaces(351_702, 333_581)).toBeNull();
+    });
+  });
 });

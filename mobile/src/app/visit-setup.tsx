@@ -3,6 +3,8 @@ import { Alert as NativeAlert, AppState, Linking, ScrollView, StyleSheet } from 
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { formatDate } from '@/core/presentation';
+import { nearLine } from '@/core/visits';
+import { OxPlaces } from '@/platform/places';
 import { OxLocation, type VisitStatus } from '@/platform/visits';
 import { useLifeGraph } from '@/state/life-graph';
 import type { StoredVisit } from '@/data/visits';
@@ -39,6 +41,12 @@ const ROW_REFLOW = LinearTransition.duration(200).easing(EASE_OUT);
 const when = (millis: number) =>
   new Date(millis).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+/** The shops near a visit, never "at" one (docs/place-lookup-design.md, section 5). */
+function placeLine(visit: StoredVisit): string {
+  if (visit.places === null) return `Position within about ${visit.accuracyM} m`;
+  return nearLine(visit.places) ?? `No shops found nearby · within about ${visit.accuracyM} m`;
+}
+
 /** "25 min" or "1 h 20 min". */
 function stay(visit: StoredVisit): string {
   const minutes = Math.round((visit.departure - visit.arrival) / 60_000);
@@ -73,7 +81,9 @@ const COPY: Record<Step, { title: string; body: string }> = {
 
 export default function VisitSetup() {
   const theme = useTheme();
-  const { visitCount, recentVisits, deleteVisit, deleteAllVisits, reload } = useLifeGraph();
+  const { visitCount, recentVisits, deleteVisit, deleteAllVisits, setPlaceLookup, reload } = useLifeGraph();
+  // Read on every render: the life graph reloads after the switch changes.
+  const naming = OxPlaces.enabled();
   const [status, setStatus] = useState<VisitStatus>(() => OxLocation.status());
   // Set by a tap on Turn on or Allow Always: recording starts as soon as iOS reports Always and
   // Precise Location, whenever that is (after a prompt, or back from Settings).
@@ -184,13 +194,25 @@ export default function VisitSetup() {
 
       <Card>
         <CardHeader>
-          <CardTitle>What OX never does</CardTitle>
+          <CardTitle>What leaves this iPhone</CardTitle>
+          <CardDescription>{`Name nearby shops · ${naming ? 'On' : 'Off'}`}</CardDescription>
         </CardHeader>
         <CardContent>
           <CardDescription>
-            OX keeps the position iOS reports for each visit on this iPhone and never sends it anywhere. It never looks up place names or shows maps, because that would contact Apple’s servers. Visits are deleted after a year, or whenever you choose.
+            OX keeps the position iOS reports for each visit on this iPhone. To name the shops nearby, OX sends that one position, and nothing else, to Apple Maps. Apple can see your iPhone was near that point; it doesn’t learn when, for how long or what you bought. OX never sends a position anywhere else. Visits are deleted after a year, or whenever you choose.
           </CardDescription>
         </CardContent>
+        <CardFooter>
+          <Button
+            variant="outline"
+            onPress={() => {
+              haptic.commit();
+              setPlaceLookup(!naming);
+            }}
+            accessibilityHint={naming ? 'Stops sending visit positions to Apple Maps' : 'Sends each new visit position to Apple Maps to name nearby shops'}>
+            {naming ? 'Stop naming shops' : 'Name nearby shops'}
+          </Button>
+        </CardFooter>
       </Card>
 
       {visitCount > 0 ? (
@@ -206,7 +228,7 @@ export default function VisitSetup() {
                 <Item>
                   <ItemContent>
                     <ItemTitle>{`${when(v.arrival)} · ${stay(v)}`}</ItemTitle>
-                    <ItemDescription>{`Position within about ${v.accuracyM} m`}</ItemDescription>
+                    <ItemDescription>{placeLine(v)}</ItemDescription>
                   </ItemContent>
                   <ItemActions>
                     <Button
