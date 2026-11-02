@@ -2,7 +2,7 @@ import type { IntelligenceEntry } from '../model';
 import { fixedClock } from '../time';
 import { AgentConversation, type ConversationStore } from './conversation';
 import { validateDraft, type AgentMessage, type AgentMessageDraft } from './message';
-import { factsFor, instructionsFor, OX_INSTRUCTIONS, validateAnswer, type OxModel } from './ox';
+import { BRIEFING_REQUEST, composeBriefing, factsFor, instructionsFor, OX_INSTRUCTIONS, validateAnswer, type OxModel } from './ox';
 
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-03-27T08:00:00Z');
@@ -157,5 +157,24 @@ describe('AgentConversation.askOx', () => {
     const { store, calls } = await ask('All good!', [entry('weak', 'Weak Place', 0.5)], 'How is Weak Place?');
     expect(calls).toEqual([]);
     expect(store.all[1]!.text).toBe("I don't have enough reliable evidence about Weak Place yet.");
+  });
+});
+
+describe("OX's briefing", () => {
+  it('asks the model about every place and keeps a validated answer', async () => {
+    const { m, calls } = model('Coffee Lab has gone quiet; you usually buy there every week.');
+    expect(await composeBriefing(m, [coffee, bakery], NOW, false)).toBe('Coffee Lab has gone quiet; you usually buy there every week.');
+    expect(calls[0]!.question).toBe(BRIEFING_REQUEST);
+    expect(calls[0]!.instructions).toContain('Coffee Lab');
+    expect(calls[0]!.instructions).toContain('Alpha Bakery');
+  });
+
+  it('returns null without places, without the model, or when the answer invents', async () => {
+    expect(await composeBriefing(model('Hello').m, [], NOW, false)).toBeNull();
+    for (const reply of [null, 'You went to Coffee Lab 40 times.', 'Try Nowhere Cafe, see https://x.y']) {
+      expect(await composeBriefing(model(reply).m, [coffee], NOW, false)).toBeNull();
+    }
+    const failing: OxModel = { respond: () => Promise.reject(new Error('refused')), proposePurchase: async () => null };
+    expect(await composeBriefing(failing, [coffee], NOW, false)).toBeNull();
   });
 });
