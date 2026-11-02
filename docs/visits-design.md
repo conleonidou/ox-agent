@@ -2,6 +2,8 @@
 
 Status: **Approved by the owner on 2 November 2026** (decisions D1–D8 in section 13, all as recommended). This document is the source of truth for implementing visits. A change to any decision marked **Decision** needs a new owner decision recorded here first.
 
+Amendment proposed 2 November 2026: `docs/place-lookup-design.md` (full precision and shop lookup, replacing D3 once approved).
+
 Written against: `main` at `b7f42ea` (after PR #33).
 
 ## 1. Summary
