@@ -2,13 +2,16 @@ import { requireNativeModule, type EventSubscription } from 'expo';
 
 export type VisitAuthorization = 'notDetermined' | 'whenInUse' | 'always' | 'denied' | 'restricted';
 
-/** A completed visit as iOS reported it, position already rounded to 4 decimals (latitude × 10^4). */
+/** A completed visit as iOS reported it: full-precision degrees, and the same position × 10^4, rounded. */
 export type PendingVisit = Readonly<{
   id: string;
   arrival: number;
   departure: number;
   latE4: number;
   lonE4: number;
+  /** Absent for visits iOS delivered before full precision was stored. */
+  lat?: number;
+  lon?: number;
   accuracyM: number;
   receivedAt: number;
 }>;

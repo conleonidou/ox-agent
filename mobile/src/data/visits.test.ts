@@ -84,4 +84,18 @@ describe('VisitStore', () => {
     store.deleteAll();
     expect(new IntelligenceRepository(sql).snapshot()).toEqual(before);
   });
+
+  it('lists the newest visits first and deletes one', () => {
+    const { store } = setup();
+    store.record(visit(NOW - 2 * DAY));
+    store.record(visit(NOW - DAY, { lat: 35.170_213_7, lon: 33.358_08 }));
+    const [newest, oldest] = store.recent(20);
+    expect(newest).toMatchObject({ arrival: NOW - DAY, departure: NOW - DAY + 20 * MIN, accuracyM: 30 });
+    expect(oldest!.arrival).toBe(NOW - 2 * DAY);
+    expect(store.recent(1)).toHaveLength(1);
+    expect(store.delete(newest!.id)).toBe(true);
+    expect(store.delete(newest!.id)).toBe(false);
+    expect(store.recent(20).map((v) => v.arrival)).toEqual([NOW - 2 * DAY]);
+    expect(store.record(visit(NOW - DAY, { lat: 35.170_213_7, lon: 33.358_08 }))).toBe('DELETED');
+  });
 });

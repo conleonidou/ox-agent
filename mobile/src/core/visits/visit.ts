@@ -2,9 +2,10 @@ import { nameUuid } from '../ids';
 import { requireInstant, type ObservationCandidate } from '../model';
 
 /**
- * Validator for completed visits reported by iOS (docs/visits-design.md, section 6.3). Native code
- * has already rounded the position to 4 decimals; anything unusual stays unresolved and is not stored
- * (guardrail 7).
+ * Validator for completed visits reported by iOS (docs/visits-design.md, section 6.3, amended by
+ * docs/place-lookup-design.md, section 3). The full-precision position must agree with its rounded
+ * E4 form, which keeps the visit's ID and anchors stable; anything unusual stays unresolved and is not
+ * stored (guardrail 7).
  */
 
 export type VisitInput = Readonly<{
@@ -14,11 +15,23 @@ export type VisitInput = Readonly<{
   latE4: number;
   /** Longitude × 10^4 as an integer. */
   lonE4: number;
+  /** Full-precision degrees; absent for visits iOS delivered before full precision was stored. */
+  lat?: number;
+  lon?: number;
   accuracyM: number;
   receivedAt: number;
 }>;
 
-export type Visit = Readonly<{ arrival: number; departure: number; latE4: number; lonE4: number; accuracyM: number }>;
+export type Visit = Readonly<{
+  arrival: number;
+  departure: number;
+  latE4: number;
+  lonE4: number;
+  /** Null for a visit stored rounded only. */
+  lat: number | null;
+  lon: number | null;
+  accuracyM: number;
+}>;
 
 export type VisitReason = 'INVALID_TIME' | 'IN_PROGRESS' | 'TOO_SHORT' | 'TOO_LONG' | 'INVALID_POSITION' | 'INACCURATE';
 
@@ -42,6 +55,8 @@ export const VISIT_CONFIDENCE = 0.9;
 
 export function validateVisit(input: VisitInput, policy = DEFAULT_VISIT_POLICY): VisitResult {
   const { arrival, departure, latE4, lonE4, accuracyM, receivedAt } = input;
+  const lat = input.lat ?? null;
+  const lon = input.lon ?? null;
   if (departure >= DISTANT_FUTURE) return unresolved('IN_PROGRESS');
   try {
     [arrival, departure, receivedAt].forEach(requireInstant);
@@ -56,17 +71,20 @@ export function validateVisit(input: VisitInput, policy = DEFAULT_VISIT_POLICY):
     !Number.isInteger(lonE4) ||
     Math.abs(latE4) > 900_000 ||
     Math.abs(lonE4) > 1_800_000 ||
-    (latE4 === 0 && lonE4 === 0)
+    (latE4 === 0 && lonE4 === 0) ||
+    (lat === null) !== (lon === null) ||
+    (lat !== null && !agrees(lat, latE4, 90)) ||
+    (lon !== null && !agrees(lon, lonE4, 180))
   ) {
     return unresolved('INVALID_POSITION');
   }
   if (!Number.isInteger(accuracyM) || accuracyM <= 0 || accuracyM > policy.maxAccuracyM) return unresolved('INACCURATE');
-  return { kind: 'visit', value: { arrival, departure, latE4, lonE4, accuracyM } };
+  return { kind: 'visit', value: { arrival, departure, latE4, lonE4, lat, lon, accuracyM } };
 }
 
 /** The Life Graph observation for a validated visit; the ID makes re-delivery idempotent. */
 export function visitObservation(visit: Visit): ObservationCandidate {
-  const { arrival, departure, latE4, lonE4, accuracyM } = visit;
+  const { arrival, departure, latE4, lonE4, lat, lon, accuracyM } = visit;
   return {
     id: nameUuid(`visit:${arrival}:${departure}:${latE4}:${lonE4}`),
     source: 'VISIT',
@@ -79,10 +97,19 @@ export function visitObservation(visit: Visit): ObservationCandidate {
       lat_e4: String(latE4),
       lon_e4: String(lonE4),
       accuracy_m: String(accuracyM),
+      ...(lat === null || lon === null ? {} : { lat: String(lat), lon: String(lon) }),
     },
     confidence: VISIT_CONFIDENCE,
     sensitivity: 'SENSITIVE',
   };
+}
+
+/**
+ * `degrees` is finite, within ±`limit`, and rounds to `e4`. Swift rounds halves away from zero and
+ * JavaScript towards +∞, so an exact half may land on either neighbour.
+ */
+function agrees(degrees: number, e4: number, limit: number): boolean {
+  return Number.isFinite(degrees) && Math.abs(degrees) <= limit && Math.abs(degrees * 10_000 - e4) <= 0.5 + 1e-6;
 }
 
 const unresolved = (reason: VisitReason): VisitResult => ({ kind: 'unresolved', reason });
