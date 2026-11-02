@@ -1,6 +1,6 @@
 # Android MVP: lessons learned
 
-The Kotlin Android app (PR-001 to PR-016) is **frozen as the reference implementation**, by the owner's decision of 31 October 2026. New platform work happens in the React Native iPhone app (see [the iOS plan](ios-architecture-plan.md)). This document records what the MVP proved, what went wrong, and what the port must keep. The per-slice details are in `docs/PR-0xx-plan.md` and `docs/PR-0xx-report.md`.
+The Kotlin Android app (PR-001 to PR-016) is **frozen as the reference implementation**, by the owner's decision of 31 October 2026. New platform work happens in the React Native iPhone app (see [the iOS plan](ios-architecture-plan.md)). This document records what the MVP proved, what went wrong, and what the port must keep. The per-slice details are in `docs/android/PR-0xx-plan.md` and `docs/android/PR-0xx-report.md`.
 
 ## What the MVP proved
 

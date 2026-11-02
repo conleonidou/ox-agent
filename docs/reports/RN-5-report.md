@@ -1,6 +1,6 @@
 # RN-5 implementation report: the agent, chat and local notifications with inline reply
 
-Implemented on 1 November 2026 on `claude/rn-5-agent`, branched from `main` after RN-4 (PR #16) merged. It follows slice RN-5 of the [iOS plan](ios-architecture-plan.md) and reproduces the Android PR-014 conversation and PR-016 notifications on iOS. It adds no networking, no push registration and no new npm dependency.
+Implemented on 1 November 2026 on `claude/rn-5-agent`, branched from `main` after RN-4 (PR #16) merged. It follows slice RN-5 of the [iOS plan](../ios-architecture-plan.md) and reproduces the Android PR-014 conversation and PR-016 notifications on iOS. It adds no networking, no push registration and no new npm dependency.
 
 ## Implemented
 

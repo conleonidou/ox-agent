@@ -32,7 +32,7 @@ export function Briefing() {
       ? 'I’m following your routines on this iPhone. Ask me about any place.'
       : entries.length > 0
         ? 'I’m still learning your routines. I’ll tell you when one is clear, or when it changes.'
-        : 'I learn your routines from the Apple Pay purchases you record and tell you when one changes. Nothing leaves this iPhone.';
+        : 'I learn your routines from the Apple Pay purchases you record and tell you when one changes. Your memory stays on this iPhone.';
   return (
     <Hero>
       <View style={styles.who}>

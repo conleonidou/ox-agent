@@ -1,6 +1,6 @@
 # RN-3b implementation report: Life Graph excluded from backup
 
-Implemented on 31 October 2026 on `claude/rn-3b-backup-exclusion`, stacked on RN-3 (PR #13). It follows slice RN-3b of the [iOS plan](ios-architecture-plan.md), and lands before RN-6 brings real Apple Pay purchases into the Life Graph.
+Implemented on 31 October 2026 on `claude/rn-3b-backup-exclusion`, stacked on RN-3 (PR #13). It follows slice RN-3b of the [iOS plan](../ios-architecture-plan.md), and lands before RN-6 brings real Apple Pay purchases into the Life Graph.
 
 ## Implemented
 

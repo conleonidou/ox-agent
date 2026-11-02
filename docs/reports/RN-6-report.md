@@ -1,10 +1,10 @@
 # RN-6 implementation report: Apple Pay recording and "Building your memory"
 
-Implemented on 1 November 2026 on `claude/rn-6-wallet`, branched from `main` after RN-5 (PR #17) merged. It follows slice RN-6 of the [iOS plan](ios-architecture-plan.md): a real Apple Pay purchase becomes an observation. Bank text messages moved to **RN-6b**, which needs RN-7's on-device model and redacted sample texts (see the owner decision below).
+Implemented on 1 November 2026 on `claude/rn-6-wallet`, branched from `main` after RN-5 (PR #17) merged. It follows slice RN-6 of the [iOS plan](../ios-architecture-plan.md): a real Apple Pay purchase becomes an observation. Bank text messages moved to **RN-6b**, which needs RN-7's on-device model and redacted sample texts (see the owner decision below).
 
 ## Owner decisions recorded here (1 November 2026)
 
-- **Bank text messages: the model proposes, deterministic rules decide.** Guardrail 2 in [`AGENTS.md`](../AGENTS.md) now records this. The optional on-device model may *propose* a purchase from a forwarded bank text message. It counts only after deterministic validation:
+- **Bank text messages: the model proposes, deterministic rules decide.** Guardrail 2 in [`AGENTS.md`](../../AGENTS.md) now records this. The optional on-device model may *propose* a purchase from a forwarded bank text message. It counts only after deterministic validation:
   - each value must appear in the message;
   - the currency must be known;
   - the message must use purchase wording, with no refund or pending signals.

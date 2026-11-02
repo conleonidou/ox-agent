@@ -5,7 +5,7 @@ Implemented on 29 October 2026 on `claude/pr-010-privacy-gate`, branched from `m
 ## Implemented
 
 - **Domain contract (`domain:privacy`, pure JVM).** Adds `EgressPurpose`, `DestinationClass`, `PayloadClass`, `EgressProtocol`, `EgressReason`, `ConsentScope`, `EgressConsent`, `EgressRequest`, the sealed `EgressDecision` (`Allow` / `AskUser` / `Deny`) and the `PrivacyGate` interface. Reason codes are a typed enum persisted by name; nothing in the policy is stringly typed.
-- **`DeterministicPrivacyGate`.** Evaluates the policy matrix in a fixed order (see [domain:privacy](../domain/privacy/README.md)). Restricted payloads are checked first, so no protocol, consent, user action or campaign match can approve them for a remote destination.
+- **`DeterministicPrivacyGate`.** Evaluates the policy matrix in a fixed order (see `domain/privacy/README.md` at tag `android-mvp-final`). Restricted payloads are checked first, so no protocol, consent, user action or campaign match can approve them for a remote destination.
 - **Untrusted proposals.** `evaluateProposal` maps string proposals to enums by exact name and denies anything unknown (`UNKNOWN_PURPOSE` / `UNKNOWN_DESTINATION` / `UNKNOWN_PAYLOAD`). A proposal cannot set `userInitiated` or attach consent.
 - **Audit.** `EgressAuditLog` (domain) and `RoomEgressAuditLog` (`data:campaigns`) write to the existing `egress_audit` table, so the Room schema stays at v3. `AuditedPrivacyGate` records every decision and returns `Deny(AUDIT_UNAVAILABLE)` if the write fails.
 - **Lead preview integration.** `RoomLeadConsentRepository` now gets its local-preview decision from the audited gate inside the consent transaction. `LeadPrivacyGate.permitsDelivery()`, which always returned false, is removed: its only caller was a test. Delivery is now answered by the general gate, and a stored receipt projects to `ConsentScope.LOCAL_PREVIEW`, which the gate never accepts for delivery. Hash binding, encryption, edit scrubbing, withdrawal and integrity checks are unchanged.
@@ -67,7 +67,7 @@ Consent rules for reviewed-summary delivery:
 
 ## Assumptions and RFC refinements
 
-- The RFC text is not in the repository. This slice follows `docs/PR-010-plan.md` and `docs/architecture-review-2026-10-29.md`, which derive from RFC v0.4.
+- The RFC text is not in the repository. This slice follows `docs/android/PR-010-plan.md` and `docs/architecture-review-2026-10-29.md`, which derive from RFC v0.4.
 - `PayloadClass` adds `PERSONAL_TIMELINE` and `PERSONAL_EMBEDDINGS` (restricted) to the plan's list, as the plan allows when tests are updated in the same PR.
 - The plan's `reasonCode: String` is a typed `EgressReason` enum; the audit stores its name.
 - The plan's `consentReceiptId: String?` became a typed `EgressConsent` projection plus `payloadDigest`, so the gate itself can check scope, binding, revocation and freshness instead of trusting an opaque ID.

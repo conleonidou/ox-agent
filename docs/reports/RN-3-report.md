@@ -1,6 +1,6 @@
 # RN-3 implementation report: on-device Life Graph storage with Room parity
 
-Implemented on 31 October 2026 on `claude/rn-3-storage`, built on RN-2 (PR #12). It follows slice RN-3 of the [iOS plan](ios-architecture-plan.md). The Android app is unchanged apart from one new JVM test that exports a fixture.
+Implemented on 31 October 2026 on `claude/rn-3-storage`, built on RN-2 (PR #12). It follows slice RN-3 of the [iOS plan](../ios-architecture-plan.md). The Android app is unchanged apart from one new JVM test that exports a fixture.
 
 ## Implemented
 

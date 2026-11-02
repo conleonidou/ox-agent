@@ -1,6 +1,6 @@
 # RN-2 implementation report: merchant resolver and habit engines in TypeScript with golden parity
 
-Implemented on 31 October 2026 on `claude/rn-2-engines`, built on RN-1 (PR #11). It follows slice RN-2 of the [iOS plan](ios-architecture-plan.md). The Android app is unchanged apart from new JVM tests that export fixtures.
+Implemented on 31 October 2026 on `claude/rn-2-engines`, built on RN-1 (PR #11). It follows slice RN-2 of the [iOS plan](../ios-architecture-plan.md). The Android app is unchanged apart from new JVM tests that export fixtures.
 
 ## Implemented
 

@@ -1,6 +1,6 @@
 # Campaign evaluation port: report
 
-Implemented on 1 November 2026 on `claude/campaign-port`. It ports the Kotlin campaign DSL to the iPhone's pure TypeScript core (`mobile/src/core/campaigns`), as planned in the [iOS architecture plan](ios-architecture-plan.md) (guardrail 9 row: "a port of the typed DSL with the strict decoder, malicious-rule tests and fuzz loop"). It is the last part of the Kotlin reference without TypeScript golden parity, so after it the Android app can be archived.
+Implemented on 1 November 2026 on `claude/campaign-port`. It ports the Kotlin campaign DSL to the iPhone's pure TypeScript core (`mobile/src/core/campaigns`), as planned in the [iOS architecture plan](../ios-architecture-plan.md) (guardrail 9 row: "a port of the typed DSL with the strict decoder, malicious-rule tests and fuzz loop"). It is the last part of the Kotlin reference without TypeScript golden parity, so after it the Android app can be archived.
 
 Nothing in the app uses campaigns yet; this is the deterministic core only. Campaign eligibility authorizes nothing outbound: any disclosure still has to pass the Privacy Gate.
 

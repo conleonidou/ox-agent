@@ -12,7 +12,7 @@ import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, Car
 const SECTIONS: readonly { title: string; body: string }[] = [
   {
     title: 'On this iPhone only',
-    body: 'Your purchases, the relationships OX derives from them and the evidence behind each conclusion are stored in a private database on this iPhone. The app contains no networking code: nothing is sent to us, merchants or anyone else.',
+    body: 'Your purchases, the relationships OX derives from them and the evidence behind each conclusion are stored in a private database on this iPhone. Nothing is sent to us, to merchants or to anyone else. The one exception is naming the shops near a visit, described under Visits: one position at a time goes to Apple Maps, and only while Name nearby shops is on.',
   },
   {
     title: 'Not in backups',
@@ -24,7 +24,7 @@ const SECTIONS: readonly { title: string; body: string }[] = [
   },
   {
     title: 'OX’s answers',
-    body: 'OX answers your questions, and reads the bank text messages you choose to send it, entirely on this iPhone; the app has no networking code. It works only from the facts the fixed rules worked out, and every answer is checked: numbers and places must come from those facts, or OX gives its standard answer instead.',
+    body: 'OX answers your questions, and reads the bank text messages you choose to send it, entirely on this iPhone. It works only from the facts the fixed rules worked out, and every answer is checked: numbers and places must come from those facts, or OX gives its standard answer instead.',
   },
   {
     title: 'Messages from OX',
@@ -135,7 +135,7 @@ export default function PrivacyCenter() {
       <Hero>
         <Monogram label="OX" size={44} inverted />
         <Text variant="title" inverted accessibilityRole="header">
-          Nothing leaves this iPhone
+          Your memory stays on this iPhone
         </Text>
         <Text variant="muted" inverted>
           How OX handles your information in this version.

@@ -1,6 +1,6 @@
 # RN-4 implementation report: timeline, relationship detail, sample mode and Privacy Center
 
-Implemented on 31 October 2026 on `claude/rn-4-ui`, stacked on RN-3b (PR #14). It follows slice RN-4 of the [iOS plan](ios-architecture-plan.md) and reproduces the Android journey (`IntelligenceJourneyContract`) on iOS.
+Implemented on 31 October 2026 on `claude/rn-4-ui`, stacked on RN-3b (PR #14). It follows slice RN-4 of the [iOS plan](../ios-architecture-plan.md) and reproduces the Android journey (`IntelligenceJourneyContract`) on iOS.
 
 ## Implemented
 

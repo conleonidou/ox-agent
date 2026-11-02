@@ -1,6 +1,6 @@
 # RN-1 implementation report: Privacy Gate in TypeScript with golden parity
 
-Implemented on 31 October 2026 on `claude/rn-1-privacy-gate`, built on RN-0 (`claude/rn-0-expo-scaffold`, PR #10). It follows slice RN-1 of the [iOS plan](ios-architecture-plan.md). The Android app is unchanged apart from one new JVM test.
+Implemented on 31 October 2026 on `claude/rn-1-privacy-gate`, built on RN-0 (`claude/rn-0-expo-scaffold`, PR #10). It follows slice RN-1 of the [iOS plan](../ios-architecture-plan.md). The Android app is unchanged apart from one new JVM test.
 
 ## Implemented
 

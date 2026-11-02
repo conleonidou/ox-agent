@@ -1,8 +1,7 @@
 # Visits in the Life Graph: design proposal
 
-Status: **Approved by the owner on 2 November 2026** (decisions D1–D8 in section 13, all as recommended). This document is the source of truth for implementing visits. A change to any decision marked **Decision** needs a new owner decision recorded here first.
+Status: **Approved by the owner on 2 November 2026** (decisions D1–D8 in section 13, all as recommended). V-1 is implemented (PR #36); V-1b, V-2 and V-3 are not built yet. Decision D3 was later replaced by `docs/place-lookup-design.md` (full precision and shop lookup). This document is the source of truth for implementing visits. A change to any decision marked **Decision** needs a new owner decision recorded here first.
 
-Amendment proposed 2 November 2026: `docs/place-lookup-design.md` (full precision and shop lookup, replacing D3 once approved).
 
 Written against: `main` at `b7f42ea` (after PR #33).
 
@@ -138,7 +137,7 @@ One completed visit is one observation:
 - **Rounding (Decision D3):** coordinates are rounded to 4 decimal places (about 11 m north–south, about 9 m east–west in Cyprus) in Swift, before anything is written to disk. Full-precision coordinates never reach JavaScript or storage.
 - **Times:** arrival and departure are kept to the millisecond; durations need them.
 - **Raw text:** no raw text is stored (`rawTextCiphertext` stays `NULL`).
-- **At rest:** the payload is plaintext inside the Life Graph database, like purchases. The database is excluded from backups and protected with `completeUntilFirstUserAuthentication` (`docs/RN-6-report.md`). Encrypting the payload separately is not proposed: it would protect against nothing the file protection doesn't already cover, while the app is running.
+- **At rest:** the payload is plaintext inside the Life Graph database, like purchases. The database is excluded from backups and protected with `completeUntilFirstUserAuthentication` (`docs/reports/RN-6-report.md`). Encrypting the payload separately is not proposed: it would protect against nothing the file protection doesn't already cover, while the app is running.
 
 ### 6.3 Visit validation (`mobile/src/core/visits/visit.ts`)
 
