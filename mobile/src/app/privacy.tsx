@@ -1,7 +1,9 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet } from 'react-native';
 
 import { modelAvailability, type ModelAvailability } from '@/platform/model';
+import { OxLocation } from '@/platform/visits';
 import { useLifeGraph } from '@/state/life-graph';
 import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Hero, Monogram, Text, spacing, useTheme } from '@/ui';
 
@@ -97,6 +99,31 @@ function OxNotifications() {
   );
 }
 
+/** Visit recording: on or off, what it keeps, and the way to change it (docs/visits-design.md, 5.3). */
+function Visits() {
+  const router = useRouter();
+  const { visitCount } = useLifeGraph();
+  const { enabled } = OxLocation.status();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Visits</CardTitle>
+        <CardDescription>{`${enabled ? 'On' : 'Off'} · ${visitCount} ${visitCount === 1 ? 'visit' : 'visits'} recorded`}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <CardDescription>
+          Visits are recorded only after you turn on Visit recording and give OX Always and Precise location. iOS tells OX when you stayed somewhere and for how long. OX rounds the position to about 10 metres before saving it, keeps it on this iPhone only, and never sends it anywhere. OX never looks up place names or shows maps, because that would contact Apple’s servers. Visits are deleted after a year, and Delete all visits removes them at once.
+        </CardDescription>
+      </CardContent>
+      <CardFooter>
+        <Button variant="outline" onPress={() => router.push('/visit-setup')}>
+          Visit recording
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
 export default function PrivacyCenter() {
   const theme = useTheme();
   return (
@@ -115,6 +142,7 @@ export default function PrivacyCenter() {
       </Hero>
       <OxIntelligence />
       <OxNotifications />
+      <Visits />
       {SECTIONS.map((s, i) => (
         <Card key={s.title}>
           <CardHeader>

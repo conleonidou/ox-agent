@@ -17,7 +17,9 @@ FORBIDDEN_PACKAGES = re.compile(
     r"@sentry/.*|sentry-.*|@bugsnag/.*|@datadog/.*|appcenter.*|@segment/.*|segment-.*|"
     r"@amplitude/.*|amplitude-.*|mixpanel.*|posthog.*|@posthog/.*|onesignal.*|react-native-onesignal|"
     r"axios|superagent|got|node-fetch|cross-fetch|ky|undici|socket\.io.*|@apollo/client|graphql-request|"
-    r"react-native-google-mobile-ads|expo-ads-.*|@react-native-async-storage/.*)$"
+    r"react-native-google-mobile-ads|expo-ads-.*|@react-native-async-storage/.*|"
+    # Geocoding and map tiles are network requests to Apple or others (docs/visits-design.md, 9.4).
+    r"expo-location|react-native-maps)$"
 )
 # Network or dynamic-code APIs that may not appear in our sources (no reviewed exception exists yet).
 FORBIDDEN_CODE = {
@@ -29,6 +31,10 @@ FORBIDDEN_CODE = {
     "eval(": re.compile(r"(?<![\w.])eval\s*\("),
     "new Function(": re.compile(r"\bnew\s+Function\s*\("),
     "expo-updates import": re.compile(r"['\"]expo-updates['\"]"),
+    # Place names and maps contact Apple's servers; visits stay coordinates only (docs/visits-design.md).
+    "CLGeocoder": re.compile(r"\bCLGeocoder\b"),
+    # Every MapKit API (search, reverse geocoding, maps, snapshots) loads data from Apple's servers.
+    "MapKit import": re.compile(r"\bimport\s+MapKit\b"),
 }
 # The one reviewed remote address (owner decision, 1 November 2026): an iCloud shortcut link, opened
 # by iOS in the Shortcuts app. Any other http(s) URL in shipped sources must be reviewed first.
