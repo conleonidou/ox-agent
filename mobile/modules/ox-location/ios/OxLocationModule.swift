@@ -3,9 +3,10 @@ import ExpoModulesCore
 import UIKit
 
 /**
- Visit recording (docs/visits-design.md, section 9). iOS reports places where the iPhone stayed; each
- completed visit is rounded to 4 decimal places here, before anything is written, and appended to a
- small inbox file that JavaScript validates and stores in the Life Graph. iOS relaunches the app in
+ Visit recording (docs/visits-design.md, section 9, and docs/place-lookup-design.md, section 3). iOS
+ reports places where the iPhone stayed; each completed visit is appended, at full precision and with
+ its position rounded to 4 decimal places for its ID, to a small inbox file that JavaScript validates
+ and stores in the Life Graph. iOS relaunches the app in
  the background to deliver a visit, so the delegate is created at launch by OxLocationAppDelegate.
  The inbox lives in the Life Graph directory: excluded from backups, Data Protection
  completeUntilFirstUserAuthentication. No geocoding, no maps, no network.
@@ -178,6 +179,8 @@ final class VisitRecorder: NSObject, CLLocationManagerDelegate {
       "departure": (visit.departureDate.timeIntervalSince1970 * 1000).rounded(),
       "latE4": Int((visit.coordinate.latitude * 10_000).rounded()),
       "lonE4": Int((visit.coordinate.longitude * 10_000).rounded()),
+      "lat": visit.coordinate.latitude,
+      "lon": visit.coordinate.longitude,
       "accuracyM": Int(visit.horizontalAccuracy.rounded(.up)),
       "receivedAt": now,
     ]

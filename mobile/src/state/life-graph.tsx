@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import type { AgentMessage } from '@/core/agent';
 import type { IntelligenceEntry } from '@/core/model';
 import type { MemoryProgress } from '@/data/purchases';
+import type { StoredVisit } from '@/data/visits';
 import { IntelligenceRepository } from '@/data/repositories';
 import { loadCoffeeLabSample } from '@/data/sample';
 import { OxNotifications, type NotificationAuthorization } from '@/platform/notifications';
@@ -44,6 +45,8 @@ type Snapshot = {
   unread: UnreadPurchase[];
   /** Stored visits; personal memory only. */
   visitCount: number;
+  /** The newest stored visits, newest first; personal memory only. */
+  recentVisits: StoredVisit[];
   error: string | null;
 };
 
@@ -73,6 +76,8 @@ type LifeGraph = Snapshot & {
   forgetUnread(id: string): void;
   /** Stops visit recording and deletes every stored visit. */
   deleteAllVisits(): void;
+  /** Deletes one stored visit. */
+  deleteVisit(id: string): void;
   /** Re-reads memory, e.g. after visit recording was turned on. */
   reload(): void;
   /** "Not my purchase": deletes one observation in the shown memory; dependent records follow. */
@@ -84,7 +89,10 @@ type LifeGraph = Snapshot & {
   unsubscribe(consentId: string): void;
 };
 
-const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, error: null };
+/** How many visits the visit sheet lists (docs/place-lookup-design.md, section 6). */
+const RECENT_VISITS = 20;
+
+const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, recentVisits: [], error: null };
 
 /** One memory as read now. Subscriptions are read apart, so one unreadable receipt cannot hide the rest. */
 function read(memory: Memory): Snapshot {
@@ -103,8 +111,12 @@ function read(memory: Memory): Snapshot {
       // The inbox is read again on the next reload.
     }
     let visitCount = 0;
+    let recentVisits: StoredVisit[] = [];
     try {
-      if (memory === 'personal') visitCount = visits().count();
+      if (memory === 'personal') {
+        visitCount = visits().count();
+        recentVisits = visits().recent(RECENT_VISITS);
+      }
     } catch {
       // Shown as no visits; the next reload reads again.
     }
@@ -115,6 +127,7 @@ function read(memory: Memory): Snapshot {
       subscriptions,
       unread,
       visitCount,
+      recentVisits,
       error: null,
     };
   } catch {
@@ -286,6 +299,13 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
       deleteAllVisits: () => {
         try {
           deleteAllVisits();
+        } finally {
+          reload();
+        }
+      },
+      deleteVisit: (id) => {
+        try {
+          visits().delete(id);
         } finally {
           reload();
         }

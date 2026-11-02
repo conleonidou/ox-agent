@@ -12,7 +12,7 @@ const reason = (change: Partial<VisitInput>) => {
 
 describe('visit validator', () => {
   it('accepts a completed, accurate visit as given', () => {
-    expect(check({})).toEqual({ kind: 'visit', value: { arrival: ARRIVAL, departure: ARRIVAL + 20 * MIN, latE4: 351_702, lonE4: 333_581, accuracyM: 35 } });
+    expect(check({})).toEqual({ kind: 'visit', value: { arrival: ARRIVAL, departure: ARRIVAL + 20 * MIN, latE4: 351_702, lonE4: 333_581, lat: null, lon: null, accuracyM: 35 } });
   });
 
   it('rejects a visit still in progress', () => {
@@ -42,6 +42,16 @@ describe('visit validator', () => {
     expect(reason({ latE4: 900_000, lonE4: -1_800_000 })).toBeNull();
   });
 
+  it('keeps a full-precision position only when it agrees with its rounded form', () => {
+    const exact = check({ lat: 35.170_213_7, lon: 33.358_08 });
+    expect(exact.kind === 'visit' ? [exact.value.lat, exact.value.lon] : null).toEqual([35.170_213_7, 33.358_08]);
+    expect(reason({ lat: 35.170_25, lon: 33.358_05 })).toBeNull(); // exact halves round either way
+    expect(reason({ lat: 35.1704, lon: 33.358_08 })).toBe('INVALID_POSITION');
+    expect(reason({ lat: 35.170_213_7 })).toBe('INVALID_POSITION');
+    expect(reason({ lat: Number.NaN, lon: 33.358_08 })).toBe('INVALID_POSITION');
+    expect(reason({ latE4: 900_000, lat: 90.000_01, lon: 33.358_08 })).toBe('INVALID_POSITION');
+  });
+
   it('keeps only positions accurate to 100 metres', () => {
     expect(reason({ accuracyM: 100 })).toBeNull();
     expect(reason({ accuracyM: 101 })).toBe('INACCURATE');
@@ -65,6 +75,14 @@ describe('visit observation', () => {
       lon_e4: '333581',
       accuracy_m: '35',
     });
+  });
+
+  it('adds the full-precision position when iOS gave one', () => {
+    const result = check({ lat: 35.170_213_7, lon: 33.358_08 });
+    if (result.kind !== 'visit') throw new Error('expected a visit');
+    const observation = visitObservation(result.value);
+    expect(observation.normalized).toMatchObject({ lat_e4: '351702', lon_e4: '333581', lat: '35.1702137', lon: '33.35808' });
+    expect(observation.id).toBe(visitObservation({ ...result.value, lat: null, lon: null }).id);
   });
 
   it('has the same ID for the same visit, whatever its delivery', () => {

@@ -25,7 +25,7 @@ The second is the first time OX sends anything about the person off the iPhone a
 ## 3. Full precision (replaces D3)
 
 - **Swift (`mobile/modules/ox-location`):** `didVisit` writes `lat` and `lon` (degrees, as `Double`) to the inbox entry, in addition to `latE4` and `lonE4`. It keeps the in-progress and negative-accuracy filters.
-- **Validation (`mobile/src/core/visits/visit.ts`):** `lat` must be finite, within ±90, and round to `latE4`; the same for `lon` (±180, `lonE4`). A mismatch fails with `INVALID_POSITION`. The E4 fields keep their current rules.
+- **Validation (`mobile/src/core/visits/visit.ts`):** `lat` must be finite, within ±90, and round to `latE4`; the same for `lon` (±180, `lonE4`). A mismatch fails with `INVALID_POSITION`. The E4 fields keep their current rules. An inbox entry written before this change has no `lat` and `lon`; it is stored rounded, as before. One without the other fails.
 - **Payload:** the `VISIT` observation gains `"lat"` and `"lon"`, decimal strings exactly as JavaScript prints the `Double` (`String(lat)`). `lat_e4`, `lon_e4` and `accuracy_m` stay unchanged.
 - **ID:** unchanged (`nameUuid('visit:' + arrival + ':' + departure + ':' + latE4 + ':' + lonE4)`), so a visit delivered twice is still stored once, and existing visits keep their IDs.
 - **Existing visits** keep their rounded positions; nothing can recover the digits that were never stored.

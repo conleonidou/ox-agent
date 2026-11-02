@@ -1,12 +1,49 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert as NativeAlert, AppState, Linking, ScrollView, StyleSheet } from 'react-native';
+import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { formatDate } from '@/core/presentation';
 import { OxLocation, type VisitStatus } from '@/platform/visits';
 import { useLifeGraph } from '@/state/life-graph';
-import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Hero, Monogram, Text, haptic, spacing, useTheme } from '@/ui';
+import type { StoredVisit } from '@/data/visits';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  EASE_OUT,
+  Hero,
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
+  Monogram,
+  Separator,
+  Text,
+  haptic,
+  spacing,
+  useTheme,
+} from '@/ui';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** A deleted visit fades out and the rows below close the gap, as on Home. */
+const ROW_EXIT = FadeOut.duration(150);
+const ROW_REFLOW = LinearTransition.duration(200).easing(EASE_OUT);
+
+/** "Mon 2 Nov, 10:42" in the iPhone's own time zone: when the person was there. */
+const when = (millis: number) =>
+  new Date(millis).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** "25 min" or "1 h 20 min". */
+function stay(visit: StoredVisit): string {
+  const minutes = Math.round((visit.departure - visit.arrival) / 60_000);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 === 0 ? '' : ` ${minutes % 60} min`}`;
+}
 
 /** What the sheet shows for the current permission and recording state (docs/visits-design.md, 5.1). */
 type Step = 'start' | 'needsAlways' | 'needsPrecise' | 'blocked' | 'ready' | 'recording';
@@ -36,7 +73,7 @@ const COPY: Record<Step, { title: string; body: string }> = {
 
 export default function VisitSetup() {
   const theme = useTheme();
-  const { visitCount, deleteAllVisits, reload } = useLifeGraph();
+  const { visitCount, recentVisits, deleteVisit, deleteAllVisits, reload } = useLifeGraph();
   const [status, setStatus] = useState<VisitStatus>(() => OxLocation.status());
   // Set by a tap on Turn on or Allow Always: recording starts as soon as iOS reports Always and
   // Precise Location, whenever that is (after a prompt, or back from Settings).
@@ -151,7 +188,7 @@ export default function VisitSetup() {
         </CardHeader>
         <CardContent>
           <CardDescription>
-            OX rounds each position to about 10 metres before saving it and never sends it anywhere. It never looks up place names or shows maps, because that would contact Apple’s servers. Visits are deleted after a year, or whenever you choose.
+            OX keeps the position iOS reports for each visit on this iPhone and never sends it anywhere. It never looks up place names or shows maps, because that would contact Apple’s servers. Visits are deleted after a year, or whenever you choose.
           </CardDescription>
         </CardContent>
       </Card>
@@ -159,8 +196,34 @@ export default function VisitSetup() {
       {visitCount > 0 ? (
         <Card>
           <CardHeader>
-            <CardTitle>{`${plural(visitCount, 'visit')} in your memory`}</CardTitle>
+            <CardTitle>Recent visits</CardTitle>
+            <CardDescription>{`${plural(visitCount, 'visit')} in your memory${visitCount > recentVisits.length ? ` · newest ${recentVisits.length}` : ''}`}</CardDescription>
           </CardHeader>
+          <CardContent>
+            {recentVisits.map((v, i) => (
+              <Animated.View key={v.id} exiting={ROW_EXIT} layout={ROW_REFLOW}>
+                {i > 0 ? <Separator /> : null}
+                <Item>
+                  <ItemContent>
+                    <ItemTitle>{`${when(v.arrival)} · ${stay(v)}`}</ItemTitle>
+                    <ItemDescription>{`Position within about ${v.accuracyM} m`}</ItemDescription>
+                  </ItemContent>
+                  <ItemActions>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onPress={() => {
+                        haptic.remove();
+                        deleteVisit(v.id);
+                      }}
+                      accessibilityHint="Deletes this visit from your memory">
+                      Delete
+                    </Button>
+                  </ItemActions>
+                </Item>
+              </Animated.View>
+            ))}
+          </CardContent>
           <CardFooter>
             <Button variant="outline" onPress={confirmDelete} accessibilityHint="Asks before deleting every visit">
               Delete all visits

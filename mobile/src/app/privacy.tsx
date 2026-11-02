@@ -112,7 +112,7 @@ function Visits() {
       </CardHeader>
       <CardContent>
         <CardDescription>
-          Visits are recorded only after you turn on Visit recording and give OX Always and Precise location. iOS tells OX when you stayed somewhere and for how long. OX rounds the position to about 10 metres before saving it, keeps it on this iPhone only, and never sends it anywhere. OX never looks up place names or shows maps, because that would contact Apple’s servers. Visits are deleted after a year, and Delete all visits removes them at once.
+          Visits are recorded only after you turn on Visit recording and give OX Always and Precise location. iOS tells OX when you stayed somewhere and for how long. OX keeps the position iOS reports on this iPhone only and never sends it anywhere. OX never looks up place names or shows maps, because that would contact Apple’s servers. Visits are deleted after a year, and Delete all visits removes them at once.
         </CardDescription>
       </CardContent>
       <CardFooter>

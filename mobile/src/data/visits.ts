@@ -1,6 +1,6 @@
 import type { Clock } from '../core/time';
 import { DEFAULT_VISIT_POLICY, validateVisit, visitObservation, type VisitInput, type VisitReason } from '../core/visits';
-import { decodeInstant, encodeInstant } from './codec';
+import { decodeInstant, decodePayload, encodeInstant } from './codec';
 import { ObservationRepository } from './repositories';
 import type { Sql } from './sql';
 
@@ -10,6 +10,9 @@ import type { Sql } from './sql';
  */
 
 export type VisitOutcome = 'STORED' | 'ALREADY_STORED' | 'DELETED' | VisitReason;
+
+/** A stored visit as the visit sheet lists it. */
+export type StoredVisit = Readonly<{ id: string; arrival: number; departure: number; accuracyM: number }>;
 
 const DAY = 86_400_000;
 
@@ -44,6 +47,24 @@ export class VisitStore {
       "SELECT MAX(occurredAt) AS last FROM observations WHERE deletedAt IS NULL AND sourceType = 'VISIT'",
     )!;
     return row.last === null ? null : decodeInstant(row.last);
+  }
+
+  /** The newest live visits, newest first. */
+  recent(limit: number): StoredVisit[] {
+    return this.sql
+      .all<{ id: string; normalizedPayloadJson: string }>(
+        "SELECT id, normalizedPayloadJson FROM observations WHERE deletedAt IS NULL AND sourceType = 'VISIT' ORDER BY occurredAt DESC, id LIMIT ?",
+        limit,
+      )
+      .map(({ id, normalizedPayloadJson }) => {
+        const p = decodePayload(normalizedPayloadJson);
+        return { id, arrival: Number(p.arrival), departure: Number(p.departure), accuracyM: Number(p.accuracy_m) };
+      });
+  }
+
+  /** Deletes one visit; false when it is not a live visit. */
+  delete(id: string): boolean {
+    return this.deleteWhere('AND id = ?', id) === 1;
   }
 
   /** The daily retention rule: visits that arrived more than a year ago are deleted. */
