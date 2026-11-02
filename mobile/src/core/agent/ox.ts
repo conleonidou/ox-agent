@@ -115,6 +115,28 @@ export function validateAnswer(
     : { role: 'AGENT', kind: 'ANSWER', text, merchantId: subject.merchant.id, evidence, modelPhrased: true };
 }
 
+/** What OX is asked for the Home briefing. */
+export const BRIEFING_REQUEST = 'In one or two short sentences, how do my places and routines look right now?';
+
+/**
+ * OX's briefing over the whole memory, in its own words: asked like any question, from the same
+ * facts, and validated the same way. Null without places, without the model, or when the answer
+ * fails validation; the caller then shows its deterministic text. Never stored, so it always
+ * reflects the memory as it is now.
+ */
+export async function composeBriefing(model: OxModel, entries: readonly IntelligenceEntry[], now: number, sample: boolean): Promise<string | null> {
+  if (entries.length === 0) return null;
+  const given = factPlaces(entries);
+  const facts = factsFor(given, now, sample);
+  let reply: string | null = null;
+  try {
+    reply = await model.respond(instructionsFor(facts), BRIEFING_REQUEST);
+  } catch {
+    reply = null;
+  }
+  return validateAnswer(reply, BRIEFING_REQUEST, facts, given, entries)?.text ?? null;
+}
+
 /** What OX is told when it reads a bank text message; the output schema lives with the model. */
 export const MESSAGE_INSTRUCTIONS = [
   'You read one text message that a bank or card provider sent to this person.',

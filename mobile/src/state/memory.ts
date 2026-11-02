@@ -1,4 +1,4 @@
-import { AgentConversation, AgentNotifications, MESSAGE_INSTRUCTIONS } from '@/core/agent';
+import { AgentConversation, AgentNotifications, composeBriefing, factPlaces, factsFor, MESSAGE_INSTRUCTIONS } from '@/core/agent';
 import { matchLead, type LeadMatch } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
 import { DeterministicPrivacyGate } from '@/core/privacy';
@@ -89,6 +89,21 @@ export function agent(memory: Memory): Agent {
     agents.set(memory, a);
   }
   return a;
+}
+
+/** The latest briefing per memory and its facts, so re-renders and reloads don't ask the model again. */
+const briefings = new Map<Memory, { facts: string; text: Promise<string | null> }>();
+
+/** OX's briefing over `entries` in its own words, or null to show the deterministic text. */
+export function briefing(memory: Memory, entries: readonly IntelligenceEntry[]): Promise<string | null> {
+  const now = clockFor(memory).now();
+  const sample = memory === 'sample';
+  const facts = factsFor(factPlaces(entries), now, sample);
+  const cached = briefings.get(memory);
+  if (cached?.facts === facts) return cached.text;
+  const text = composeBriefing(deviceModel, entries, now, sample);
+  briefings.set(memory, { facts, text });
+  return text;
 }
 
 /**

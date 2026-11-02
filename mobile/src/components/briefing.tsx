@@ -1,20 +1,30 @@
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { AgentMessage } from '@/core/agent';
 import { useLifeGraph } from '@/state/life-graph';
+import { briefing } from '@/state/memory';
 import { Hero, Monogram, Stat, StatRow, Text, spacing } from '@/ui';
 
-const LABELS: Partial<Record<AgentMessage['kind'], string>> = { NUDGE: 'Routine change', DIGEST: 'Weekly summary' };
-
 /**
- * OX speaks first: its latest routine change (or news, or note) in its own words, over what its
- * memory holds. Before it has said anything, it says what it can and cannot do. Replying is the
- * Ask OX bar's job, so this headline is never itself a button.
+ * OX speaks first: its latest routine change, else its briefing over what its memory holds, in its
+ * own words when the on-device model is available. Answers to questions stay in the chat. Without
+ * places or the model, it says what it can and cannot do. Replying is the Ask OX bar's job, so this
+ * headline is never itself a button.
  */
 export function Briefing() {
-  const { messages, entries } = useLifeGraph();
-  const newest = [...messages].reverse().filter((m) => m.role === 'AGENT');
-  const latest = newest.find((m) => m.kind === 'NUDGE') ?? newest.find((m) => m.kind !== 'NOTE') ?? newest[0];
+  const { messages, entries, mode } = useLifeGraph();
+  const nudge = [...messages].reverse().find((m) => m.role === 'AGENT' && m.kind === 'NUDGE');
+  const [spoken, setSpoken] = useState<string | null>(null);
+  useEffect(() => {
+    if (nudge !== undefined) return;
+    let current = true;
+    void briefing(mode, entries).then((text) => {
+      if (current) setSpoken(text);
+    });
+    return () => {
+      current = false;
+    };
+  }, [mode, entries, nudge]);
   const routines = entries.filter((e) => e.relationship.relationshipType === 'REGULAR').length;
   const purchases = entries.reduce((n, e) => n + e.events.length, 0);
   const intro =
@@ -23,19 +33,18 @@ export function Briefing() {
       : entries.length > 0
         ? 'I’m still learning your routines. I’ll tell you when one is clear, or when it changes.'
         : 'I learn your routines from the Apple Pay purchases you record and tell you when one changes. Nothing leaves this iPhone.';
-  const label = latest !== undefined ? LABELS[latest.kind] : undefined;
   return (
     <Hero>
       <View style={styles.who}>
         <Monogram label="OX" size={36} inverted />
-        {label !== undefined ? (
+        {nudge !== undefined ? (
           <Text variant="eyebrow" inverted>
-            {label}
+            Routine change
           </Text>
         ) : null}
       </View>
       <Text variant="lead" inverted>
-        {latest?.text ?? intro}
+        {nudge?.text ?? spoken ?? intro}
       </Text>
       {entries.length > 0 ? (
         <StatRow style={styles.stats}>
