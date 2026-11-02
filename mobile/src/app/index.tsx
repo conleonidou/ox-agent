@@ -154,14 +154,15 @@ function AskBar() {
 
 /** The places screen for whichever memory encloses it: home (personal) or the fictional example. */
 export function Places() {
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { entries } = useLifeGraph();
   const places = [...entries].sort(
     (a, b) => Number(a.relationship.relationshipType !== 'REGULAR') - Number(b.relationship.relationshipType !== 'REGULAR'),
   );
   return (
-    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+    // The list is the screen's first view, so the native large title collapses as it scrolls instead
+    // of staying put while the cards slide under it.
+    <>
       <FlashList
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: spacing[5], paddingBottom: ASK_HEIGHT + insets.bottom + spacing[6] }}
@@ -173,7 +174,7 @@ export function Places() {
         renderItem={({ item }) => <PlaceCard entry={item} />}
       />
       <AskBar />
-    </View>
+    </>
   );
 }
 
@@ -187,7 +188,6 @@ function Gap() {
 
 const ASK_HEIGHT = 56;
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
   header: { gap: spacing[6], paddingBottom: spacing[4] },
   message: { gap: spacing[3] },
   start: { alignSelf: 'flex-start' },
