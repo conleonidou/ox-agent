@@ -41,6 +41,17 @@ export const DEFAULT_VISIT_POLICY = {
   minMinutes: 3,
   maxHours: 16,
   maxAccuracyM: 100,
+  /** Apple Pay at the door, just before iOS marks arrival (docs/visits-design.md, section 7). */
+  purchaseBeforeArrivalMs: 2 * 60_000,
+  /** iOS detects departure late. */
+  purchaseAfterDepartureMs: 10 * 60_000,
+  anchorRadiusM: 100,
+  anchorMinPurchases: 2,
+  /** The largest cluster must be at least twice the next. */
+  anchorDominance: 2,
+  placeRadiusM: 100,
+  /** Visits near no place and matching no purchase are deleted after this. */
+  unmatchedRetentionDays: 30,
   /** Visits older than this are deleted by the daily check. */
   retentionDays: 365,
 } as const;

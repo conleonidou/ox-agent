@@ -118,6 +118,7 @@ export async function dailyCheck(): Promise<void> {
   visits().prune();
   await ingestMessages();
   new HabitRecomputation(store('personal'), systemClock).recomputeAll();
+  visits().pruneUnmatched();
   reconcileLeads('personal', new IntelligenceRepository(store('personal')).snapshot());
   const { conversation, notifications } = agent('personal');
   conversation.refresh();

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert as NativeAlert, AppState, Linking, ScrollView, StyleSheet } from 'react-native';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
+import { visitStay, visitWhen } from '@/components/visit-time';
 import { formatDate } from '@/core/presentation';
 import { nearLine } from '@/core/visits';
 import { OxPlaces } from '@/platform/places';
@@ -37,10 +38,6 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const ROW_EXIT = FadeOut.duration(150);
 const ROW_REFLOW = LinearTransition.duration(200).easing(EASE_OUT);
 
-/** "Mon 2 Nov, 10:42" in the iPhone's own time zone: when the person was there. */
-const when = (millis: number) =>
-  new Date(millis).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-
 /**
  * Where a visit was (docs/place-lookup-design.md, section 5): "At" only when an Apple Pay purchase
  * during the visit confirms the shop, otherwise the shops near it.
@@ -49,12 +46,6 @@ function placeLine(visit: StoredVisit): string {
   if (visit.shop !== null) return `At ${visit.shop.name} · paid there with Apple Pay`;
   if (visit.places === null) return `Position within about ${visit.accuracyM} m`;
   return nearLine(visit.places) ?? `No shops found nearby · within about ${visit.accuracyM} m`;
-}
-
-/** "25 min" or "1 h 20 min". */
-function stay(visit: StoredVisit): string {
-  const minutes = Math.round((visit.departure - visit.arrival) / 60_000);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 === 0 ? '' : ` ${minutes % 60} min`}`;
 }
 
 /** What the sheet shows for the current permission and recording state (docs/visits-design.md, 5.1). */
@@ -203,7 +194,7 @@ export default function VisitSetup() {
         </CardHeader>
         <CardContent>
           <CardDescription>
-            OX keeps the position iOS reports for each visit on this iPhone. To name the shops nearby, OX sends that one position, and nothing else, to Apple Maps. Apple can see your iPhone was near that point; it doesn’t learn when, for how long or what you bought. OX never sends a position anywhere else. Visits are deleted after a year, or whenever you choose.
+            OX keeps the position iOS reports for each visit on this iPhone. To name the shops nearby, OX sends that one position, and nothing else, to Apple Maps. Apple can see your iPhone was near that point; it doesn’t learn when, for how long or what you bought. OX never sends a position anywhere else. A visit near none of your places and made during no purchase is deleted after 30 days, every visit after a year, or whenever you choose.
           </CardDescription>
         </CardContent>
         <CardFooter>
@@ -231,7 +222,7 @@ export default function VisitSetup() {
                 {i > 0 ? <Separator /> : null}
                 <Item>
                   <ItemContent>
-                    <ItemTitle>{`${when(v.arrival)} · ${stay(v)}`}</ItemTitle>
+                    <ItemTitle>{`${visitWhen(v.arrival)} · ${visitStay(v)}`}</ItemTitle>
                     <ItemDescription>{placeLine(v)}</ItemDescription>
                   </ItemContent>
                   <ItemActions>

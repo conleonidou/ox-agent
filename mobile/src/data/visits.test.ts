@@ -170,4 +170,47 @@ describe('VisitStore', () => {
       expect(store.recent(1)[0]!.shop).toBeNull();
     });
   });
+
+  describe('visits at a place', () => {
+    /** Coffee Lab purchases 5 minutes into visits on the given days ago; confirmed so they resolve. */
+    const coffee = (sql: ReturnType<typeof setup>['sql'], daysAgo: number[]) => {
+      const recorder = new PurchaseRecorder(sql, fixedClock(NOW));
+      daysAgo.forEach((d, i) => {
+        const p = validateWalletPurchase({ merchant: 'Coffee Lab', amount: '€4.20', receivedAtMillis: NOW - d * DAY + 5 * MIN });
+        if (p.kind !== 'purchase') throw new Error(p.reason);
+        recorder.recordWallet(`c-${i}`, p.value);
+      });
+      recorder.confirmPlace('COFFEE LAB', 'Coffee Lab');
+      return new IntelligenceRepository(sql).snapshot().find((e) => e.merchant.displayName === 'Coffee Lab')!.merchant.id;
+    };
+
+    it('anchors a place after two Apple Pay purchases during visits, until one is deleted', () => {
+      const { sql, store } = setup();
+      store.record(visit(NOW - 9 * DAY));
+      store.record(visit(NOW - 2 * DAY, { latE4: 351_705 }));
+      store.record(visit(NOW - DAY, { latE4: 351_703 }));
+      const id = coffee(sql, [9, 2]);
+      expect(store.atPlaces().get(id)).toMatchObject({ seen30d: 3, paid30d: 2, lastVisitMillis: NOW - DAY });
+      expect(store.atPlaces().get(id)!.visits.map((v) => v.paid)).toEqual([false, true, true]);
+      new ObservationRepository(sql, fixedClock(NOW)).delete('wallet:c-0');
+      expect(store.atPlaces().has(id)).toBe(false);
+    });
+
+    it('deletes old visits near no place and made during no purchase', () => {
+      const { sql, store } = setup();
+      store.record(visit(NOW - 40 * DAY));
+      store.record(visit(NOW - 35 * DAY));
+      store.record(visit(NOW - 31 * DAY, { latE4: 361_702 }));
+      store.record(visit(NOW - 33 * DAY, { latE4: 371_702 }));
+      store.record(visit(NOW - 29 * DAY, { latE4: 381_702 }));
+      coffee(sql, [40, 35]);
+      // A purchase OX could not resolve still keeps the visit it was made during.
+      const p = validateWalletPurchase({ merchant: 'Somewhere New', amount: '€2.00', receivedAtMillis: NOW - 33 * DAY + 5 * MIN });
+      if (p.kind !== 'purchase') throw new Error(p.reason);
+      new PurchaseRecorder(sql, fixedClock(NOW)).recordWallet('new', p.value);
+      expect(store.pruneUnmatched()).toBe(1);
+      expect(store.count()).toBe(4);
+      expect(store.pruneUnmatched()).toBe(0);
+    });
+  });
 });

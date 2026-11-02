@@ -28,6 +28,7 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 - **The header** gives the conclusion in plain words ("Looks like you stopped going"), the usual gap between purchases, days since the last one, and how confident OX is.
 - **Why OX thinks so** gives the deterministic reasoning: how many observations support it, the learned interval and the threshold that was crossed. It always adds that a missing record doesn't prove you made no purchase.
 - **Show details** lists the purchases behind the conclusion. Removing one recalculates everything derived from it, including any of OX's messages that relied on it.
+- **Visits** appears once OX knows where the place is: after two Apple Pay purchases there were made during visits close together. It says how often you were seen there in the last 30 days and how many times you paid, then lists the last 10 visits, each "Paid with Apple Pay" or "No purchase recorded". **Not me** deletes a visit, and the counts follow. Visits never change the routine.
 - **Offers from …** appears only for a partner in the signed partner catalog (see [Subscribe](#subscribe-to-a-partner)).
 
 ## Chat with OX
@@ -58,7 +59,7 @@ From then on, each Apple Pay purchase reaches OX on the iPhone. The card name is
 <img src="screenshots/app/visits.png" width="300" alt="Visit recording sheet: Learn the places you go, recording on, last visit received">
 
 - **When a visit is recorded:** iOS reports one whenever you stay somewhere for a few minutes, whether or not you pay. OX needs Always and Precise location for this.
-- **What is kept:** visits from 3 minutes to 16 hours long, accurate to 100 m or better, at the position iOS reports. They are kept for a year, or until you delete them.
+- **What is kept:** visits from 3 minutes to 16 hours long, accurate to 100 m or better, at the position iOS reports. A visit near none of your places and made during no purchase is deleted after 30 days; every other visit after a year, or when you delete it.
 - **Recent visits** lists the last 20, each with a Delete button. Each shows the shop line, the day, and how long you stayed:
   - **"At *shop* · paid there with Apple Pay"** when an Apple Pay purchase during the visit (with 10 minutes either side) matches exactly one nearby shop;
   - **"Near *A*, *B* · about *N* m"** otherwise;

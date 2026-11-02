@@ -113,7 +113,7 @@ function Visits() {
       </CardHeader>
       <CardContent>
         <CardDescription>
-          Visits are recorded only after you turn on Visit recording and give OX Always and Precise location. iOS tells OX when you stayed somewhere and for how long. OX keeps the position iOS reports on this iPhone. To name the shops nearby, OX sends that one position, and nothing else, to Apple Maps. Apple can see your iPhone was near that point; it doesn’t learn when, for how long or what you bought. OX never sends a position anywhere else. Name nearby shops can be turned off in Visit recording. Visits are deleted after a year, and Delete all visits removes them at once.
+          Visits are recorded only after you turn on Visit recording and give OX Always and Precise location. iOS tells OX when you stayed somewhere and for how long. OX keeps the position iOS reports on this iPhone. To name the shops nearby, OX sends that one position, and nothing else, to Apple Maps. Apple can see your iPhone was near that point; it doesn’t learn when, for how long or what you bought. OX never sends a position anywhere else. Name nearby shops can be turned off in Visit recording. OX learns where a place is only after two Apple Pay purchases there were made during visits, and then shows how often you were there; a visit never changes a routine. A visit near none of your places and made during no purchase is deleted after 30 days, every visit after a year, and Delete all visits removes them at once.
         </CardDescription>
       </CardContent>
       <CardFooter>

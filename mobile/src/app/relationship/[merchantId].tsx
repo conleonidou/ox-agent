@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert as NativeAlert, ScrollView, StyleSheet, View } from 'react-native';
 
+import { visitStay, visitWhen } from '@/components/visit-time';
 import type { IntelligenceEntry, MerchantEvent } from '@/core/model';
 import {
   analysisOf,
@@ -32,6 +33,11 @@ import {
   EmptyHeader,
   EmptyTitle,
   Hero,
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemTitle,
   Monogram,
   Separator,
   Stat,
@@ -44,6 +50,70 @@ import {
 } from '@/ui';
 
 const DAY = 86_400_000;
+/** How many visits a place lists (docs/visits-design.md, section 5.2). */
+const PLACE_VISITS = 10;
+
+const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+
+/**
+ * "Seen here 6 times in the last 30 days · paid with Apple Pay on 4". Counts only; a visit without
+ * a purchase is "no purchase recorded", never proof that nothing was bought.
+ */
+function seenLine(seen: number, paid: number): string {
+  if (seen === 0) return 'Not seen here in the last 30 days';
+  const payment = paid === 0 ? 'no Apple Pay purchase recorded' : paid === seen ? 'paid with Apple Pay each time' : `paid with Apple Pay on ${paid}`;
+  return `Seen here ${times(seen)} in the last 30 days · ${payment}`;
+}
+
+/** Shown only once OX knows where the place is: two Apple Pay purchases made during visits there. */
+function Visits({ merchantId }: { merchantId: string }) {
+  const router = useRouter();
+  const { visitsFor, deleteVisit } = useLifeGraph();
+  const place = visitsFor(merchantId);
+  if (place === null || place.visits.length === 0) return null;
+  const confirmNotMe = (id: string) =>
+    NativeAlert.alert('Remove this visit?', 'It is deleted from your memory, and the counts for this place are recalculated. This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        onPress: () => {
+          haptic.remove();
+          deleteVisit(id);
+        },
+      },
+    ]);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Visits</CardTitle>
+        <CardDescription>{seenLine(place.seen30d, place.paid30d)}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {place.visits.slice(0, PLACE_VISITS).map((v, i) => (
+          <View key={v.id}>
+            {i > 0 ? <Separator /> : null}
+            <Item>
+              <ItemContent>
+                <ItemTitle>{`${visitWhen(v.arrival)} · ${visitStay(v)}`}</ItemTitle>
+                <ItemDescription>{v.paid ? 'Paid with Apple Pay' : 'No purchase recorded'}</ItemDescription>
+              </ItemContent>
+              <ItemActions>
+                <Button size="sm" variant="outline" onPress={() => confirmNotMe(v.id)} accessibilityLabel={`Not me: visit on ${visitWhen(v.arrival)}`}>
+                  Not me
+                </Button>
+              </ItemActions>
+            </Item>
+          </View>
+        ))}
+      </CardContent>
+      <CardFooter>
+        <Button size="sm" variant="outline" onPress={() => router.push('/visit-setup')}>
+          Visit recording
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
 
 /**
  * A place, read top to bottom: what OX concluded (a headline card with its numbers),
@@ -133,6 +203,8 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
           </Button>
         </CardFooter>
       </Card>
+
+      <Visits merchantId={entry.merchant.id} />
 
       <View style={styles.intro}>
         <Text variant="title" accessibilityRole="header">
