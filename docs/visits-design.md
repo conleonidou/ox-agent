@@ -1,6 +1,6 @@
 # Visits in the Life Graph: design proposal
 
-Status: **Proposed, awaiting owner approval** (2 November 2026). When approved, this document is the source of truth for implementing visits. A change to any decision marked **Decision** needs a new owner decision recorded here first.
+Status: **Approved by the owner on 2 November 2026** (decisions D1–D8 in section 13, all as recommended). This document is the source of truth for implementing visits. A change to any decision marked **Decision** needs a new owner decision recorded here first.
 
 Written against: `main` at `b7f42ea` (after PR #33).
 
@@ -400,4 +400,4 @@ An App Intent `Record visit` (`mobile/intents/RecordVisitIntent.swift`) with one
 | D7 | Build the Shortcuts fallback (V-1b) | Yes, given the iOS 26 visit-delivery reports |
 | D8 | Amend RFC v0.4 scope: visits as a local observation source, with the rules in this document | Yes; record it in `AGENTS.md` beside the other owner decisions |
 
-Once approved, record D1 to D8 with the date in section 13 and in `AGENTS.md`, then start V-1.
+**Owner decision, 2 November 2026:** D1 to D8 approved as recommended. Recorded in `AGENTS.md` (guardrails 1 and 5).
