@@ -9,7 +9,7 @@ import { LEAD_MIN_PURCHASES_365D } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
 import { formatInterval, stateSentence } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
-import { Button, Monogram, PressableScale, Text, initial, radius, spacing, useTheme } from '@/ui';
+import { Button, Monogram, PressableScale, Separator, Text, initial, radius, spacing, useTheme } from '@/ui';
 
 /** One line per place: the conclusion in everyday words, and its rhythm once one is learned. */
 function placeLine(entry: IntelligenceEntry): string {
@@ -131,23 +131,24 @@ function AskBar() {
   const insets = useSafeAreaInsets();
   const { memoryParams } = useLifeGraph();
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.dock, { paddingBottom: Math.max(insets.bottom, spacing[3]), backgroundColor: theme.background, borderColor: theme.border }]}>
-      <PressableScale
-        style={[styles.ask, { borderColor: theme.ring, backgroundColor: theme.card, shadowColor: theme.foreground }]}
-        accessibilityRole="button"
-        accessibilityLabel="Ask OX"
-        accessibilityHint="Opens the conversation"
-        onPress={() => router.push({ pathname: '/chat', params: { focus: '1', ...memoryParams } })}>
-        <Monogram label="OX" size={32} />
-        <Text variant="muted" style={styles.askText}>
-          Ask OX about a place
-        </Text>
-        <View style={[styles.send, { backgroundColor: theme.primary }]}>
-          <Text style={[styles.arrow, { color: theme.primaryForeground }]}>↑</Text>
-        </View>
-      </PressableScale>
+    <View pointerEvents="box-none" style={[styles.dock, { backgroundColor: theme.background }]}>
+      <Separator />
+      <View pointerEvents="box-none" style={[styles.dockInner, { paddingBottom: Math.max(insets.bottom, spacing[3]) }]}>
+        <PressableScale
+          style={[styles.ask, { borderColor: theme.ring, backgroundColor: theme.card, shadowColor: theme.foreground }]}
+          accessibilityRole="button"
+          accessibilityLabel="Ask OX"
+          accessibilityHint="Opens the conversation"
+          onPress={() => router.push({ pathname: '/chat', params: { focus: '1', ...memoryParams } })}>
+          <Monogram label="OX" size={32} />
+          <Text variant="muted" style={styles.askText}>
+            Ask OX about a place
+          </Text>
+          <View style={[styles.send, { backgroundColor: theme.primary }]}>
+            <Text style={[styles.arrow, { color: theme.primaryForeground }]}>↑</Text>
+          </View>
+        </PressableScale>
+      </View>
     </View>
   );
 }
@@ -201,10 +202,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: spacing[4],
-    paddingTop: spacing[3],
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
+  dockInner: { paddingHorizontal: spacing[4], paddingTop: spacing[3] },
   ask: {
     minHeight: ASK_HEIGHT,
     flexDirection: 'row',
