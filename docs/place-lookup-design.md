@@ -48,7 +48,7 @@ Apple receives the positions of the person's visits, one by one, from their iPho
 
 ### 4.2 Radius
 
-`radius = clamp(accuracy_m, 30, 150)` metres. Below 30 m, MapKit returns too little; above 150 m, the answer is too broad to help, and the visit is shown as "position too rough to name a shop" without a request.
+`radius = clamp(accuracy_m, 30, 150)` metres. Below 30 m, MapKit returns too little; above 150 m, the answer is too broad to help, and no request is made. Stored visits are accurate to 100 m at most, so in practice this bound guards the check rather than the visits.
 
 ### 4.3 Categories
 
@@ -70,7 +70,7 @@ No address, phone number, URL or Apple place identifier is kept. The candidates 
 
 The RFC Privacy Gate (`mobile/src/core/privacy/gate.ts`) has golden parity with the archived Kotlin reference, and its enums are frozen in `mobile/test/golden/privacy-gate.json`, which must not be edited. The lookup therefore gets its own deterministic check next to it, `mobile/src/core/privacy/place-lookup.ts`:
 
-- **Typed request:** `{ purpose: 'PLACE_LOOKUP', destination: 'APPLE_MAPS', payload: 'VISIT_POSITION', latE4, lonE4, radiusM }`. Anything else is denied.
+- **Typed request:** `{ purpose: 'PLACE_LOOKUP', destination: 'APPLE_MAPS', payload: 'VISIT_POSITION', lat, lon, radiusM }`, exactly these fields, with the full-precision position that is sent. Anything else is denied.
 - **Allowed only when:** visit recording is on, memory is personal, the radius is within 30–150 m, the daily count is under 50, and the last request was at least 10 seconds ago.
 - **Audit:** every decision, allowed or denied, is written to the existing local audit log with the reason. The position is not written to the audit row.
 - **Default deny.** The native call takes the decision object and refuses to run without an `ALLOW`, as `ox-transport` does for lead delivery.
@@ -99,7 +99,7 @@ Replace the visit sheet's "What OX never does" card and the Privacy Center's Vis
 
 > OX keeps the position iOS reports for each visit on this iPhone. To name the shops nearby, OX sends that one position, and nothing else, to Apple Maps. Apple can see your iPhone was near that point; it doesn't learn when, for how long or what you bought. OX never sends a position anywhere else. Visits are deleted after a year, or whenever you choose.
 
-A switch, **Name nearby shops**, on by default once the owner approves P3, sits under it. Turning it off stops all lookups at once; candidates already stored stay until their visit is deleted.
+A **Name nearby shops** setting, on by default (P3), sits under it, shown as On or Off with a **Stop naming shops** / **Name nearby shops** button, the app's usual on/off control. Turning it off stops all lookups at once; candidates already stored stay until their visit is deleted.
 
 ## 8. Testing
 

@@ -10,6 +10,7 @@ import { openDeviceLifeGraph } from '@/data/expo-sqlite';
 import { LeadConsentRepository } from '@/data/leads';
 import { partnersFor } from '@/data/partners';
 import { PurchaseRecorder } from '@/data/purchases';
+import { PlaceLookupAudit, PlaceLookupRunner } from '@/data/place-lookup';
 import { VisitStore } from '@/data/visits';
 import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from '@/data/repositories';
 import { SAMPLE_EVALUATED_AT } from '@/data/sample';
@@ -18,6 +19,7 @@ import { notificationPoster, OxNotifications, type Memory } from '@/platform/not
 import { verifiedCatalog } from '@/platform/catalog';
 import { deviceCipher } from '@/platform/cipher';
 import { deviceModel } from '@/platform/model';
+import { OxPlaces } from '@/platform/places';
 import { OxLocation } from '@/platform/visits';
 import { OxIntents } from '@/platform/wallet';
 
@@ -142,6 +144,24 @@ export function ingestVisits(): void {
     }
   }
   if (done.length > 0) OxLocation.removeVisits(done);
+}
+
+let placeLookup: PlaceLookupRunner | null = null;
+
+/**
+ * Names the shops near new visits through Apple Maps (docs/place-lookup-design.md). Runs after the
+ * daily check without blocking it; resolves with how many visits got an answer.
+ */
+export function lookupPlaces(): Promise<number> {
+  placeLookup ??= new PlaceLookupRunner(
+    visits(),
+    new PlaceLookupAudit(store('personal'), systemClock, newId),
+    systemClock,
+    () => ({ recording: OxLocation.status().enabled, lookupsOn: OxPlaces.enabled() }),
+    (decision, lat, lon, radiusM) => OxPlaces.nearbyShops(decision, lat, lon, radiusM),
+    (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  );
+  return placeLookup.run();
 }
 
 /** "Delete all visits": stops recording, empties the inbox and deletes every stored visit. */

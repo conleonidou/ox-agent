@@ -9,6 +9,7 @@ import type { StoredVisit } from '@/data/visits';
 import { IntelligenceRepository } from '@/data/repositories';
 import { loadCoffeeLabSample } from '@/data/sample';
 import { OxNotifications, type NotificationAuthorization } from '@/platform/notifications';
+import { OxPlaces } from '@/platform/places';
 import { OxLocation } from '@/platform/visits';
 import { OxIntents } from '@/platform/wallet';
 
@@ -24,6 +25,7 @@ import {
   handleNativeWork,
   leadMatchFor,
   leads,
+  lookupPlaces,
   recorder,
   store,
   unreadPurchases,
@@ -78,6 +80,8 @@ type LifeGraph = Snapshot & {
   deleteAllVisits(): void;
   /** Deletes one stored visit. */
   deleteVisit(id: string): void;
+  /** "Name nearby shops": on starts looking up new visits; off stops every lookup at once. */
+  setPlaceLookup(on: boolean): void;
   /** Re-reads memory, e.g. after visit recording was turned on. */
   reload(): void;
   /** "Not my purchase": deletes one observation in the shown memory; dependent records follow. */
@@ -183,6 +187,8 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
       try {
         if (check) await dailyCheck();
         await handleNativeWork(onOpen);
+        // Lookups wait between requests; they finish in the background and show when done.
+        if (check) void lookupPlaces().then((answered) => answered > 0 && reload(), () => undefined);
         const authorization = await OxNotifications.authorizationStatus();
         setNotificationState({ enabled: OxNotifications.enabledSince() !== null, authorization });
       } catch {
@@ -309,6 +315,11 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
         } finally {
           reload();
         }
+      },
+      setPlaceLookup: (on) => {
+        OxPlaces.setEnabled(on);
+        if (on) void lookupPlaces().then((answered) => answered > 0 && reload(), () => undefined);
+        reload();
       },
       reload,
       forgetUnread: (id) => {

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Linking, ScrollView, StyleSheet } from 'react-native';
 
 import { modelAvailability, type ModelAvailability } from '@/platform/model';
+import { OxPlaces } from '@/platform/places';
 import { OxLocation } from '@/platform/visits';
 import { useLifeGraph } from '@/state/life-graph';
 import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Hero, Monogram, Text, spacing, useTheme } from '@/ui';
@@ -108,11 +109,11 @@ function Visits() {
     <Card>
       <CardHeader>
         <CardTitle>Visits</CardTitle>
-        <CardDescription>{`${enabled ? 'On' : 'Off'} · ${visitCount} ${visitCount === 1 ? 'visit' : 'visits'} recorded`}</CardDescription>
+        <CardDescription>{`${enabled ? 'On' : 'Off'} · ${visitCount} ${visitCount === 1 ? 'visit' : 'visits'} recorded · naming shops ${OxPlaces.enabled() ? 'on' : 'off'}`}</CardDescription>
       </CardHeader>
       <CardContent>
         <CardDescription>
-          Visits are recorded only after you turn on Visit recording and give OX Always and Precise location. iOS tells OX when you stayed somewhere and for how long. OX keeps the position iOS reports on this iPhone only and never sends it anywhere. OX never looks up place names or shows maps, because that would contact Apple’s servers. Visits are deleted after a year, and Delete all visits removes them at once.
+          Visits are recorded only after you turn on Visit recording and give OX Always and Precise location. iOS tells OX when you stayed somewhere and for how long. OX keeps the position iOS reports on this iPhone. To name the shops nearby, OX sends that one position, and nothing else, to Apple Maps. Apple can see your iPhone was near that point; it doesn’t learn when, for how long or what you bought. OX never sends a position anywhere else. Name nearby shops can be turned off in Visit recording. Visits are deleted after a year, and Delete all visits removes them at once.
         </CardDescription>
       </CardContent>
       <CardFooter>

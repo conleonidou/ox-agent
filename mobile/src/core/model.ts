@@ -93,9 +93,10 @@ export function requireConfidence(value: number): void {
  * Where an observation came from. `WALLET_SHORTCUT` (Apple Pay through the Shortcuts Wallet
  * automation) and `BANK_MESSAGE` (a bank text message read by OX's on-device model and validated) are
  * iOS-only, a deliberate divergence from the Kotlin enum; the stored column is text. So is `VISIT`, a
- * completed iOS visit (docs/visits-design.md).
+ * completed iOS visit (docs/visits-design.md), and `VISIT_PLACES`, the shops Apple Maps found near one
+ * (docs/place-lookup-design.md).
  */
-export const SIGNAL_SOURCES = ['SYNTHETIC', 'TRANSACTION_NOTIFICATION', 'USER_CONFIRMED', 'WALLET_SHORTCUT', 'BANK_MESSAGE', 'VISIT'] as const;
+export const SIGNAL_SOURCES = ['SYNTHETIC', 'TRANSACTION_NOTIFICATION', 'USER_CONFIRMED', 'WALLET_SHORTCUT', 'BANK_MESSAGE', 'VISIT', 'VISIT_PLACES'] as const;
 export type SignalSource = (typeof SIGNAL_SOURCES)[number];
 
 export const SENSITIVITIES = ['PUBLIC', 'PERSONAL', 'SENSITIVE'] as const;
