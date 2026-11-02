@@ -86,6 +86,26 @@ describe("OX's main prompt and facts", () => {
     expect(instructionsFor(facts)).toBe(`${OX_INSTRUCTIONS}\n\nFACTS:\n${facts}`);
     expect(factsFor([entry('weak', 'Weak Place', 0.5)], NOW, false)).toContain('Weak Place: still learning');
   });
+
+  it('writes counts and days in plain English, so OX copies them right', () => {
+    const learning = (lastSeen: number, purchases: number) => {
+      const e = entry('new', 'New Place', 0.5);
+      const events = Array.from({ length: purchases }, (_, i) => ({
+        id: `ev${i}`,
+        merchantId: 'new',
+        occurredAtMillis: lastSeen,
+        eventType: 'PURCHASE_AT_MERCHANT' as const,
+        amountMinor: null,
+        currency: null,
+        confidence: 0.9,
+        observationIds: [`new-obs-${i}`],
+      }));
+      return factsFor([{ ...e, relationship: { ...e.relationship, lastSeenAtMillis: lastSeen }, events }], NOW, false);
+    };
+    expect(learning(NOW - DAY, 1)).toContain('New Place: still learning, 1 purchase recorded so far, last bought 1 day ago.');
+    expect(learning(NOW - 3 * DAY, 2)).toContain('2 purchases recorded so far, last bought 3 days ago.');
+    expect(learning(NOW - 3_600_000, 1)).toContain('last bought today.');
+  });
 });
 
 describe('validateAnswer', () => {

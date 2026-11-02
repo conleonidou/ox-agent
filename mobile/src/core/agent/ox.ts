@@ -42,6 +42,12 @@ export const MAX_OX_ANSWER = 600;
 
 const DAY_MS = 86_400_000;
 const daysAgo = (millis: number, now: number) => Math.max(0, Math.trunc((now - millis) / DAY_MS));
+/** "today", "1 day ago", "3 days ago": the model copies numbers with their words, so these must read right. */
+const ago = (millis: number, now: number) => {
+  const days = daysAgo(millis, now);
+  return days === 0 ? 'today' : `${days} ${days === 1 ? 'day' : 'days'} ago`;
+};
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The places a reply may draw on, most recently seen first. */
 export function factPlaces(entries: readonly IntelligenceEntry[]): IntelligenceEntry[] {
@@ -55,15 +61,15 @@ function fact(entry: IntelligenceEntry, now: number, sample: boolean): string {
   const r = entry.relationship;
   const name = entry.merchant.displayName;
   if (checkEvidence(entry, sample) !== null || r.relationshipType !== 'REGULAR') {
-    return `- ${name}: still learning, ${entry.events.length} purchases recorded so far, the last ${daysAgo(r.lastSeenAtMillis, now)} days ago.`;
+    return `- ${name}: still learning, ${count(entry.events.length, 'purchase')} recorded so far, last bought ${ago(r.lastSeenAtMillis, now)}.`;
   }
   const f = r.features;
   const parts = [
     `- ${name}: ${stateSentence(r.state).toLowerCase()}.`,
     f.medianIntervalHours === null ? null : `Usually every ${formatInterval(f.medianIntervalHours)}.`,
-    `Last purchase ${daysAgo(r.lastSeenAtMillis, now)} days ago.`,
+    `Last purchase ${ago(r.lastSeenAtMillis, now)}.`,
     `${f.eventCount30d} purchases in the last 30 days, ${f.eventCount90d} in 90 days and ${f.eventCount365d} in 365 days.`,
-    entry.negativeEvent === null ? null : `An expected purchase about ${daysAgo(entry.negativeEvent.expectedAtMillis, now)} days ago was not seen.`,
+    entry.negativeEvent === null ? null : `An expected purchase about ${ago(entry.negativeEvent.expectedAtMillis, now)} was not seen.`,
     `${Math.round(r.confidence * 100)}% confident.`,
   ];
   return parts.filter((p) => p !== null).join(' ');
