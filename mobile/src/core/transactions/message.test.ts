@@ -1,4 +1,4 @@
-import { MESSAGE_CONFIDENCE, validateMessagePurchase, type MessageProposal } from './message';
+import { MESSAGE_CONFIDENCE, parsePurchaseLine, validateMessagePurchase, type MessageProposal } from './message';
 
 const AT = Date.parse('2026-11-01T09:00:00Z');
 const propose = (merchant: string, amount: string, currency: string, isPurchase = true): MessageProposal => ({
@@ -32,5 +32,31 @@ describe('validateMessagePurchase', () => {
     ['an over-long message', `You spent €4.20 at Coffee Lab. ${'x'.repeat(1000)}`, propose('Coffee Lab', '4.20', 'EUR'), 'INPUT_TOO_LONG'],
   ])('leaves the message unresolved when %s', (_, text, proposal, reason) => {
     expect(validateMessagePurchase(text, proposal, AT)).toEqual({ kind: 'unresolved', reason });
+  });
+});
+
+describe('parsePurchaseLine', () => {
+  it('splits one line into a proposal', () => {
+    expect(parsePurchaseLine('ALPHAMEGA ACROPOLIS | 12.40 | EUR')).toEqual({ isPurchase: true, merchant: 'ALPHAMEGA ACROPOLIS', amount: '12.40', currency: 'EUR' });
+    expect(parsePurchaseLine('`Coffee Lab | 4.20 | eur`\nThanks!')).toEqual({ isPurchase: true, merchant: 'Coffee Lab', amount: '4.20', currency: 'EUR' });
+  });
+
+  it('reads "none" as not a purchase', () => {
+    expect(parsePurchaseLine(' none. ')).toEqual({ isPurchase: false, merchant: '', amount: '', currency: '' });
+  });
+
+  it('leaves anything else unread', () => {
+    expect(parsePurchaseLine(null)).toBeNull();
+    expect(parsePurchaseLine('')).toBeNull();
+    expect(parsePurchaseLine('The purchase was at Coffee Lab for 4.20 EUR')).toBeNull();
+    expect(parsePurchaseLine('Coffee Lab | 4.20')).toBeNull();
+    expect(parsePurchaseLine('Coffee Lab | | EUR')).toBeNull();
+    expect(parsePurchaseLine('a | b | c | d')).toBeNull();
+  });
+
+  it('still has to pass validation', () => {
+    const text = 'You paid €4.20 at Coffee Lab with your debit card.';
+    expect(validateMessagePurchase(text, parsePurchaseLine('Coffee Lab | 4.20 | EUR')!, 0).kind).toBe('purchase');
+    expect(validateMessagePurchase(text, parsePurchaseLine('Starbucks | 4.20 | EUR')!, 0)).toEqual({ kind: 'unresolved', reason: 'MERCHANT_NOT_IN_MESSAGE' });
   });
 });

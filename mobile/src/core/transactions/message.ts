@@ -67,3 +67,24 @@ export function validateMessagePurchase(message: string, proposal: MessagePropos
 }
 
 const unresolved = (reason: MessageReason): MessageResult => ({ kind: 'unresolved', reason });
+
+const NOT_A_PURCHASE: MessageProposal = { isPurchase: false, merchant: '', amount: '', currency: '' };
+
+/**
+ * The OX model's one-line reply ("merchant | amount | currency", or "none") as a proposal, by fixed
+ * rules. The first non-empty line counts; surrounding quotes and backticks are dropped. Anything else
+ * is null, so the message stays unread. The result still has to pass validateMessagePurchase.
+ */
+export function parsePurchaseLine(reply: string | null): MessageProposal | null {
+  if (reply === null) return null;
+  const line = reply
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^[\s`"'*]+|[\s`"'*.]+$/g, ''))
+    .find((l) => l.length > 0);
+  if (line === undefined) return null;
+  if (/^none$/i.test(line)) return NOT_A_PURCHASE;
+  const parts = line.split('|').map((p) => p.trim());
+  if (parts.length !== 3 || parts.some((p) => p.length === 0)) return null;
+  const [merchant, amount, currency] = parts as [string, string, string];
+  return { isPurchase: true, merchant, amount, currency: currency.toUpperCase() };
+}

@@ -124,6 +124,35 @@ Also at the owner's request, `mlx-community/Qwen3.5-2B-MLX-4bit` (1.72 GB with i
 
 The rest of the time the adapter reports "Failed to parse generated content". The same failure at 0.8B, 1.7B and 2B, while every size answers questions well, points at MLX's guided generation (`MLXGuidedGeneration` through the `FoundationModels` adapter, `mlx-swift-lm` 3.32.3) rather than at model size. A larger Qwen is unlikely to help on its own.
 
+## Messages as plain text (Qwen3.5-0.8B)
+
+At the owner's request (option 2, 3 November 2026), the OX model reads bank messages as one line of plain text instead of a structure:
+
+- **The instructions:** `MESSAGE_LINE_INSTRUCTIONS` is `MESSAGE_INSTRUCTIONS` plus the reply format: `merchant | amount | currency`, or `none`.
+- **The parser:** `parsePurchaseLine` in `mobile/src/core/transactions/message.ts` splits the line by fixed rules, with tests.
+- **The check:** the result goes through `validateMessagePurchase` as before.
+- **Unchanged:** the built-in model still fills the structure, and answers keep exactly the same instructions.
+
+<img src="screenshots/ox-model-check-plain-text.png" width="300" alt="Model check with plain-text messages: 59 of 60 answers, 2 of 30 purchases, 0.46 s per message, 881 MB">
+
+| Measure | Bar | Structured (before) | Plain text |
+| --- | --- | --- | --- |
+| Answers passing validation | Within 5 points | 59/60 | 59/60 |
+| Purchases read correctly | At least 17 | 0/30 | **2/30** |
+| Wrong purchases accepted | None | 0 | **1** |
+| Answer time, 95th percentile | Under 3 s | 1.37 s | 0.94 s |
+| Message time, 95th percentile | | 2.47 s | 0.46 s |
+| Peak app memory | Under 1.2 GB | 978 MB | 881 MB |
+
+Of the 28 missed purchases:
+- 13 had no proposal: the line didn't have three fields, for example `ALPHAMEGA ACROPOLIS | EUR 12.40`, with the currency joined to the amount;
+- 5 were called not a purchase;
+- 4 weren't a valid purchase;
+- 3 had an amount, and 2 a currency, not in the message;
+- 1 had the wrong values.
+
+The plain format removes the parse failures and is five times faster, but the 0.8B model still doesn't follow the three-field format reliably.
+
 ## What changes and what doesn't
 
 - `OXModelBackend` stays `system` in `app.json`: the app answers and reads messages exactly as before.
