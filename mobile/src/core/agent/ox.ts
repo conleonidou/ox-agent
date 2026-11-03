@@ -161,7 +161,7 @@ export const MESSAGE_INSTRUCTIONS = [
 export const MESSAGE_LINE_INSTRUCTIONS = [
   MESSAGE_INSTRUCTIONS,
   'Reply with exactly one line and nothing else.',
-  'If it reports a completed card purchase, write: merchant | amount | currency',
-  'Use the three-letter currency code, such as EUR, GBP or USD.',
-  'Otherwise, write: none',
+  'If it reports a completed card purchase, write three parts separated by " | ": the merchant name as written in the message, then the amount as written, then the three-letter currency code (EUR, GBP or USD).',
+  'For example, for "You paid GBP 3.50 at Joe Bakes" write: Joe Bakes | 3.50 | GBP',
+  'Otherwise, write only: none',
 ].join('\n');

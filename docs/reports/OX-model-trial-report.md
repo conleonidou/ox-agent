@@ -153,6 +153,29 @@ Of the 28 missed purchases:
 
 The plain format removes the parse failures and is five times faster, but the 0.8B model still doesn't follow the three-field format reliably.
 
+## LFM2-2.6B-Exp, plain text
+
+At the owner's request, `mlx-community/LFM2-2.6B-Exp-4bit` (Liquid AI, 1.45 GB, LFM Open License v1.0: free commercial use under $10M annual revenue, licence text shipped with the weights, no naming requirement). `mlx-swift-lm` supports it (`lfm2`); only the lock file changed.
+
+<img src="screenshots/ox-model-check-lfm2-2.6b.png" width="300" alt="Model check with LFM2-2.6B-Exp: 59 of 60 answers, 4 of 30 purchases, 1535 MB">
+
+**Two runs, with two wordings of the reply format:**
+
+| Run | Reply to the first message | Purchases read | Wrong accepted | Missed because of the merchant |
+| --- | --- | --- | --- | --- |
+| "write: merchant \| amount \| currency" | `merchant \| 12.40 \| EUR` | 0/30 | 0 | 30 |
+| Explained, with the example "Joe Bakes \| 3.50 \| GBP" | `Joe Bakes \| 12.40 \| EUR` | 4/30 | 1 | 25 |
+
+**The other measures** (second run): 59/60 answers, 0 naming another assistant, answers in 3.52 s at the 95th percentile, messages in 1.99 s, the first answer in 1.45 s, and **1,535 MB** peak memory.
+
+**What it shows:**
+- **The format works.** LFM2 keeps exactly to three fields and writes `none` for every non-purchase.
+- **Amount and currency are mostly right.** In the second run, 25 of the 26 misses failed only on the merchant.
+- **The merchant fails.** The model copies the placeholder or the example instead of the shop's name.
+- **The first wording was mine,** and it read as literal text to copy. The second, with a worked example, is the one committed.
+
+It also breaks the memory and answer-time bars.
+
 ## What changes and what doesn't
 
 - `OXModelBackend` stays `system` in `app.json`: the app answers and reads messages exactly as before.
