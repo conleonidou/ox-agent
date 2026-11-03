@@ -1,6 +1,6 @@
 # OX's own on-device model: design proposal
 
-Status: **Proposal, awaiting the owner's decisions** (section 11). Nothing here may be built until it is approved. It would change AGENTS.md guardrails 11 and 12, and adds dependencies that guardrail 5 requires to be reviewed.
+Status: **Proposal, awaiting the owner's decisions** (section 11). M4 was decided by the owner on 3 November 2026: Hugging Face's tokenizer is allowed as an exception to guardrail 5, under the conditions in section 4.3. Nothing here may be built until the rest is approved. It would change AGENTS.md guardrails 5, 11 and 12.
 
 Written against: `main` at `8d57ef6` (after PR #45), on 3 November 2026.
 
@@ -46,11 +46,12 @@ It is the smallest current model with a permissive licence that `mlx-swift-lm` s
 | Package | Products used | Why |
 | --- | --- | --- |
 | `ml-explore/mlx-swift` | `MLX`, `MLXNN` | Apple's array framework for Apple chips; runs the model on the GPU with Metal |
-| `ml-explore/mlx-swift-lm` | `MLXLMCommon`, `MLXLLM`, `MLXFoundationModels`, `MLXGuidedGeneration` | Qwen3.5 model code (`Libraries/MLXLLM/Models/Qwen35.swift`), loading, generation, grammar-constrained output, and an adapter to Apple's `FoundationModels` API |
+| `ml-explore/mlx-swift-lm` | `MLXLMCommon`, `MLXLLM`, `MLXFoundationModels`, `MLXGuidedGeneration`, `MLXHuggingFace` | Qwen3.5 model code (`Libraries/MLXLLM/Models/Qwen35.swift`), loading, generation, grammar-constrained output, an adapter to Apple's `FoundationModels` API, and the tokenizer loader macro |
+| `huggingface/swift-transformers` | `Tokenizers` | Qwen's tokenizer and chat template, read from the bundled model folder (section 4.3) |
 
-Both are pinned to exact versions (latest release at writing: `mlx-swift-lm` 3.32.3, 30 September 2026), and `Package.resolved` is committed.
+All are pinned to exact versions (latest `mlx-swift-lm` release at writing: 3.32.3, 30 September 2026), and `Package.resolved` is committed.
 
-**Not used:** `MLXHuggingFace` and Hugging Face's `swift-transformers`. The latter's `Tokenizers` depends on `Hub`, which depends on `swift-huggingface`, a full HTTP client with sign-in and streaming. Linking it would put networking code in the app that nothing reviewed, against guardrail 5. OX supplies its own tokenizer instead (section 4.3).
+`Tokenizers` depends on `Hub`, which depends on `swift-huggingface`, a full HTTP client with sign-in and streaming. That code is linked into the app but never called; the owner allowed it as an exception to guardrail 5 (decision M4), under the conditions in section 4.3.
 
 ### 4.2 Keep the existing Swift code: the FoundationModels adapter
 
@@ -62,35 +63,35 @@ So `OxLanguageModel.respond` and `proposePurchase` keep their bodies; only the s
 let session = LanguageModelSession(model: OxLocalModel.shared.model, instructions: instructions)
 ```
 
-`MLXLanguageModel` is built with `weightsLocation:` pointing at the app bundle's model folder, and a `load:` closure that calls `loadModelContainer(from:using:)` with OX's tokenizer loader. Nothing is downloaded.
+`MLXLanguageModel` is built with `weightsLocation:` pointing at the app bundle's model folder, and a `load:` closure that calls `loadModelContainer(from:using:)` with that folder and `#huggingFaceTokenizerLoader()`. It never uses `#hubDownloader()` or the Hugging Face cache, so nothing is downloaded.
 
 - **Requires iOS 27.** The owner's iPhone runs iOS 27.2. On older systems the module reports `unsupported` for this model and OX falls back as today.
 - **To verify in the trial:** that a session with a custom model works with Apple Intelligence turned off. If it doesn't, the fallback is `MLXLMCommon`'s `ChatSession` with `MLXGuidedGeneration` directly (iOS 17+), at the cost of rewriting the two calls (about 60 lines).
 
-### 4.3 OX's tokenizer
+### 4.3 The tokenizer: Hugging Face's, under an exception (decision M4)
 
-`MLXLMCommon` defines small `Tokenizer` and `TokenizerLoader` protocols:
-- encode and decode;
-- token and ID lookup;
-- a streaming detokenizer;
-- the chat template.
+Qwen's tokenizer and chat template come from `swift-transformers`' `Tokenizers`, loaded through `MLXHuggingFace`'s `#huggingFaceTokenizerLoader()` from the bundled `tokenizer.json` and `tokenizer_config.json`. The chat template is the model's own, run by `swift-jinja` with thinking turned off (`enable_thinking: false`). OX writes no tokenizer.
 
-OX implements them for Qwen in Swift, in `modules/ox-model/ios/QwenTokenizer.swift`:
+The packages also bring Hugging Face's downloader and HTTP client into the app. The owner allowed that on 3 November 2026, on these conditions:
 
-- **Byte-level BPE** read from the bundled `tokenizer.json`:
-  - Qwen's pre-tokenizer pattern;
-  - merges by rank;
-  - special tokens.
-- **A fixed chat template** written in Swift for exactly the turns OX sends (system, then one user message), with thinking off. No Jinja template engine.
-- **Tests:** golden token IDs for a fixed set of strings, generated once on the Mac with the reference Python tokenizer and committed. They cover accents, the euro sign, other currency signs, Greek and emoji.
+1. **Loading only from the bundle.** OX's Swift passes the bundled folder to every load. It never imports `HuggingFace` or `Hub` itself.
+2. **The scan enforces it.** `scripts/check_mobile.py` refuses these in OX's sources:
+   - `#hubDownloader`;
+   - `HubApi`, `HubClient` and `HubCache`;
+   - `import HuggingFace`, `import Hub` and `snapshot(`.
 
-About 300 lines. It is the only new code of any size in the trial.
+   `Tokenizers`, `MLXHuggingFace` and their dependencies are the only Hugging Face packages allowed in `Package.resolved`.
+3. **No credentials.** No Hugging Face token exists in the app or the repository. The `Xet` trait of `swift-huggingface` stays off.
+4. **Checked on the iPhone.** The trial runs the whole evaluation (section 9) with the iPhone in Airplane mode, and once with the network on while Xcode's network report watches the app. The app must make no connection.
+5. **Updates are reviewed.** These packages are pinned. A version change is reviewed for new network behaviour before it is merged.
+
+If any condition can't be met, the fallback is the earlier design: OX's own Qwen tokenizer (byte-level BPE from `tokenizer.json`, a fixed chat template, golden token tests; about 300 lines), with no Hugging Face package linked.
 
 ### 4.4 Building it
 
-- **Swift packages from a pod:** Expo modules are CocoaPods pods. React Native 0.88 provides `spm_dependency` for podspecs (in `react_native_pods.rb`), which adds Swift packages to a pod. `OxModel.podspec` uses it for the two packages.
+- **Swift packages from a pod:** Expo modules are CocoaPods pods. React Native 0.88 provides `spm_dependency` for podspecs (in `react_native_pods.rb`), which adds Swift packages to a pod. `OxModel.podspec` uses it for the three packages.
 - **C++:** MLX contains C++ underneath (`Cmlx`, and `MLXCXGrammar` for constrained output). OX writes none, but guardrail 11 forbids introducing C++ without an explicit architecture decision. **This needs decision M1.**
-- **The repository scans:** `scripts/check_mobile.py` keeps forbidding `URLSession` and the rest in OX's sources. A new check fails the build if `swift-transformers`, `swift-huggingface` or `MLXHuggingFace` appear in `Package.resolved` or a podspec.
+- **The repository scans:** `scripts/check_mobile.py` keeps forbidding `URLSession` and the rest in OX's sources, and adds the Hugging Face rules of section 4.3.
 
 ## 5. The weights
 
@@ -134,7 +135,7 @@ Downloading after install would be the app's own networking: a new review under 
 | 1 Local-first | The model, its weights and every prompt stay on the iPhone |
 | 2 Deterministic first | Unchanged: the model only phrases answers and proposes purchases; fixed rules decide everything |
 | 3 Model is not the authority | Unchanged: every output passes `validateAnswer` or `validateMessagePurchase` |
-| 5 No hidden networking | No HTTP client is linked: Hugging Face packages are excluded and checked (4.1, 4.4). Weights are fetched on the Mac at build time, never by the app |
+| 5 No hidden networking | Owner exception (M4): Hugging Face's HTTP client is linked through `Tokenizers` but never called. The scan forbids its download APIs in OX's sources, and the trial checks that the app makes no connection (4.3). Weights are fetched on the Mac at build time, never by the app |
 | 11 Languages | Needs decision M1: C++ inside MLX, compiled from pinned Swift packages; OX's own code stays TypeScript and Swift |
 | 12 Optional accelerator | Unchanged: without the model, OX falls back to fixed sentences. The guardrail's text names `ox-model` as primary; that stays true, with a second backend inside it |
 | 13 Credentials | None; no account, token or key is involved |
@@ -146,14 +147,13 @@ The Privacy Center's "OX's own words" keeps saying the model runs on this iPhone
 | File | Change |
 | --- | --- |
 | `mobile/modules/ox-model/ios/OxModelModule.swift` | Backend choice; `OxLocalModel` holding the `MLXLanguageModel`; sessions built from it |
-| `mobile/modules/ox-model/ios/QwenTokenizer.swift` (new) | Tokenizer and loader (4.3) |
 | `mobile/modules/ox-model/ios/OxModel.podspec` | `spm_dependency` for MLX; the `Model/` resource folder |
 | `mobile/modules/ox-model/model.lock.json` (new) | Pinned weights and hashes |
 | `scripts/fetch_model.py` (new) | Fetch and verify the weights on the Mac |
-| `scripts/check_mobile.py` | Refuse Hugging Face packages; allow the reviewed MLX packages |
+| `scripts/check_mobile.py` | Allow the reviewed MLX and `Tokenizers` packages; refuse Hugging Face download APIs in OX's sources (4.3) |
 | `mobile/modules/ox-model/index.ts`, `mobile/src/platform/model.ts` | `modelMissing` availability |
 | `mobile/src/app/model-check.tsx` (new, trial builds only) | The evaluation screen (section 9) |
-| `AGENTS.md`, README | Guardrails 11 and 12, after approval |
+| `AGENTS.md`, README | Guardrails 5, 11 and 12, after approval |
 
 No change to `mobile/src/core`.
 
@@ -202,14 +202,14 @@ If it fails, the trial ends with its report, and the built-in model stays. If it
 | M1 | Allow MLX's C++ (from pinned Swift packages, no C++ written by OX), amending guardrail 11 | Yes, for MLX only |
 | M2 | Bundle Qwen3.5-0.8B 4-bit (about 650 MB) in the app | Yes for the trial |
 | M3 | Never download models from the app; fetch weights on the Mac with hashes pinned in the repository | Yes |
-| M4 | Exclude Hugging Face packages and write OX's own Qwen tokenizer | Yes; it keeps an unreviewed HTTP client out of the app |
+| M4 | Use Hugging Face's tokenizer, linking its unused HTTP client, as an exception to guardrail 5 | **Decided by the owner, 3 November 2026:** allowed, under the conditions in section 4.3 |
 | M5 | Use iOS 27's FoundationModels adapter, keeping today's Swift code | Yes; fall back to `ChatSession` if it needs Apple Intelligence on |
 | M6 | The pass bar in section 9 | As written |
-| M7 | Record M1–M6 in AGENTS.md guardrails 11 and 12 as an owner decision | Yes, when the trial passes |
+| M7 | Record M1–M6 in AGENTS.md guardrails 5, 11 and 12 as an owner decision | Yes, when the trial passes |
 
 ## 12. Phases
 
-- **Q-1:** tokenizer with golden tests, `fetch_model.py`, the lock file and the scan rules. No model runs yet.
+- **Q-1:** `fetch_model.py`, the lock file, the packages and the scan rules, and a tokenizer test against golden token IDs from the reference Python tokenizer. No model runs yet.
 - **Q-2:** the local backend behind `OXModelBackend`, the Model check screen and the evaluation on the iPhone, with a report.
 - **Q-3, only if Q-2 passes:** `local` becomes the default, and AGENTS.md and the README are updated.
 
@@ -218,4 +218,4 @@ If it fails, the trial ends with its report, and the built-in model stays. If it
 - [mlx-community/Qwen3.5-0.8B-MLX-4bit](https://huggingface.co/mlx-community/Qwen3.5-0.8B-MLX-4bit) (licence, 4-bit build)
 - [ApX: Qwen3.5 0.8B](https://apxml.com/models/qwen35-08b) (architecture)
 - [ml-explore/mlx-swift-lm](https://github.com/ml-explore/mlx-swift-lm): `Package.swift`, `Libraries/MLXLLM/Models/Qwen35.swift`, `Libraries/MLXFoundationModels/README.md`, `Libraries/MLXLMCommon/Tokenizer.swift`
-- [huggingface/swift-transformers](https://github.com/huggingface/swift-transformers) `Package.swift` (`Tokenizers` depends on `Hub` and `swift-huggingface`)
+- [huggingface/swift-transformers](https://github.com/huggingface/swift-transformers) and [huggingface/swift-huggingface](https://github.com/huggingface/swift-huggingface) `Package.swift` (`Tokenizers` depends on `Hub` and `swift-huggingface`)
