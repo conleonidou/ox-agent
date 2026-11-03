@@ -176,6 +176,37 @@ At the owner's request, `mlx-community/LFM2-2.6B-Exp-4bit` (Liquid AI, 1.45 GB, 
 
 It also breaks the memory and answer-time bars.
 
+## Fixed rules for the money, the model names the merchant
+
+At the owner's request (3 November 2026), the work of reading a bank message was split:
+
+- **`readMoney`** (`mobile/src/core/transactions/message.ts`) reads the amount and currency by fixed rules:
+  - the one amount written next to `EUR`, `GBP`, `USD`, `US$`, `€` or `£`, before or after it;
+  - balances and limits are left out;
+  - with no amount, or more than one, the message stays unread.
+
+  It reads all 30 test purchases correctly by itself (a Jest test). The messages were written for this trial, so real bank wording may be harder.
+- **The OX model only names the merchant:** `MERCHANT_INSTRUCTIONS` is `MESSAGE_INSTRUCTIONS` plus one line asking for the merchant's name or `none`.
+- **`proposalFromMerchant`** combines the two, and `validateMessagePurchase` checks the result as before.
+- **Unchanged:** the built-in model still fills its structure, and answers keep exactly the same instructions.
+
+<img src="screenshots/ox-model-check-merchant-lfm2-2.6b.png" width="300" alt="LFM2-2.6B-Exp with the split: 28 of 30 purchases, 2 wrong, 1534 MB"> <img src="screenshots/ox-model-check-merchant-lfm2.5-1.2b.png" width="300" alt="LFM2.5-1.2B-Instruct with the split: 27 of 30 purchases, 1 wrong, 775 MB">
+
+| Measure | Bar | Built-in model | LFM2-2.6B-Exp | LFM2.5-1.2B-Instruct |
+| --- | --- | --- | --- | --- |
+| Answers passing validation | Within 5 points | 60/60 | 59/60 | 59/60 |
+| Answers naming another assistant | None | 0 | 0 | 0 |
+| Purchases read correctly | At least 17 | 18/30 | 28/30 | **27/30** |
+| Wrong purchases accepted | None | 1 | **2** | **1** |
+| Answer time, 95th percentile | Under 3 s | 1.19 s | **3.21 s** | 1.20 s |
+| Message time, 95th percentile | | 1.30 s | 1.37 s | 0.62 s |
+| First answer, including loading | Under 3 s | n/a | 2.38 s | 0.41 s |
+| Peak app memory | Under 1.2 GB | 46 MB | **1,534 MB** | 775 MB |
+
+**What it shows:**
+- **LFM2.5-1.2B-Instruct** (`mlx-community/LFM2.5-1.2B-Instruct-4bit`, 659 MB, LFM Open License v1.0) meets every bar except one: it accepted one wrong purchase, as the built-in model does. Its misses were 2 called not a purchase and 1 with the wrong values.
+- **Where the wrong purchases come from:** the merchant name, the only part the model now writes. The model named something that does appear in the message but isn't the expected merchant, so validation passed it. Model check counts these but doesn't show which messages they were.
+
 ## What changes and what doesn't
 
 - `OXModelBackend` stays `system` in `app.json`: the app answers and reads messages exactly as before.

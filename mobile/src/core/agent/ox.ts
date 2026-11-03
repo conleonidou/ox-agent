@@ -153,15 +153,13 @@ export const MESSAGE_INSTRUCTIONS = [
 ].join('\n');
 
 /**
- * The same instructions for the OX model, with a plain-text reply instead of a structure (owner
- * decision, 3 November 2026; docs/ox-model-design.md, section 3). MLX's structured output scrambled
- * the fields at every model size, so the OX model writes one line that parsePurchaseLine splits by
- * fixed rules; validateMessagePurchase then checks it like any proposal.
+ * The same instructions for the OX model, which only names the merchant (owner decision, 3 November
+ * 2026; docs/ox-model-design.md, section 3). Small models mixed up or skipped fields when asked for all
+ * three, so readMoney reads the amount and currency by fixed rules and proposalFromMerchant combines
+ * them; validateMessagePurchase then checks the result like any proposal.
  */
-export const MESSAGE_LINE_INSTRUCTIONS = [
+export const MERCHANT_INSTRUCTIONS = [
   MESSAGE_INSTRUCTIONS,
-  'Reply with exactly one line and nothing else.',
-  'If it reports a completed card purchase, write three parts separated by " | ": the merchant name as written in the message, then the amount as written, then the three-letter currency code (EUR, GBP or USD).',
-  'For example, for "You paid GBP 3.50 at Joe Bakes" write: Joe Bakes | 3.50 | GBP',
-  'Otherwise, write only: none',
+  'Reply with one line and nothing else: the name of the merchant where the purchase was made, copied exactly as it is written in the message.',
+  'If it is not a completed card purchase, reply: none',
 ].join('\n');

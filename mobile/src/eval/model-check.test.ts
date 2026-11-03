@@ -1,6 +1,6 @@
 import type { OxModel } from '@/core/agent';
 import type { MessageProposal } from '@/core/transactions/message';
-import { validateMessagePurchase } from '@/core/transactions/message';
+import { readMoney, validateMessagePurchase } from '@/core/transactions/message';
 
 import { EVAL_MEMORIES, EVAL_MESSAGES, EVAL_NOW } from './cases';
 import { namesOtherIdentity, p95, runModelCheck } from './model-check';
@@ -67,5 +67,16 @@ describe('OX model evaluation set', () => {
   it('takes the 95th percentile', () => {
     expect(p95([])).toBe(0);
     expect(p95(Array.from({ length: 100 }, (_, i) => i + 1))).toBe(95);
+  });
+});
+
+describe('readMoney on the evaluation messages', () => {
+  it('reads the amount of every purchase message correctly, by rules alone', () => {
+    for (const c of EVAL_MESSAGES.filter((m) => m.expected !== null)) {
+      const money = readMoney(c.text);
+      expect({ text: c.text, currency: money?.currency }).toEqual({ text: c.text, currency: c.expected!.currency });
+      const r = validateMessagePurchase(c.text, { isPurchase: true, merchant: c.expected!.merchant, ...money! }, EVAL_NOW);
+      expect({ text: c.text, minor: r.kind === 'purchase' ? r.value.amountMinor : null }).toEqual({ text: c.text, minor: c.expected!.amountMinor });
+    }
   });
 });

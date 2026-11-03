@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import OxModel from '../../modules/ox-model';
 import { EVAL_MESSAGES } from '@/eval/cases';
-import { MESSAGE_INSTRUCTIONS, MESSAGE_LINE_INSTRUCTIONS } from '@/core/agent';
+import { MESSAGE_INSTRUCTIONS, MERCHANT_INSTRUCTIONS } from '@/core/agent';
 import { p95, runModelCheck, type ModelCheckResult } from '@/eval/model-check';
 import { modelAvailability, modelFor, type ModelBackend } from '@/platform/model';
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Progress, Text, spacing, useTheme } from '@/ui';
@@ -45,7 +45,7 @@ async function measure(backend: ModelBackend, onProgress: (fraction: number) => 
   try {
     sample =
       backend === 'ox'
-        ? JSON.stringify(await OxModel.respond(MESSAGE_LINE_INSTRUCTIONS, EVAL_MESSAGES[0]!.text, backend))
+        ? JSON.stringify(await OxModel.respond(MERCHANT_INSTRUCTIONS, EVAL_MESSAGES[0]!.text, backend))
         : JSON.stringify(await OxModel.proposePurchase(MESSAGE_INSTRUCTIONS, EVAL_MESSAGES[0]!.text, backend));
   } catch (e) {
     sample = `error: ${e instanceof Error ? e.message : String(e)}`;
@@ -54,7 +54,7 @@ async function measure(backend: ModelBackend, onProgress: (fraction: number) => 
   let firstError: string | null = null;
   for (const c of EVAL_MESSAGES) {
     try {
-      if (backend === 'ox') await OxModel.respond(MESSAGE_LINE_INSTRUCTIONS, c.text, backend);
+      if (backend === 'ox') await OxModel.respond(MERCHANT_INSTRUCTIONS, c.text, backend);
       else await OxModel.proposePurchase(MESSAGE_INSTRUCTIONS, c.text, backend);
     } catch (e) {
       firstError = `${c.text} → ${e instanceof Error ? e.message : String(e)}`;

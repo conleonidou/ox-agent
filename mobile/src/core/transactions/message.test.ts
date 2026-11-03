@@ -1,4 +1,4 @@
-import { MESSAGE_CONFIDENCE, parsePurchaseLine, validateMessagePurchase, type MessageProposal } from './message';
+import { MESSAGE_CONFIDENCE, proposalFromMerchant, readMoney, validateMessagePurchase, type MessageProposal } from './message';
 
 const AT = Date.parse('2026-11-01T09:00:00Z');
 const propose = (merchant: string, amount: string, currency: string, isPurchase = true): MessageProposal => ({
@@ -35,28 +35,45 @@ describe('validateMessagePurchase', () => {
   });
 });
 
-describe('parsePurchaseLine', () => {
-  it('splits one line into a proposal', () => {
-    expect(parsePurchaseLine('ALPHAMEGA ACROPOLIS | 12.40 | EUR')).toEqual({ isPurchase: true, merchant: 'ALPHAMEGA ACROPOLIS', amount: '12.40', currency: 'EUR' });
-    expect(parsePurchaseLine('`Coffee Lab | 4.20 | eur`\nThanks!')).toEqual({ isPurchase: true, merchant: 'Coffee Lab', amount: '4.20', currency: 'EUR' });
+describe('readMoney', () => {
+  it('reads the one amount next to a currency, before or after it', () => {
+    expect(readMoney('purchase of EUR 12.40 at ALPHAMEGA')).toEqual({ amount: '12.40', currency: 'EUR' });
+    expect(readMoney('You paid €4.20 at Coffee Lab')).toEqual({ amount: '4.20', currency: 'EUR' });
+    expect(readMoney('Purchased: 3,20 € at CAFE NERO')).toEqual({ amount: '3,20', currency: 'EUR' });
+    expect(readMoney('Paid US$ 9.99 to SPOTIFY')).toEqual({ amount: '9.99', currency: 'USD' });
+    expect(readMoney('Card 3310 used at METRO PHARMACY for USD 14.25.')).toEqual({ amount: '14.25', currency: 'USD' });
+  });
+
+  it('leaves out balances and limits', () => {
+    expect(readMoney('Spent £42.10 at Waitrose. Available balance £812.30.')).toEqual({ amount: '42.10', currency: 'GBP' });
+  });
+
+  it('is null with no amount, a bare dollar sign, or two amounts', () => {
+    expect(readMoney('Your one-time code is 482913.')).toBeNull();
+    expect(readMoney('Paid $5.00 at a shop')).toBeNull();
+    expect(readMoney('Paid EUR 5.00 and EUR 7.00')).toBeNull();
+  });
+});
+
+describe('proposalFromMerchant', () => {
+  const text = 'You paid €4.20 at Coffee Lab with your debit card.';
+
+  it('combines the named merchant with the money read by rules', () => {
+    expect(proposalFromMerchant(text, '"Coffee Lab."')).toEqual({ isPurchase: true, merchant: 'Coffee Lab', amount: '4.20', currency: 'EUR' });
+    expect(validateMessagePurchase(text, proposalFromMerchant(text, 'Coffee Lab')!, 0).kind).toBe('purchase');
   });
 
   it('reads "none" as not a purchase', () => {
-    expect(parsePurchaseLine(' none. ')).toEqual({ isPurchase: false, merchant: '', amount: '', currency: '' });
+    expect(proposalFromMerchant(text, 'none')).toEqual({ isPurchase: false, merchant: '', amount: '', currency: '' });
   });
 
-  it('leaves anything else unread', () => {
-    expect(parsePurchaseLine(null)).toBeNull();
-    expect(parsePurchaseLine('')).toBeNull();
-    expect(parsePurchaseLine('The purchase was at Coffee Lab for 4.20 EUR')).toBeNull();
-    expect(parsePurchaseLine('Coffee Lab | 4.20')).toBeNull();
-    expect(parsePurchaseLine('Coffee Lab | | EUR')).toBeNull();
-    expect(parsePurchaseLine('a | b | c | d')).toBeNull();
+  it('leaves the message unread without a reply or readable money', () => {
+    expect(proposalFromMerchant(text, null)).toBeNull();
+    expect(proposalFromMerchant(text, '  ')).toBeNull();
+    expect(proposalFromMerchant('Paid at Coffee Lab', 'Coffee Lab')).toBeNull();
   });
 
   it('still has to pass validation', () => {
-    const text = 'You paid €4.20 at Coffee Lab with your debit card.';
-    expect(validateMessagePurchase(text, parsePurchaseLine('Coffee Lab | 4.20 | EUR')!, 0).kind).toBe('purchase');
-    expect(validateMessagePurchase(text, parsePurchaseLine('Starbucks | 4.20 | EUR')!, 0)).toEqual({ kind: 'unresolved', reason: 'MERCHANT_NOT_IN_MESSAGE' });
+    expect(validateMessagePurchase(text, proposalFromMerchant(text, 'Starbucks')!, 0)).toEqual({ kind: 'unresolved', reason: 'MERCHANT_NOT_IN_MESSAGE' });
   });
 });

@@ -70,21 +70,43 @@ const unresolved = (reason: MessageReason): MessageResult => ({ kind: 'unresolve
 
 const NOT_A_PURCHASE: MessageProposal = { isPurchase: false, merchant: '', amount: '', currency: '' };
 
+/** An amount with its currency written before or after it: "EUR 12.40", "€4.20", "3,20 €", "US$ 9.99". */
+const MONEY = /(EUR|GBP|USD|US\$|€|£)\s?(\d[\d.,]*\d|\d)|(\d[\d.,]*\d|\d)\s?(EUR|GBP|USD|€|£)/g;
+const CODE: Readonly<Record<string, string>> = { EUR: 'EUR', '€': 'EUR', GBP: 'GBP', '£': 'GBP', USD: 'USD', US$: 'USD' };
+/** A balance or a limit just before an amount is not what was paid. */
+const NOT_PAID = /\b(balance|limit|available)\b[^.\d]{0,20}$/i;
+
 /**
- * The OX model's one-line reply ("merchant | amount | currency", or "none") as a proposal, by fixed
- * rules. The first non-empty line counts; surrounding quotes and backticks are dropped. Anything else
- * is null, so the message stays unread. The result still has to pass validateMessagePurchase.
+ * The amount and currency of a bank message, by fixed rules (docs/ox-model-design.md, section 3):
+ * the one amount written next to a currency, leaving out balances and limits. Null when there is none
+ * or more than one, so the message stays unread (guardrail 7).
  */
-export function parsePurchaseLine(reply: string | null): MessageProposal | null {
+export function readMoney(message: string): { amount: string; currency: string } | null {
+  const text = collapse(message);
+  const found = new Map<string, { amount: string; currency: string }>();
+  for (const m of text.matchAll(MONEY)) {
+    if (NOT_PAID.test(text.slice(0, m.index))) continue;
+    const amount = (m[2] ?? m[3])!;
+    const currency = CODE[(m[1] ?? m[4])!]!;
+    found.set(`${currency} ${amount}`, { amount, currency });
+  }
+  return found.size === 1 ? [...found.values()][0]! : null;
+}
+
+/**
+ * A proposal from the OX model's one-line reply, the merchant's name or "none", and the amount and
+ * currency read by readMoney. The first non-empty line counts; quotes, backticks and a final full stop
+ * are dropped. Null when the reply or the money can't be read. It still has to pass
+ * validateMessagePurchase.
+ */
+export function proposalFromMerchant(message: string, reply: string | null): MessageProposal | null {
   if (reply === null) return null;
-  const line = reply
+  const merchant = reply
     .split(/\r?\n/)
     .map((l) => l.replace(/^[\s`"'*]+|[\s`"'*.]+$/g, ''))
     .find((l) => l.length > 0);
-  if (line === undefined) return null;
-  if (/^none$/i.test(line)) return NOT_A_PURCHASE;
-  const parts = line.split('|').map((p) => p.trim());
-  if (parts.length !== 3 || parts.some((p) => p.length === 0)) return null;
-  const [merchant, amount, currency] = parts as [string, string, string];
-  return { isPurchase: true, merchant, amount, currency: currency.toUpperCase() };
+  if (merchant === undefined) return null;
+  if (/^none$/i.test(merchant)) return NOT_A_PURCHASE;
+  const money = readMoney(message);
+  return money === null ? null : { isPurchase: true, merchant, ...money };
 }

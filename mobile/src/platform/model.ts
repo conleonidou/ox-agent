@@ -1,6 +1,6 @@
 import OxModel, { type ModelAvailability, type ModelBackend } from '../../modules/ox-model';
-import { MESSAGE_LINE_INSTRUCTIONS, type OxModel as Model } from '@/core/agent';
-import { parsePurchaseLine } from '@/core/transactions/message';
+import { MERCHANT_INSTRUCTIONS, type OxModel as Model } from '@/core/agent';
+import { proposalFromMerchant } from '@/core/transactions/message';
 
 export type { ModelAvailability, ModelBackend };
 
@@ -16,9 +16,9 @@ export const modelAvailability = (backend?: ModelBackend): ModelAvailability => 
 /**
  * OX's model through the ox-model Swift module: the build's default backend, or the one named (the
  * Model check screen compares both). Every failure becomes null, so the core falls back to its
- * deterministic answer or leaves a message unresolved. The OX model reads bank messages as one line
- * of plain text, split by parsePurchaseLine (docs/ox-model-design.md, section 3); the system model
- * fills the structure directly.
+ * deterministic answer or leaves a message unresolved. The OX model only names the merchant of a bank
+ * message; fixed rules read the amount and currency (docs/ox-model-design.md, section 3). The system
+ * model fills the structure directly.
  */
 export function modelFor(backend?: ModelBackend): Model {
   return {
@@ -34,7 +34,7 @@ export function modelFor(backend?: ModelBackend): Model {
       if (modelAvailability(backend) !== 'available') return null;
       try {
         if ((backend ?? OxModel.defaultBackend()) === 'ox') {
-          return parsePurchaseLine(await OxModel.respond(MESSAGE_LINE_INSTRUCTIONS, message, 'ox'));
+          return proposalFromMerchant(message, await OxModel.respond(MERCHANT_INSTRUCTIONS, message, 'ox'));
         }
         return await OxModel.proposePurchase(instructions, message, backend);
       } catch {
