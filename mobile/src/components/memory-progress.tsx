@@ -21,6 +21,7 @@ import {
   PressableScale,
   Progress,
   Separator,
+  SwipeAction,
   Text,
   haptic,
   spacing,
@@ -39,9 +40,11 @@ const ROW_REFLOW = LinearTransition.duration(200).easing(EASE_OUT);
 /**
  * "Needs you": places seen for the first time wait for one decision. Decisions come before
  * information on the home screen, because they are the only thing here the agent cannot do alone.
+ * Sliding a place left offers Dismiss, for a purchase that is yours but not a place to follow (a
+ * vending machine): it keeps the purchase and asks again only after the next purchase there.
  */
 export function NewPlacesCard() {
-  const { progress, confirmPlace, dismissPlace } = useLifeGraph();
+  const { progress, confirmPlace, dismissPlace, hidePlace } = useLifeGraph();
   if (progress === null || progress.newPlaces.length === 0) return null;
   const { newPlaces } = progress;
 
@@ -70,30 +73,43 @@ export function NewPlacesCard() {
         {newPlaces.map((place, i) => (
           <Animated.View key={place.normalizedName} exiting={ROW_EXIT} layout={ROW_REFLOW}>
             {i > 0 ? <Separator /> : null}
-            <Item>
-              <ItemContent>
-                <ItemTitle>{place.displayName}</ItemTitle>
-                <ItemDescription>{`${plural(place.purchases, 'purchase')} · last ${formatDate(place.lastSeenMillis)}`}</ItemDescription>
-              </ItemContent>
-              <ItemActions>
-                <Button
-                  size="sm"
-                  onPress={() => {
-                    haptic.commit();
-                    confirmPlace(place.normalizedName, place.displayName);
-                  }}
-                  accessibilityHint="Starts learning a routine from these purchases">
-                  I shop here
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onPress={() => confirmDismiss(place.normalizedName, place.displayName, place.purchases)}
-                  accessibilityHint="Asks before deleting these purchases">
-                  Not mine
-                </Button>
-              </ItemActions>
-            </Item>
+            <SwipeAction
+              label="Dismiss"
+              hint="Keeps the purchase and asks again after the next one here"
+              onAction={() => {
+                haptic.select();
+                hidePlace(place.normalizedName);
+              }}>
+              <Item>
+                <ItemContent
+                  accessible
+                  accessibilityActions={[{ name: 'dismiss', label: 'Dismiss' }]}
+                  onAccessibilityAction={(e) => {
+                    if (e.nativeEvent.actionName === 'dismiss') hidePlace(place.normalizedName);
+                  }}>
+                  <ItemTitle>{place.displayName}</ItemTitle>
+                  <ItemDescription>{`${plural(place.purchases, 'purchase')} · last ${formatDate(place.lastSeenMillis)}`}</ItemDescription>
+                </ItemContent>
+                <ItemActions>
+                  <Button
+                    size="sm"
+                    onPress={() => {
+                      haptic.commit();
+                      confirmPlace(place.normalizedName, place.displayName);
+                    }}
+                    accessibilityHint="Starts learning a routine from these purchases">
+                    I shop here
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onPress={() => confirmDismiss(place.normalizedName, place.displayName, place.purchases)}
+                    accessibilityHint="Asks before deleting these purchases">
+                    Not mine
+                  </Button>
+                </ItemActions>
+              </Item>
+            </SwipeAction>
           </Animated.View>
         ))}
       </CardContent>

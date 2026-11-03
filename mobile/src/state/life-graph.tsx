@@ -77,6 +77,8 @@ type LifeGraph = Snapshot & {
   confirmPlace(normalizedName: string, displayName: string): void;
   /** "Not a place I shop": deletes its purchases. */
   dismissPlace(normalizedName: string): void;
+  /** "Dismiss": keeps its purchases and stops asking until the next purchase there. */
+  hidePlace(normalizedName: string): void;
   /** Deletes a purchase OX could not read. */
   forgetUnread(id: string): void;
   /** Stops visit recording and deletes every stored visit. */
@@ -334,6 +336,13 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
       forgetUnread: (id) => {
         try {
           forgetUnread(id);
+        } finally {
+          reload();
+        }
+      },
+      hidePlace: (normalizedName) => {
+        try {
+          recorder().hidePlace(normalizedName);
         } finally {
           reload();
         }

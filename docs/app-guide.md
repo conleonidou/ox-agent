@@ -16,7 +16,10 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
   Below it are three totals: places, routines and purchases.
 - **Set up OX** (shown until setup is done) lists Apple Pay recording and Visit recording, each marked Set up, Review or Fix.
 - **Places** lists every place OX knows, most recent first, with where it stands: "Learning · 1 of about 4 purchases" until there is enough evidence, then the routine, such as "About every 7 days".
-  - **A place seen for the first time** waits for you to confirm it. "Not a place I shop" deletes its purchases.
+  - **A place seen for the first time** waits for you to confirm it:
+    - **I shop here** starts learning it;
+    - **Not mine** deletes its purchases;
+    - **slide the row left, then tap Dismiss** for a purchase that is yours but not a place to follow, such as a vending machine. The purchase is kept, and OX asks again only after your next purchase there.
   - Tap a place to open its detail page.
 - **Ask OX about a place** opens the chat.
 - **Privacy** opens the Privacy Center.

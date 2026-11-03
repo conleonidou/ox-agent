@@ -3,7 +3,7 @@ import { nameUuid } from '../core/ids';
 import { normalizeMerchant, resolveMerchant } from '../core/merchants';
 import type { Clock } from '../core/time';
 import type { WalletPurchase } from '../core/transactions/wallet';
-import { decodeInstant, decodePayload } from './codec';
+import { decodeInstant, decodePayload, encodeInstant } from './codec';
 import { HabitRecomputation, MerchantEventRepository, MerchantRepository, ObservationRepository } from './repositories';
 import type { Sql } from './sql';
 
@@ -94,8 +94,12 @@ export class PurchaseRecorder {
     };
   }
 
-  /** Purchases no merchant explains yet, grouped by normalized name, most recent first. */
+  /**
+   * Purchases no merchant explains yet, grouped by normalized name, most recent first. A place the
+   * user dismissed stays out until a purchase newer than the dismissed ones arrives.
+   */
   newPlaces(): NewPlace[] {
+    const hidden = this.hiddenUntil();
     const places = new Map<string, { displayName: string; purchases: number; lastSeenMillis: number }>();
     for (const row of this.unexplained()) {
       const descriptor = decodePayload(row.normalizedPayloadJson).merchant_descriptor ?? '';
@@ -110,6 +114,7 @@ export class PurchaseRecorder {
       }
     }
     return [...places.entries()]
+      .filter(([normalizedName, p]) => p.lastSeenMillis > (hidden.get(normalizedName) ?? Number.NEGATIVE_INFINITY))
       .map(([normalizedName, p]) => ({ normalizedName, ...p }))
       .sort((a, b) => b.lastSeenMillis - a.lastSeenMillis || (a.normalizedName < b.normalizedName ? -1 : 1));
   }
@@ -133,6 +138,7 @@ export class PurchaseRecorder {
         });
       }
       merchants.confirmAlias(normalizedName, merchantId);
+      this.forgetHidden(normalizedName);
       for (const row of this.unexplained(normalizedName)) this.recordEvent(row.id, merchantId, row.confidence);
       new HabitRecomputation(this.sql, this.clock).recompute(merchantId);
       return merchantId;
@@ -144,7 +150,55 @@ export class PurchaseRecorder {
     this.sql.atomic(() => {
       const observations = new ObservationRepository(this.sql, this.clock);
       for (const row of this.unexplained(normalizedName)) observations.delete(row.id);
+      this.forgetHidden(normalizedName);
     });
+  }
+
+  /**
+   * "Dismiss" on a new place: keeps its purchases and stops asking until the next purchase there.
+   * Stored as a PLACE_HIDDEN observation that names the place and its newest purchase so far.
+   */
+  hidePlace(normalizedName: string): void {
+    this.sql.atomic(() => {
+      const rows = this.unexplained(normalizedName);
+      if (rows.length === 0) return;
+      const until = Math.max(...rows.map((r) => decodeInstant(r.occurredAt)));
+      const id = nameUuid(`place-hidden:${normalizedName}:${until}`);
+      if (this.sql.get('SELECT 1 FROM observations WHERE id = ?', id) !== undefined) return;
+      new ObservationRepository(this.sql, this.clock).ingest({
+        id,
+        source: 'PLACE_HIDDEN',
+        occurredAtMillis: until,
+        sourcePackage: null,
+        normalized: { type: 'PLACE_HIDDEN', normalized_name: normalizedName, until: encodeInstant(until) },
+        confidence: 1,
+        sensitivity: 'PERSONAL',
+      });
+    });
+  }
+
+  /** The newest dismissed purchase time per place name. */
+  private hiddenUntil(): Map<string, number> {
+    const until = new Map<string, number>();
+    for (const row of this.sql.all<{ json: string }>(
+      "SELECT normalizedPayloadJson AS json FROM observations WHERE deletedAt IS NULL AND sourceType = 'PLACE_HIDDEN'",
+    )) {
+      const p = decodePayload(row.json);
+      const name = p.normalized_name ?? '';
+      const at = decodeInstant(p.until ?? '');
+      if (at > (until.get(name) ?? Number.NEGATIVE_INFINITY)) until.set(name, at);
+    }
+    return until;
+  }
+
+  /** Confirming or deleting a place ends its dismissal, so nothing about it is left behind. */
+  private forgetHidden(normalizedName: string): void {
+    const observations = new ObservationRepository(this.sql, this.clock);
+    for (const row of this.sql.all<{ id: string; json: string }>(
+      "SELECT id, normalizedPayloadJson AS json FROM observations WHERE deletedAt IS NULL AND sourceType = 'PLACE_HIDDEN'",
+    )) {
+      if (decodePayload(row.json).normalized_name === normalizedName) observations.delete(row.id);
+    }
   }
 
   private recordEvent(observationId: string, merchantId: string, confidence: number): void {
