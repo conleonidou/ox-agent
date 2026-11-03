@@ -94,6 +94,36 @@ It fails three measures instead of two:
 
 Neither size reads purchases well through MLX's guided generation; the parse failures at both sizes point at the adapter's structured output as much as at the models. The lock file is back on Qwen3.5-0.8B, the better of the two.
 
+## A third: Qwen3.5-2B
+
+Also at the owner's request, `mlx-community/Qwen3.5-2B-MLX-4bit` (1.72 GB with image weights, Apache 2.0):
+
+- **With thinking on** (`.reasoning`, reasoning level moderate, 1,024 tokens, 60 s limit), it was too slow to finish; the owner stopped the run.
+- **With thinking off,** only the OX model was measured, since the built-in model's results had been the same on every run:
+
+<img src="screenshots/ox-model-check-qwen3.5-2b.png" width="300" alt="Model check with Qwen3.5-2B: 60 of 60 answers, 0 of 30 purchases, 2.64 s answers, 1496 MB">
+
+| Measure | Bar | Qwen3.5-2B |
+| --- | --- | --- |
+| Answers passing validation | Within 5 points | 60/60 |
+| Answers naming another assistant | None | 0 |
+| Purchases read correctly | At least 17 | **0/30** |
+| Wrong purchases accepted | None | 0 |
+| Answer time, 95th percentile | Under 3 s | 2.64 s |
+| Message time, 95th percentile | | 4.55 s |
+| First answer, including loading | Under 3 s | 2.72 s |
+| Peak app memory | Under 1.2 GB | **1,496 MB** |
+
+**The pattern across all three models:** the pieces of the message are there, but in the wrong fields and cut short. For "purchase of EUR 12.40 at ALPHAMEGA ACROPOLIS":
+
+| Model | merchant | amount | currency |
+| --- | --- | --- | --- |
+| Qwen3.5-0.8B | "" | "1240" | "1240" |
+| Qwen3-1.7B | "ALPHAMEGA ACROPOLIS" | "12" | "EUR" |
+| Qwen3.5-2B | "ALPHAME" | "EUR 12.40" | "12" |
+
+The rest of the time the adapter reports "Failed to parse generated content". The same failure at 0.8B, 1.7B and 2B, while every size answers questions well, points at MLX's guided generation (`MLXGuidedGeneration` through the `FoundationModels` adapter, `mlx-swift-lm` 3.32.3) rather than at model size. A larger Qwen is unlikely to help on its own.
+
 ## What changes and what doesn't
 
 - `OXModelBackend` stays `system` in `app.json`: the app answers and reads messages exactly as before.
@@ -103,6 +133,7 @@ Neither size reads purchases well through MLX's guided generation; the parse fai
 ## Possible next steps (each needs the owner's decision)
 
 - **Answers only:** the OX model passed every answer measure. It could answer questions while the built-in model keeps reading messages, but that changes the design's single-default rule.
-- **A larger base model:** Qwen3-1.7B did not help (above). Qwen3.5-2B (1.72 GB at 4 bits, with image weights) and anything larger would break the memory bar.
-- **Messages without guided generation:** ask the OX model for plain text such as `merchant | amount | currency` and parse it deterministically before `validateMessagePurchase`. It avoids the adapter's parse failures but needs a message-specific output format, which changes decision M9's "same instructions" for messages.
+- **A larger base model:** neither Qwen3-1.7B nor Qwen3.5-2B helped (above), and both break the memory bar.
+- **Messages without guided generation (recommended next):** ask the OX model for plain text such as `merchant | amount | currency` and parse it deterministically before `validateMessagePurchase`. That avoids the step that fails at every size. It needs a message-specific output format, which changes decision M9's "same instructions" for messages, so it needs the owner's decision.
+- **Report it upstream:** the scrambled fields are reproducible with the evaluation set, and could be reported to `ml-explore/mlx-swift-lm`.
 - **Warm-up:** the 6.19 s first load is the one-time Metal shader compile after install. `MLXLanguageModel.prewarm` at launch would move it off the first answer.

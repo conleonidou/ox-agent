@@ -18,7 +18,12 @@ const ENABLED = process.env.EXPO_PUBLIC_OX_MODEL_CHECK === '1';
 
 type Run = ModelCheckResult & { backend: ModelBackend; firstMillis: number; peakMB: number; sample: string; firstError: string | null };
 
-const BACKENDS: readonly ModelBackend[] = ['system', 'ox'];
+/**
+ * The built-in model's results are stable across runs (60 of 60 answers, 18 of 30 purchases; see
+ * docs/reports/OX-model-trial-report.md), so only the OX model is measured. `?backends=system,ox`
+ * measures both again.
+ */
+const DEFAULT_BACKENDS: readonly ModelBackend[] = ['ox'];
 const LABEL: Record<ModelBackend, string> = { system: 'Built-in model', ox: 'OX model' };
 
 const seconds = (millis: number) => `${(millis / 1000).toFixed(2)} s`;
@@ -91,11 +96,12 @@ export default function ModelCheck() {
   const [runs, setRuns] = useState<Run[]>([]);
   const [running, setRunning] = useState<{ backend: ModelBackend; fraction: number } | null>(null);
   // oxagent://model-check?run=1 starts the check on opening.
-  const { run: autorun } = useLocalSearchParams<{ run?: string }>();
+  const { run: autorun, backends: named } = useLocalSearchParams<{ run?: string; backends?: string }>();
+  const backends = named === undefined ? DEFAULT_BACKENDS : named.split(',').filter((b): b is ModelBackend => b === 'system' || b === 'ox');
 
   const run = async () => {
     setRuns([]);
-    for (const backend of BACKENDS) {
+    for (const backend of backends) {
       setRunning({ backend, fraction: 0 });
       const result = await measure(backend, (fraction) => setRunning({ backend, fraction }));
       setRuns((r) => [...r, result]);
@@ -129,7 +135,7 @@ export default function ModelCheck() {
       <Card>
         <CardHeader>
           <CardTitle>Model check</CardTitle>
-          <CardDescription>60 questions over 3 fictional memories and 60 made-up bank messages, through both models and the app’s own checks.</CardDescription>
+          <CardDescription>60 questions over 3 fictional memories and 60 made-up bank messages, through the OX model and the app’s own checks.</CardDescription>
         </CardHeader>
         <CardContent>
           {running !== null ? (
