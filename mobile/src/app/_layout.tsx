@@ -50,6 +50,7 @@ export default function RootLayout() {
             })}
           />
           <Stack.Screen name="privacy" options={{ title: 'Privacy', headerBackTitle: 'Home' }} />
+          <Stack.Screen name="model-check" options={{ title: 'Model check', headerBackTitle: 'Home' }} />
           <Stack.Screen
             name="wallet-setup"
             options={{

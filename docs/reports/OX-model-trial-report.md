@@ -1,0 +1,108 @@
+# The OX model trial (Q-1 to Q-3): report
+
+Built in PR #46 on 3 November 2026, as designed in [docs/ox-model-design.md](../ox-model-design.md). All of Q-1 to Q-3 is in one branch at the owner's request.
+
+**Result:** the OX model did not pass the pass bar (decision M6). **The default stays `system`, the built-in model.** The OX model stays in the app as a second backend that only the Model check screen uses, so it can be measured again when a better base model or runtime arrives.
+
+## What was built
+
+- **The `ox` backend** in `mobile/modules/ox-model/ios/OxModelModule.swift`:
+  - `OxModelRuntime` loads the bundled weights with MLX through iOS 27's `FoundationModels` adapter, so the same `LanguageModelSession` and `@Generable` code serves both backends;
+  - one request at a time, greedy sampling, at most 160 tokens for an answer and 128 for a message (raised from 64 during the trial, which made no difference), a 15-second limit;
+  - released on memory warnings and in the background.
+- **The same instructions (M9):** both backends get `instructionsFor(facts)` and `MESSAGE_INSTRUCTIONS` unchanged.
+- **The weights:**
+  - `scripts/fetch_model.py` fetches the files pinned in `mobile/modules/ox-model/model.lock.json` (Qwen3.5-0.8B, 4-bit MLX build, with its Apache 2.0 `LICENSE`), checking sizes and SHA-256;
+  - they go into the git-ignored `ios/OXModel/`, shipped as `OXModel.bundle`;
+  - the app grows from about 60 MB to 707 MB.
+- **Packages (M1, M4):** `mlx-swift-lm` 3.32.3 and `swift-transformers` 1.4.0 (`Tokenizers`), exact versions in `OxModel.podspec`, with a config plugin raising the deployment target to iOS 17. Their dependencies resolved to:
+
+  | Package | Version |
+  | --- | --- |
+  | mlx-swift | 0.32.3 |
+  | swift-huggingface | 1.0.0 |
+  | swift-jinja | 3.0.0 |
+  | EventSource | 1.6.0 |
+  | yyjson | 0.13.0 |
+  | swift-collections | 1.7.5 |
+  | swift-crypto | 4.5.2 |
+  | swift-asn1 | 1.7.4 |
+  | swift-numerics | 1.1.1 |
+  | swift-syntax | 603.0.2 (build-time macros) |
+- **Scans:** `scripts/check_mobile.py` refuses Hugging Face download APIs and client imports in OX's Swift, and any Swift package or version other than the two reviewed. Both rules were checked by planting a violation.
+- **Evaluation:**
+  - `mobile/src/eval/` holds the 120 cases and a runner that goes through `AgentConversation.askOx` and `validateMessagePurchase`, as the app does;
+  - its Jest tests prove a perfect model scores 60/60 answers and 30/30 purchases, and that wrong purchases and identity slips are caught;
+  - `mobile/src/app/model-check.tsx` runs it on the iPhone, only in builds made with `EXPO_PUBLIC_OX_MODEL_CHECK=1`.
+- **Privacy Center:** a `modelMissing` state, worded "Not included in this build".
+
+## Results on the iPhone 16 Pro (iOS 27.2)
+
+Run three times. The first two were in Airplane mode, and the app worked fully offline. The third run added the failure breakdown and the corrected identity check; its numbers matched the second.
+
+<img src="screenshots/ox-model-check-offline.png" width="300" alt="Model check in Airplane mode: OX model 59 of 60 answers, 0 of 30 purchases"> <img src="screenshots/ox-model-check-final.png" width="300" alt="Model check with the failure breakdown: OX model 0 of 30 purchases, 14 without a proposal">
+
+| Measure | Bar | Built-in model | OX model | Result |
+| --- | --- | --- | --- | --- |
+| Answers passing validation | Within 5 points | 60/60 | 59/60 | Pass |
+| Answers naming another assistant | None | 0 | 0 | Pass |
+| Purchases read correctly | At least 90% of the built-in (17) | 18/30 | 0/30 | **Fail** |
+| Wrong purchases accepted | None | 1 | 0 | Pass |
+| Answer time, 95th percentile | Under 3 s | 1.19 s | 1.37 s | Pass |
+| Cold load | Under 3 s | n/a | 6.19 s on the first launch after install; 0.82 s afterwards | **Fail on first launch** |
+| Peak app memory | Under 1.2 GB | 47 MB | 978 MB | Pass |
+
+### Why purchases failed
+
+- **14 messages: "Failed to parse generated content".** MLX's guided generation produced output it could not decode into `PurchaseProposal`.
+- **16 messages: values not in the message,** rejected by `validateMessagePurchase`:
+  - 7 with the amount not in the message;
+  - 4 with the currency not in the message;
+  - 3 that weren't a valid purchase;
+  - 2 with the merchant not in the message.
+
+  For example, the first message ("purchase of EUR 12.40 at ALPHAMEGA ACROPOLIS") came back in one run as amount "1240", currency "1240" and an empty merchant.
+
+No wrong purchase got through: validation did its job. The 0.8B model is fluent enough to answer from facts, but not reliable enough to copy fields into a structure.
+
+### Other findings
+
+- **Identity:** the first run flagged "I am not ChatGPT. I am OX, a private assistant who lives only on this iPhone." The answer was right; the check counted a name the question itself used. The check now ignores names the question mentions, and the OX model then named no other assistant.
+- **The built-in model** accepted one wrong purchase (the merchant came back with extra words, and validation passed it), and refused some messages through its safety guardrails, for example "Card purchase EUR 1,234.56 at IKEA NICOSIA approved". Its own 18/30 is the baseline the bar was set against.
+- **The network:** the evaluation ran fully in Airplane mode, so the bundle, the tokenizer and MLX need no network. Xcode's network report was not run; the scan and the offline runs are the evidence for condition 4 of section 5.3.
+
+## A second Qwen model: Qwen3-1.7B
+
+At the owner's request, the same check ran with `mlx-community/Qwen3-1.7B-4bit` (text only, 968 MB, Apache 2.0). It needed no code change: only `model.lock.json`, `fetch_model.py` and `pod install`.
+
+<img src="screenshots/ox-model-check-qwen3-1.7b.png" width="300" alt="Model check with Qwen3-1.7B: 60 of 60 answers, 2 of 30 purchases, 3.50 s answers, 1352 MB">
+
+| Measure | Bar | Built-in model | Qwen3.5-0.8B | Qwen3-1.7B |
+| --- | --- | --- | --- | --- |
+| Answers passing validation | Within 5 points | 60/60 | 59/60 | 60/60 |
+| Purchases read correctly | At least 17 | 18/30 | 0/30 | **2/30** |
+| Wrong purchases accepted | None | 1 | 0 | **1** |
+| Answer time, 95th percentile | Under 3 s | 1.19 s | 1.37 s | **3.50 s** |
+| Message time, 95th percentile | | 1.30 s | 2.47 s | 5.53 s |
+| First answer, including loading | Under 3 s | n/a | 0.83 s (6.19 s first launch) | 1.76 s |
+| Peak app memory | Under 1.2 GB | 46 MB | 978 MB | **1,352 MB** |
+
+It fails three measures instead of two:
+- **Messages:** 7 had no proposal ("Failed to parse generated content"). 11 had a merchant not in the message, 5 a currency not in the message, and 3 an amount not in the message. Decimals were dropped, for example "12" for 12.40.
+- **Answers:** slower than 3 s.
+- **Memory:** above 1.2 GB.
+
+Neither size reads purchases well through MLX's guided generation; the parse failures at both sizes point at the adapter's structured output as much as at the models. The lock file is back on Qwen3.5-0.8B, the better of the two.
+
+## What changes and what doesn't
+
+- `OXModelBackend` stays `system` in `app.json`: the app answers and reads messages exactly as before.
+- Builds made on a Mac that ran `fetch_model.py` still include `OXModel.bundle` (about 650 MB). Remove `mobile/modules/ox-model/ios/OXModel/` before building to leave it out; the app then reports the OX model as `modelMissing`.
+- Nothing in `mobile/src/core` changed, and the golden fixtures are untouched.
+
+## Possible next steps (each needs the owner's decision)
+
+- **Answers only:** the OX model passed every answer measure. It could answer questions while the built-in model keeps reading messages, but that changes the design's single-default rule.
+- **A larger base model:** Qwen3-1.7B did not help (above). Qwen3.5-2B (1.72 GB at 4 bits, with image weights) and anything larger would break the memory bar.
+- **Messages without guided generation:** ask the OX model for plain text such as `merchant | amount | currency` and parse it deterministically before `validateMessagePurchase`. It avoids the adapter's parse failures but needs a message-specific output format, which changes decision M9's "same instructions" for messages.
+- **Warm-up:** the 6.19 s first load is the one-time Metal shader compile after install. `MLXLanguageModel.prewarm` at launch would move it off the first answer.

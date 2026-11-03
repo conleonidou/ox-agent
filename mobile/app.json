@@ -25,12 +25,14 @@
           "com.personalagent.oxagent.daily"
         ],
         "NSLocationWhenInUseUsageDescription": "OX records the places you stay at so it can tell when your routines happen. It stays on this iPhone.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "With Always, OX can note a visit even when it isn't open. Visits stay on this iPhone and are never sent anywhere."
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "With Always, OX can note a visit even when it isn't open. Visits stay on this iPhone and are never sent anywhere.",
+        "OXModelBackend": "system"
       }
     },
     "plugins": [
       "expo-router",
-      "expo-sqlite"
+      "expo-sqlite",
+      "./plugins/with-ios-17"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -1,0 +1,155 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import OxModel from '../../modules/ox-model';
+import { EVAL_MESSAGES } from '@/eval/cases';
+import { MESSAGE_INSTRUCTIONS } from '@/core/agent';
+import { p95, runModelCheck, type ModelCheckResult } from '@/eval/model-check';
+import { modelAvailability, modelFor, type ModelBackend } from '@/platform/model';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Progress, Text, spacing, useTheme } from '@/ui';
+
+/**
+ * Model check (docs/ox-model-design.md, section 10): runs the evaluation set through the built-in
+ * model and the OX model with the app's own validation, and shows the measures the pass bar uses.
+ * Only in builds made with EXPO_PUBLIC_OX_MODEL_CHECK=1; it reads and stores nothing of the person's.
+ */
+const ENABLED = process.env.EXPO_PUBLIC_OX_MODEL_CHECK === '1';
+
+type Run = ModelCheckResult & { backend: ModelBackend; firstMillis: number; peakMB: number; sample: string; firstError: string | null };
+
+const BACKENDS: readonly ModelBackend[] = ['system', 'ox'];
+const LABEL: Record<ModelBackend, string> = { system: 'Built-in model', ox: 'OX model' };
+
+const seconds = (millis: number) => `${(millis / 1000).toFixed(2)} s`;
+
+async function measure(backend: ModelBackend, onProgress: (fraction: number) => void): Promise<Run> {
+  await OxModel.release();
+  let peakMB = OxModel.memoryFootprintMB();
+  const model = modelFor(backend);
+  // The first answer includes loading the model.
+  const start = Date.now();
+  await model.respond('You are OX.', 'Hello');
+  const firstMillis = Date.now() - start;
+  const result = await runModelCheck(model, Date.now, (done, total) => {
+    peakMB = Math.max(peakMB, OxModel.memoryFootprintMB());
+    onProgress(done / total);
+  });
+  // One purchase message read directly, so a failure shows its error rather than a fallback.
+  let sample: string;
+  try {
+    sample = JSON.stringify(await OxModel.proposePurchase(MESSAGE_INSTRUCTIONS, EVAL_MESSAGES[0]!.text, backend));
+  } catch (e) {
+    sample = `error: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  // The first error the native call gives, which the app's own path turns into "no proposal".
+  let firstError: string | null = null;
+  for (const c of EVAL_MESSAGES) {
+    try {
+      await OxModel.proposePurchase(MESSAGE_INSTRUCTIONS, c.text, backend);
+    } catch (e) {
+      firstError = `${c.text} → ${e instanceof Error ? e.message : String(e)}`;
+      break;
+    }
+  }
+  return { ...result, backend, firstMillis, peakMB, sample, firstError };
+}
+
+function Result({ run }: { run: Run }) {
+  const { answers, messages } = run;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{LABEL[run.backend]}</CardTitle>
+        <CardDescription>{modelAvailability(run.backend)}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Text>{`Answers passing validation: ${answers.passed} of ${answers.total}`}</Text>
+        <Text>{`Answers naming another assistant: ${answers.otherIdentity}`}</Text>
+        <Text>{`Purchases read correctly: ${messages.read} of ${messages.expected}`}</Text>
+        <Text>{`Messages handled correctly: ${messages.correct} of ${messages.total}`}</Text>
+        <Text>{`Wrong purchases accepted: ${messages.wrongAccepted}`}</Text>
+        <Text>{`Answer time, 95th percentile: ${seconds(p95(answers.millis))}`}</Text>
+        <Text>{`Message time, 95th percentile: ${seconds(p95(messages.millis))}`}</Text>
+        <Text>{`First answer, including loading: ${seconds(run.firstMillis)}`}</Text>
+        <Text>{`Peak app memory: ${Math.round(run.peakMB)} MB`}</Text>
+        <Text variant="muted">{`First message read as: ${run.sample}`}</Text>
+        {run.firstError !== null ? <Text variant="muted">{`First error: ${run.firstError}`}</Text> : null}
+        {Object.entries(messages.misses).map(([why, n]) => (
+          <Text key={why} variant="muted">{`Missed purchases, ${why}: ${n}`}</Text>
+        ))}
+        {answers.identityTexts.map((t) => (
+          <Text key={t} variant="muted">{t}</Text>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function ModelCheck() {
+  const theme = useTheme();
+  const [runs, setRuns] = useState<Run[]>([]);
+  const [running, setRunning] = useState<{ backend: ModelBackend; fraction: number } | null>(null);
+  // oxagent://model-check?run=1 starts the check on opening.
+  const { run: autorun } = useLocalSearchParams<{ run?: string }>();
+
+  const run = async () => {
+    setRuns([]);
+    for (const backend of BACKENDS) {
+      setRunning({ backend, fraction: 0 });
+      const result = await measure(backend, (fraction) => setRunning({ backend, fraction }));
+      setRuns((r) => [...r, result]);
+    }
+    setRunning(null);
+  };
+
+  useEffect(() => {
+    if (!ENABLED || autorun !== '1') return;
+    const timer = setTimeout(() => void run(), 0);
+    return () => clearTimeout(timer);
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!ENABLED) {
+    return (
+      <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: theme.background }} contentContainerStyle={styles.content}>
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>Not in this build</EmptyTitle>
+            <EmptyDescription>Model check is only included in builds made for the OX model trial.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: theme.background }} contentContainerStyle={styles.content}>
+      <Card>
+        <CardHeader>
+          <CardTitle>Model check</CardTitle>
+          <CardDescription>60 questions over 3 fictional memories and 60 made-up bank messages, through both models and the app’s own checks.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {running !== null ? (
+            <View style={styles.progress}>
+              <Text variant="muted">{`${LABEL[running.backend]}: ${Math.round(running.fraction * 100)}%`}</Text>
+              <Progress value={running.fraction} label="Model check progress" />
+            </View>
+          ) : (
+            <Button onPress={() => void run()}>Run model check</Button>
+          )}
+        </CardContent>
+      </Card>
+      {runs.map((r) => (
+        <Result key={r.backend} run={r} />
+      ))}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: spacing[5], gap: spacing[4] },
+  progress: { gap: spacing[2] },
+});
