@@ -72,6 +72,42 @@ describe('PurchaseRecorder', () => {
     expect(sql.all("SELECT id FROM observations WHERE deletedAt IS NULL")).toEqual([{ id: 'wallet:inv-2' }]);
   });
 
+  it('hides a dismissed place, keeping its purchases, until a newer purchase there', () => {
+    const { sql, recorder } = setup();
+    recorder.recordWallet('inv-1', wallet('Zerovending Ltd', '€1.50', START));
+    recorder.recordWallet('inv-2', wallet('Zerovending Ltd', '€1.50', START + DAY));
+    recorder.hidePlace('ZEROVENDING LTD');
+    recorder.hidePlace('ZEROVENDING LTD');
+    expect(recorder.newPlaces()).toEqual([]);
+    expect(recorder.progress().purchases).toBe(2);
+    expect(sql.get<{ n: number }>("SELECT COUNT(*) AS n FROM observations WHERE sourceType = 'PLACE_HIDDEN'")!.n).toBe(1);
+
+    recorder.recordWallet('inv-3', wallet('Zerovending Ltd', '€1.50', START + 2 * DAY));
+    expect(recorder.newPlaces()).toEqual([
+      { normalizedName: 'ZEROVENDING LTD', displayName: 'Zerovending Ltd', purchases: 3, lastSeenMillis: START + 2 * DAY },
+    ]);
+  });
+
+  it('leaves no dismissal behind once the place is confirmed or deleted', () => {
+    const { sql, recorder } = setup();
+    const hidden = () => sql.get<{ n: number }>("SELECT COUNT(*) AS n FROM observations WHERE deletedAt IS NULL AND sourceType = 'PLACE_HIDDEN'")!.n;
+    recorder.recordWallet('inv-1', wallet('Kiosk', '€1.00', START));
+    recorder.recordWallet('inv-2', wallet('Bakery', '€3.00', START));
+    recorder.hidePlace('KIOSK');
+    recorder.hidePlace('BAKERY');
+    expect(hidden()).toBe(2);
+    recorder.dismissPlace('KIOSK');
+    recorder.confirmPlace('BAKERY', 'Bakery');
+    expect(hidden()).toBe(0);
+    expect(recorder.newPlaces()).toEqual([]);
+  });
+
+  it('does nothing when dismissing a place without purchases', () => {
+    const { sql, recorder } = setup();
+    recorder.hidePlace('NOWHERE');
+    expect(sql.all('SELECT id FROM observations')).toEqual([]);
+  });
+
   it('records a validated bank-message purchase like Apple Pay, under its own source and confidence', () => {
     const { sql, recorder } = setup();
     for (let i = 0; i < 4; i++) recorder.recordWallet(`inv-${i}`, wallet('Coffee Lab', '€4.20', START + i * 7 * DAY));

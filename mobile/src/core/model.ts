@@ -96,7 +96,7 @@ export function requireConfidence(value: number): void {
  * completed iOS visit (docs/visits-design.md), and `VISIT_PLACES`, the shops Apple Maps found near one
  * (docs/place-lookup-design.md).
  */
-export const SIGNAL_SOURCES = ['SYNTHETIC', 'TRANSACTION_NOTIFICATION', 'USER_CONFIRMED', 'WALLET_SHORTCUT', 'BANK_MESSAGE', 'VISIT', 'VISIT_PLACES'] as const;
+export const SIGNAL_SOURCES = ['SYNTHETIC', 'TRANSACTION_NOTIFICATION', 'USER_CONFIRMED', 'WALLET_SHORTCUT', 'BANK_MESSAGE', 'VISIT', 'VISIT_PLACES', 'PLACE_HIDDEN'] as const;
 export type SignalSource = (typeof SIGNAL_SOURCES)[number];
 
 export const SENSITIVITIES = ['PUBLIC', 'PERSONAL', 'SENSITIVE'] as const;

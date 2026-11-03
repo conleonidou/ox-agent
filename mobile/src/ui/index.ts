@@ -11,5 +11,6 @@ export { EASE_OUT, haptic, PressableScale } from './motion';
 export { initial, Monogram } from './monogram';
 export { Progress } from './progress';
 export { Separator } from './separator';
+export { SwipeAction } from './swipe';
 export { Text } from './text';
 export { dark, light, radius, spacing, useTheme, type ColorTokens } from './theme';
