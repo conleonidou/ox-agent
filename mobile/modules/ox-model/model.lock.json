@@ -1,13 +1,15 @@
 {
   "name": "OX model",
-  "base": "Qwen3.5-0.8B, 4-bit MLX build (Apache 2.0)",
+  "base": "LFM2.5-1.2B-Instruct, 4-bit MLX build (LFM Open License v1.0)",
   "files": [
-    { "repo": "mlx-community/Qwen3.5-0.8B-MLX-4bit", "revision": "5d894f8cc4ef3e6c88537bf3746ed262f549da6a", "path": "config.json", "size": 3112, "sha256": "ba7770da23eae5ebd6827571f086e331956b33f4442a9e876fb4aa10969a6772" },
-    { "repo": "mlx-community/Qwen3.5-0.8B-MLX-4bit", "revision": "5d894f8cc4ef3e6c88537bf3746ed262f549da6a", "path": "model.safetensors", "size": 625229487, "sha256": "f5a0d9dd3efa73510542a8023d610ff26be2b4b020d181cfc4bedaa1fcc5dd9e" },
-    { "repo": "mlx-community/Qwen3.5-0.8B-MLX-4bit", "revision": "5d894f8cc4ef3e6c88537bf3746ed262f549da6a", "path": "model.safetensors.index.json", "size": 71473, "sha256": "6e48f2fa5d6f033a6d77bf833abfa9698ca24d1715ecea4c67447bcfaee44650" },
-    { "repo": "mlx-community/Qwen3.5-0.8B-MLX-4bit", "revision": "5d894f8cc4ef3e6c88537bf3746ed262f549da6a", "path": "tokenizer.json", "size": 19989343, "sha256": "87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4" },
-    { "repo": "mlx-community/Qwen3.5-0.8B-MLX-4bit", "revision": "5d894f8cc4ef3e6c88537bf3746ed262f549da6a", "path": "tokenizer_config.json", "size": 1139, "sha256": "e98f1901ac6f0adff67b1d540bfa0c36ac1a0cf59eb72ed78146ef89aafa1182" },
-    { "repo": "mlx-community/Qwen3.5-0.8B-MLX-4bit", "revision": "5d894f8cc4ef3e6c88537bf3746ed262f549da6a", "path": "chat_template.jinja", "size": 7755, "sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80" },
-    { "repo": "Qwen/Qwen3.5-0.8B", "revision": "2fc06364715b967f1860aea9cf38778875588b17", "path": "LICENSE", "size": 11544, "sha256": "bbedc3fda3305820b977265f01b8619d87570a6739de3a5582c3464840f1e57a" }
+    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "config.json", "size": 1572, "sha256": "3201758c1b68e92a8102583626b0d76f70ff4c6fc2e2b99d32e96cdbe6788cea"},
+    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "generation_config.json", "size": 132, "sha256": "5ffd97da1dec4308543894569662d96e923ed01f7a9d8c7ff5aea7f800738cbd"},
+    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "model.safetensors", "size": 658540250, "sha256": "d837f243744bbdbe7dd032f90b482a1c45d5b6035b25c1d7804d0f4c74b5c004"},
+    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "model.safetensors.index.json", "size": 23414, "sha256": "3074009e9be56358bf8edc25354572cbca2b5a625e02f8a2c2789a656f51f5a1"},
+    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "tokenizer.json", "size": 4733389, "sha256": "df1d8d5ec5d091b460562ffd545e4a5e91d17d4a0db7ebe733be34ed374377bd"},
+    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "tokenizer_config.json", "size": 92225, "sha256": "2a52ec012d3df831ba434b081bef3726a6ee22501f062ad8353c557a0cfa0d01"},
+    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "chat_template.jinja", "size": 1836, "sha256": "3acb41f339d069a43037e6b9a9715cbeece8874eb25a7cabf1a33903d7724d6d"},
+    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "special_tokens_map.json", "size": 434, "sha256": "742aefe2b7dec496e8caffdba03a75d0c1a9925d53bd3f3e0d388c96b591b6f4"},
+    {"repo": "LiquidAI/LFM2.5-1.2B-Instruct", "revision": "51d09154fed523c132ec76ad82ed1ec5618dbcd6", "path": "LICENSE", "size": 10644, "sha256": "61d7e939a05911c765b7e98ffaa1ab5ca6c0174a65350766c25cb10197d19fc8"}
   ]
 }

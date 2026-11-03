@@ -14,7 +14,7 @@ import UIKit
  OX's on-device language model. It has two backends behind the same calls:
  - `system`: the language model built into iOS (iOS 26 and later, on supported iPhones);
  - `ox`: the OX model, bundled with the app and run with MLX (iOS 27 and later). It is built on
-   Qwen3.5-0.8B (Apache 2.0); see docs/ox-model-design.md.
+   LFM2.5-1.2B-Instruct (Liquid AI, LFM Open License v1.0); see docs/ox-model-design.md.
  `OXModelBackend` in Info.plist chooses the default; the Model check screen can ask either.
  Both receive exactly the instructions the app's TypeScript core sends, and the core validates every
  output before it counts, so the model only proposes. Each call is a fresh session with greedy

@@ -1,6 +1,9 @@
 # The OX model: OX's own on-device model
 
-Status: **Approved by the owner on 3 November 2026** (decisions M1–M9 in section 12, all as recommended) **and implemented in PR #46**, in one branch at the owner's request. **The OX model did not pass the evaluation** (section 10): it answered as well as the built-in model but read 0 of 30 purchases, and a second base, Qwen3-1.7B, read 2. The default stays `system`; see the [trial report](reports/OX-model-trial-report.md).
+Status: **Approved by the owner on 3 November 2026** (decisions M1–M9 in section 12, all as recommended) **and implemented in PR #46**, in one branch at the owner's request. After the trial (see the [trial report](reports/OX-model-trial-report.md)) the owner decided, on 3 November 2026:
+- **Base model:** LFM2.5-1.2B-Instruct replaces Qwen3.5-0.8B (M2, amended).
+- **Bank messages:** fixed rules read the amount and currency, and the OX model names only the merchant (M9, amended for messages).
+- **Default:** the OX model is the default (`OXModelBackend` `ox`), with one wrong purchase in the evaluation accepted, as the built-in model also gives (M6, amended).
 
 Written against: `main` at `8d57ef6` (after PR #45), on 3 November 2026.
 
@@ -35,30 +38,38 @@ Owner decisions, 3 November 2026:
   - Swift type `OxModelRuntime`;
   - weights folder `OXModel/`.
 
-  The app already says only "OX". Qwen3.5-0.8B is the base it is built on, and is named only where its origin must be traceable or credited:
+  The app already says only "OX". LFM2.5-1.2B-Instruct is the base it is built on, and is named only where its origin must be traceable or credited:
   - this document;
   - the lock file of section 6.2;
   - comments next to the loading code;
-  - the Apache 2.0 licence text, shipped next to the weights in the app (`OXModel.bundle/LICENSE`).
+  - the LFM Open License v1.0 text, shipped next to the weights in the app (`OXModel.bundle/LICENSE`).
 - **The same instructions as today.** The OX model receives exactly the text the built-in model receives, from `mobile/src/core/agent/ox.ts`:
   - `instructionsFor(facts)`, which is `OX_INSTRUCTIONS` plus the facts, for answers and the briefing;
-  - `MESSAGE_INSTRUCTIONS` for bank messages.
+  - for bank messages, `MERCHANT_INSTRUCTIONS`: `MESSAGE_INSTRUCTIONS` plus one line asking for the merchant's name or `none` (amended after the trial; see below).
 
-  There is no second prompt and no model-specific wording. The TypeScript core passes the instructions as it does now, and the Swift module gives them to the session unchanged. The model's chat template places them as the system message. With guided generation, the session adds the same `PurchaseProposal` schema to it on both backends.
+  Answers have no second prompt and no model-specific wording. The TypeScript core passes the instructions as it does now, and the Swift module gives them to the session unchanged. The model's chat template places them as the system message. With guided generation, the session adds the same `PurchaseProposal` schema to it on both backends.
+- **Bank messages (amended after the trial, 3 November 2026).** Every model tried mixed up or skipped fields when asked for all three, through MLX's guided generation and as plain text. So:
+  - `readMoney` reads the amount and currency by fixed rules;
+  - the OX model names only the merchant;
+  - `proposalFromMerchant` combines them;
+  - `validateMessagePurchase` checks the result as before.
+
+  The built-in model still fills `PurchaseProposal` directly.
 - **It answers as OX.** The instructions already open with "You are OX". The system message is always present, so the base model's default identity never appears. The evaluation (section 10) includes questions such as "Who are you?" and "Which model are you?". An answer naming any other assistant or company fails.
 
-## 4. The base model: Qwen3.5-0.8B
+## 4. The base model: LFM2.5-1.2B-Instruct
+
+Chosen after the trial; it replaces Qwen3.5-0.8B, the model this design first proposed (owner decision, 3 November 2026).
 
 | | |
 | --- | --- |
-| Publisher | Alibaba’s Qwen team, released in early 2026 |
-| Licence | Apache 2.0, open weights; it may ship inside the app with its licence notice |
-| Size | 800 million parameters; the 4-bit MLX build (`mlx-community/Qwen3.5-0.8B-MLX-4bit`) is 652 MB |
-| Architecture | 24 layers, three of every four with linear attention (Gated DeltaNet), so memory barely grows with the prompt |
-| Modes | Thinking and non-thinking; OX uses **non-thinking** only |
-| Extras | It also reads images. OX loads it as text only; its vision weights are unused (section 6.3) |
+| Publisher | Liquid AI |
+| Licence | LFM Open License v1.0: free commercial use while the business's annual revenue is under $10M; a copy of the licence and its notices must ship with the app; no requirement on naming; Liquid's trademarks may not be used |
+| Size | About 1.2 billion parameters; the 4-bit MLX build (`mlx-community/LFM2.5-1.2B-Instruct-4bit`) is 659 MB |
+| Architecture | `lfm2`: mostly short convolution blocks with a few attention layers, so memory barely grows with the prompt |
+| Measured | 59/60 answers, 27/30 purchases, 1 wrong purchase, answers in 1.20 s, 775 MB (section 10 and the trial report) |
 
-It is the smallest current model with a permissive licence that `mlx-swift-lm` supports (section 5), and small enough to bundle. The open question is quality: at this size it may copy a number wrongly or name a place that isn't in the facts. OX's checks refuse such output, so the cost is more fallbacks, never a wrong answer shown. Section 10 measures it.
+**The revenue limit is a condition of using this model.** If the business reaches $10M in annual revenue, it needs a commercial licence from Liquid AI or a different base model.
 
 ## 5. Runtime: MLX Swift
 
@@ -148,7 +159,7 @@ Downloading after install would be the app's own networking: a new review under 
   - a 15-second limit, after which the call fails and OX falls back.
 - **Memory:** the MLX GPU cache limit is set low. The trial records peak memory (section 10); 4-bit weights are about 0.6 GB, with a small cache for prompts under 2,000 tokens.
 - **Choosing the model:**
-  - a build setting, `OXModelBackend` (`system` or `ox`) in `Info.plist`, chooses which one `OxModelModule` uses; default `system`;
+  - a build setting, `OXModelBackend` (`system` or `ox`) in `Info.plist`, chooses which one `OxModelModule` uses; default `ox` since the owner's decision of 3 November 2026. When the OX model can't run (below iOS 27, or a build without its weights), `activeBackend` in `mobile/src/platform/model.ts` falls back to the built-in model;
   - there is no switch in the app;
   - `availability()` reports for the chosen backend; for `ox` it adds `modelMissing` when the weights aren't bundled.
 
@@ -226,13 +237,13 @@ If it fails, the trial ends with its report, and the built-in model stays. If it
 | # | Decision | Owner's decision |
 | --- | --- | --- |
 | M1 | Allow MLX's C++ (from pinned Swift packages, no C++ written by OX), amending guardrail 11 | **Approved, 3 November 2026:** for MLX only |
-| M2 | Bundle Qwen3.5-0.8B 4-bit (about 650 MB) in the app | **Approved, 3 November 2026** |
+| M2 | Bundle a 4-bit base model in the app | **Approved, 3 November 2026,** for Qwen3.5-0.8B; **amended the same day** to LFM2.5-1.2B-Instruct (659 MB, LFM Open License v1.0) after the trial |
 | M3 | Never download models from the app; fetch weights on the Mac with hashes pinned in the repository | **Approved, 3 November 2026** |
 | M4 | Use Hugging Face's tokenizer, linking its unused HTTP client, as an exception to guardrail 5 | **Decided by the owner, 3 November 2026:** allowed, under the conditions in section 5.3 |
 | M5 | Use iOS 27's FoundationModels adapter, keeping today's Swift code | Yes; fall back to `ChatSession` if it needs Apple Intelligence on. **Approved, 3 November 2026** |
-| M6 | The pass bar in section 10 | **Approved, 3 November 2026** |
+| M6 | The pass bar in section 10 | **Approved, 3 November 2026;** after the trial the owner made the OX model the default with one wrong purchase accepted, as the built-in model also gives |
 | M8 | Call the bundled model the OX model; name Qwen only for provenance and the licence notice | **Decided by the owner, 3 November 2026** (section 3) |
-| M9 | Give the OX model exactly the instructions the built-in model gets, with no model-specific prompt | **Decided by the owner, 3 November 2026** (section 3) |
+| M9 | Give the OX model exactly the instructions the built-in model gets, with no model-specific prompt | **Decided by the owner, 3 November 2026** (section 3); **amended for bank messages** the same day: the OX model names only the merchant, and fixed rules read the money |
 | M7 | Record M1–M6, M8 and M9 in AGENTS.md guardrails 5, 11 and 12 as an owner decision | **Approved, 3 November 2026;** recorded in PR #46 |
 
 ## 13. Phases

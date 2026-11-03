@@ -26,7 +26,7 @@
         ],
         "NSLocationWhenInUseUsageDescription": "OX records the places you stay at so it can tell when your routines happen. It stays on this iPhone.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "With Always, OX can note a visit even when it isn't open. Visits stay on this iPhone and are never sent anywhere.",
-        "OXModelBackend": "system"
+        "OXModelBackend": "ox"
       }
     },
     "plugins": [

@@ -4,8 +4,7 @@ import { proposalFromMerchant } from '@/core/transactions/message';
 
 export type { ModelAvailability, ModelBackend };
 
-/** Whether OX's on-device model can be used on this iPhone right now, or why not. */
-export const modelAvailability = (backend?: ModelBackend): ModelAvailability => {
+const availability = (backend: ModelBackend): ModelAvailability => {
   try {
     return OxModel.availability(backend);
   } catch {
@@ -14,7 +13,24 @@ export const modelAvailability = (backend?: ModelBackend): ModelAvailability => 
 };
 
 /**
- * OX's model through the ox-model Swift module: the build's default backend, or the one named (the
+ * The backend OX uses: the build's default (the OX model), or the built-in model when the OX model
+ * can't run here (an iPhone below iOS 27, or a build without its weights).
+ */
+export function activeBackend(): ModelBackend {
+  let preferred: ModelBackend = 'system';
+  try {
+    preferred = OxModel.defaultBackend();
+  } catch {
+    // An app without the native module behaves as before: the built-in model.
+  }
+  return preferred === 'ox' && availability('ox') !== 'available' ? 'system' : preferred;
+}
+
+/** Whether OX's on-device model can be used on this iPhone right now, or why not. */
+export const modelAvailability = (backend?: ModelBackend): ModelAvailability => availability(backend ?? activeBackend());
+
+/**
+ * OX's model through the ox-model Swift module: the active backend, or the one named (the
  * Model check screen compares both). Every failure becomes null, so the core falls back to its
  * deterministic answer or leaves a message unresolved. The OX model only names the merchant of a bank
  * message; fixed rules read the amount and currency (docs/ox-model-design.md, section 3). The system
@@ -25,7 +41,7 @@ export function modelFor(backend?: ModelBackend): Model {
     respond: async (instructions, question) => {
       if (modelAvailability(backend) !== 'available') return null;
       try {
-        return await OxModel.respond(instructions, question, backend);
+        return await OxModel.respond(instructions, question, backend ?? activeBackend());
       } catch {
         return null;
       }
@@ -33,10 +49,10 @@ export function modelFor(backend?: ModelBackend): Model {
     proposePurchase: async (instructions, message) => {
       if (modelAvailability(backend) !== 'available') return null;
       try {
-        if ((backend ?? OxModel.defaultBackend()) === 'ox') {
+        if ((backend ?? activeBackend()) === 'ox') {
           return proposalFromMerchant(message, await OxModel.respond(MERCHANT_INSTRUCTIONS, message, 'ox'));
         }
-        return await OxModel.proposePurchase(instructions, message, backend);
+        return await OxModel.proposePurchase(instructions, message, backend ?? activeBackend());
       } catch {
         return null;
       }

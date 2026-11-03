@@ -2,7 +2,12 @@
 
 Built in PR #46 on 3 November 2026, as designed in [docs/ox-model-design.md](../ox-model-design.md). All of Q-1 to Q-3 is in one branch at the owner's request.
 
-**Result:** the OX model did not pass the pass bar (decision M6). **The default stays `system`, the built-in model.** The OX model stays in the app as a second backend that only the Model check screen uses, so it can be measured again when a better base model or runtime arrives.
+**Result:** after seven model runs, the owner made **LFM2.5-1.2B-Instruct** the OX model and the default, on 3 November 2026. The setup:
+- **Bank messages:** fixed rules read the amount and currency, and the model names the merchant.
+- **The result:** it meets every bar except "no wrong purchases", where it gives one, like the built-in model.
+- **Fallback:** the built-in model is used where the OX model can't run.
+
+The first sections below record the earlier runs, from when the default stayed `system`.
 
 ## What was built
 
@@ -209,11 +214,13 @@ At the owner's request (3 November 2026), the work of reading a bank message was
 
 ## What changes and what doesn't
 
-- `OXModelBackend` stays `system` in `app.json`: the app answers and reads messages exactly as before.
-- Builds made on a Mac that ran `fetch_model.py` still include `OXModel.bundle` (about 650 MB). Remove `mobile/modules/ox-model/ios/OXModel/` before building to leave it out; the app then reports the OX model as `modelMissing`.
-- Nothing in `mobile/src/core` changed, and the golden fixtures are untouched.
+- **The default:** `OXModelBackend` is `ox` in `app.json`, so the OX model (LFM2.5-1.2B-Instruct) answers questions, writes the briefing and names the merchant of bank messages.
+- **The fallback:** `activeBackend` in `mobile/src/platform/model.ts` uses the built-in model when the OX model can't run: below iOS 27, or in a build without its weights. Without either model, OX uses its fixed sentences and leaves messages unread, as before.
+- **The weights:** `model.lock.json` pins LFM2.5-1.2B-Instruct. Run `scripts/fetch_model.py`, then `pod install`, before building; the app grows by about 660 MB.
+- **The core:** `mobile/src/core` gained `readMoney`, `proposalFromMerchant` and `MERCHANT_INSTRUCTIONS`, all deterministic and tested. Routines, missed purchases and merchant resolution are unchanged, and the golden fixtures are untouched.
+- **The licence:** LFM Open License v1.0 allows commercial use only while annual revenue is under $10M. Above that, the business needs a licence from Liquid AI or another base model.
 
-## Possible next steps (each needs the owner's decision)
+## Earlier next steps (kept for the record; the split above superseded them)
 
 - **Answers only:** the OX model passed every answer measure. It could answer questions while the built-in model keeps reading messages, but that changes the design's single-default rule.
 - **A larger base model:** neither Qwen3-1.7B nor Qwen3.5-2B helped (above), and both break the memory bar.
