@@ -79,7 +79,7 @@ Delivery follows the slices in the [iOS architecture plan](docs/ios-architecture
 
 **Next:**
 - **Visits V-1b and V-3:** a Shortcuts fallback for visit delivery, and OX mentioning visit counts once V-2 has run on the iPhone for a few weeks ([visits design](docs/visits-design.md)).
-- **OX's own on-device model (proposal):** a trial of Qwen3.5-0.8B running inside the app, measured against the built-in model before anything switches ([local model design](docs/local-model-design.md)).
+- **The OX model (proposal):** OX's own on-device model, built on Qwen3.5-0.8B and given OX's existing instructions, measured against the built-in model before anything switches ([OX model design](docs/ox-model-design.md)).
 - **Lead delivery L-3 and L-4:** the relay and the single transport module from the approved [lead delivery plan](docs/lead-delivery-plan.md). Real delivery also waits for a pilot merchant.
 
 ## Repository layout

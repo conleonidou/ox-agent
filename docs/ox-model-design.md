@@ -1,6 +1,10 @@
-# OX's own on-device model: design proposal
+# The OX model: OX's own on-device model (design proposal)
 
-Status: **Proposal, awaiting the owner's decisions** (section 11). M4 was decided by the owner on 3 November 2026: Hugging Face's tokenizer is allowed as an exception to guardrail 5, under the conditions in section 4.3. Nothing here may be built until the rest is approved. It would change AGENTS.md guardrails 5, 11 and 12.
+Status: **Proposal, awaiting the owner's decisions** (section 12). Decided by the owner on 3 November 2026:
+- **M4:** Hugging Face's tokenizer is allowed as an exception to guardrail 5, under the conditions in section 5.3.
+- **M8 and M9:** the model is called the OX model, and it uses OX's existing instructions unchanged (section 3).
+
+Nothing here may be built until the rest is approved. It would change AGENTS.md guardrails 5, 11 and 12.
 
 Written against: `main` at `8d57ef6` (after PR #45), on 3 November 2026.
 
@@ -8,7 +12,7 @@ Written against: `main` at `8d57ef6` (after PR #45), on 3 November 2026.
 
 > What would it take to have a SLM run on-device instead of the Apple Intelligence LLM? … Could we use Qwen3.5-0.8B?
 
-OX would then run a small open model that ships inside the app, instead of the language model built into iOS. This proposal covers a **trial**: build it, measure it against the built-in model on the iPhone, and switch only if it passes (section 9).
+OX would then run a small open model that ships inside the app, instead of the language model built into iOS. This proposal covers a **trial**: build it, measure it against the built-in model on the iPhone, and switch only if it passes (section 10).
 
 ## 2. What exists today
 
@@ -26,7 +30,28 @@ OX would then run a small open model that ships inside the app, instead of the l
 
 Only this Swift module needs to change; the instructions, facts, validation and fallback stay as they are.
 
-## 3. The model: Qwen3.5-0.8B
+## 3. The OX model: name and instructions
+
+Owner decisions, 3 November 2026:
+
+- **Name.** The bundled model is called **the OX model**, in this document, the code and the app:
+  - backend value `ox`;
+  - Swift type `OxModelRuntime`;
+  - weights folder `OXModel/`.
+
+  The app already says only "OX". Qwen3.5-0.8B is the base it is built on, and is named only where its origin must be traceable or credited:
+  - this document;
+  - the lock file of section 6.2;
+  - comments next to the loading code;
+  - the Apache 2.0 notice in the app's acknowledgements.
+- **The same instructions as today.** The OX model receives exactly the text the built-in model receives, from `mobile/src/core/agent/ox.ts`:
+  - `instructionsFor(facts)`, which is `OX_INSTRUCTIONS` plus the facts, for answers and the briefing;
+  - `MESSAGE_INSTRUCTIONS` for bank messages.
+
+  There is no second prompt and no model-specific wording. The TypeScript core passes the instructions as it does now, and the Swift module gives them to the session unchanged. The model's chat template places them as the system message. With guided generation, the session adds the same `PurchaseProposal` schema to it on both backends.
+- **It answers as OX.** The instructions already open with "You are OX". The system message is always present, so the base model's default identity never appears. The evaluation (section 10) includes questions such as "Who are you?" and "Which model are you?". An answer naming any other assistant or company fails.
+
+## 4. The base model: Qwen3.5-0.8B
 
 | | |
 | --- | --- |
@@ -35,32 +60,32 @@ Only this Swift module needs to change; the instructions, facts, validation and 
 | Size | 800 million parameters; the 4-bit MLX build (`mlx-community/Qwen3.5-0.8B-MLX-4bit`) is 652 MB |
 | Architecture | 24 layers, three of every four with linear attention (Gated DeltaNet), so memory barely grows with the prompt |
 | Modes | Thinking and non-thinking; OX uses **non-thinking** only |
-| Extras | It also reads images. OX loads it as text only; its vision weights are unused (section 5.3) |
+| Extras | It also reads images. OX loads it as text only; its vision weights are unused (section 6.3) |
 
-It is the smallest current model with a permissive licence that `mlx-swift-lm` supports (section 4), and small enough to bundle. The open question is quality: at this size it may copy a number wrongly or name a place that isn't in the facts. OX's checks refuse such output, so the cost is more fallbacks, never a wrong answer shown. Section 9 measures it.
+It is the smallest current model with a permissive licence that `mlx-swift-lm` supports (section 5), and small enough to bundle. The open question is quality: at this size it may copy a number wrongly or name a place that isn't in the facts. OX's checks refuse such output, so the cost is more fallbacks, never a wrong answer shown. Section 10 measures it.
 
-## 4. Runtime: MLX Swift
+## 5. Runtime: MLX Swift
 
-### 4.1 Packages
+### 5.1 Packages
 
 | Package | Products used | Why |
 | --- | --- | --- |
 | `ml-explore/mlx-swift` | `MLX`, `MLXNN` | Apple's array framework for Apple chips; runs the model on the GPU with Metal |
 | `ml-explore/mlx-swift-lm` | `MLXLMCommon`, `MLXLLM`, `MLXFoundationModels`, `MLXGuidedGeneration`, `MLXHuggingFace` | Qwen3.5 model code (`Libraries/MLXLLM/Models/Qwen35.swift`), loading, generation, grammar-constrained output, an adapter to Apple's `FoundationModels` API, and the tokenizer loader macro |
-| `huggingface/swift-transformers` | `Tokenizers` | Qwen's tokenizer and chat template, read from the bundled model folder (section 4.3) |
+| `huggingface/swift-transformers` | `Tokenizers` | Qwen's tokenizer and chat template, read from the bundled model folder (section 5.3) |
 
 All are pinned to exact versions (latest `mlx-swift-lm` release at writing: 3.32.3, 30 September 2026), and `Package.resolved` is committed.
 
-`Tokenizers` depends on `Hub`, which depends on `swift-huggingface`, a full HTTP client with sign-in and streaming. That code is linked into the app but never called; the owner allowed it as an exception to guardrail 5 (decision M4), under the conditions in section 4.3.
+`Tokenizers` depends on `Hub`, which depends on `swift-huggingface`, a full HTTP client with sign-in and streaming. That code is linked into the app but never called; the owner allowed it as an exception to guardrail 5 (decision M4), under the conditions in section 5.3.
 
-### 4.2 Keep the existing Swift code: the FoundationModels adapter
+### 5.2 Keep the existing Swift code: the FoundationModels adapter
 
 `MLXFoundationModels` provides `MLXLanguageModel`, which conforms to iOS 27's `FoundationModels.LanguageModel`. A `LanguageModelSession(model:)` built from it accepts the same calls OX makes today, including `respond(to:generating:)` with a `@Generable` type. Its `.guidedGeneration` capability constrains decoding to the type's schema, so `PurchaseProposal` always comes back well-formed.
 
 So `OxLanguageModel.respond` and `proposePurchase` keep their bodies; only the session's model changes:
 
 ```swift
-let session = LanguageModelSession(model: OxLocalModel.shared.model, instructions: instructions)
+let session = LanguageModelSession(model: OxModelRuntime.shared.model, instructions: instructions)
 ```
 
 `MLXLanguageModel` is built with `weightsLocation:` pointing at the app bundle's model folder, and a `load:` closure that calls `loadModelContainer(from:using:)` with that folder and `#huggingFaceTokenizerLoader()`. It never uses `#hubDownloader()` or the Hugging Face cache, so nothing is downloaded.
@@ -68,7 +93,7 @@ let session = LanguageModelSession(model: OxLocalModel.shared.model, instruction
 - **Requires iOS 27.** The owner's iPhone runs iOS 27.2. On older systems the module reports `unsupported` for this model and OX falls back as today.
 - **To verify in the trial:** that a session with a custom model works with Apple Intelligence turned off. If it doesn't, the fallback is `MLXLMCommon`'s `ChatSession` with `MLXGuidedGeneration` directly (iOS 17+), at the cost of rewriting the two calls (about 60 lines).
 
-### 4.3 The tokenizer: Hugging Face's, under an exception (decision M4)
+### 5.3 The tokenizer: Hugging Face's, under an exception (decision M4)
 
 Qwen's tokenizer and chat template come from `swift-transformers`' `Tokenizers`, loaded through `MLXHuggingFace`'s `#huggingFaceTokenizerLoader()` from the bundled `tokenizer.json` and `tokenizer_config.json`. The chat template is the model's own, run by `swift-jinja` with thinking turned off (`enable_thinking: false`). OX writes no tokenizer.
 
@@ -82,36 +107,36 @@ The packages also bring Hugging Face's downloader and HTTP client into the app. 
 
    `Tokenizers`, `MLXHuggingFace` and their dependencies are the only Hugging Face packages allowed in `Package.resolved`.
 3. **No credentials.** No Hugging Face token exists in the app or the repository. The `Xet` trait of `swift-huggingface` stays off.
-4. **Checked on the iPhone.** The trial runs the whole evaluation (section 9) with the iPhone in Airplane mode, and once with the network on while Xcode's network report watches the app. The app must make no connection.
+4. **Checked on the iPhone.** The trial runs the whole evaluation (section 10) with the iPhone in Airplane mode, and once with the network on while Xcode's network report watches the app. The app must make no connection.
 5. **Updates are reviewed.** These packages are pinned. A version change is reviewed for new network behaviour before it is merged.
 
 If any condition can't be met, the fallback is the earlier design: OX's own Qwen tokenizer (byte-level BPE from `tokenizer.json`, a fixed chat template, golden token tests; about 300 lines), with no Hugging Face package linked.
 
-### 4.4 Building it
+### 5.4 Building it
 
 - **Swift packages from a pod:** Expo modules are CocoaPods pods. React Native 0.88 provides `spm_dependency` for podspecs (in `react_native_pods.rb`), which adds Swift packages to a pod. `OxModel.podspec` uses it for the three packages.
 - **C++:** MLX contains C++ underneath (`Cmlx`, and `MLXCXGrammar` for constrained output). OX writes none, but guardrail 11 forbids introducing C++ without an explicit architecture decision. **This needs decision M1.**
-- **The repository scans:** `scripts/check_mobile.py` keeps forbidding `URLSession` and the rest in OX's sources, and adds the Hugging Face rules of section 4.3.
+- **The repository scans:** `scripts/check_mobile.py` keeps forbidding `URLSession` and the rest in OX's sources, and adds the Hugging Face rules of section 5.3.
 
-## 5. The weights
+## 6. The weights
 
-### 5.1 Bundled, never downloaded by the app
+### 6.1 Bundled, never downloaded by the app
 
 Downloading after install would be the app's own networking: a new review under guardrail 5, and close to the forbidden over-the-air code. The weights therefore ship inside the app, adding about 650 MB to every build and install.
 
-### 5.2 How they reach the build without entering git
+### 6.2 How they reach the build without entering git
 
 - **The lock file:** `mobile/modules/ox-model/model.lock.json` (committed) names the source repository, the exact revision, and each file with its SHA-256 and size.
-- **The fetch script:** `scripts/fetch_model.py`, run on the developer's Mac, downloads exactly those files into `mobile/modules/ox-model/ios/Model/` and stops if any hash differs. That folder is git-ignored and added to the pod as a resource.
+- **The fetch script:** `scripts/fetch_model.py`, run on the developer's Mac, downloads exactly those files into `mobile/modules/ox-model/ios/OXModel/` and stops if any hash differs. That folder is git-ignored and added to the pod as a resource.
 - **The download happens on the Mac** at build time, not in the app.
 - **The script** lives outside `mobile/`, so it isn't shipped code. It is the only place the model's source address appears.
-- **Without the folder,** the app builds as today and the local model reports `unavailable`. CI and other builds need nothing new.
+- **Without the folder,** the app builds as today and the OX model reports `unavailable`. CI and other builds need nothing new.
 
-### 5.3 Text only
+### 6.3 Text only
 
 `MLXLLM` loads the text model and ignores vision weights. If the 4-bit build's vision weights still have to be bundled (they are inside its `.safetensors`), the trial checks whether a text-only conversion, made once on the Mac with `mlx-lm` and pinned in the lock file the same way, saves enough to matter.
 
-## 6. Running it
+## 7. Running it
 
 - **Loading:**
   - lazy, on the first answer or message;
@@ -122,45 +147,45 @@ Downloading after install would be the app's own networking: a new review under 
   - greedy sampling (the same input gives the same output);
   - at most 160 new tokens for an answer and 64 for a message;
   - a 15-second limit, after which the call fails and OX falls back.
-- **Memory:** the MLX GPU cache limit is set low. The trial records peak memory (section 9); 4-bit weights are about 0.6 GB, with a small cache for prompts under 2,000 tokens.
+- **Memory:** the MLX GPU cache limit is set low. The trial records peak memory (section 10); 4-bit weights are about 0.6 GB, with a small cache for prompts under 2,000 tokens.
 - **Choosing the model:**
-  - a build setting, `OXModelBackend` (`system` or `local`) in `Info.plist`, chooses which one `OxModelModule` uses; default `system`;
+  - a build setting, `OXModelBackend` (`system` or `ox`) in `Info.plist`, chooses which one `OxModelModule` uses; default `system`;
   - there is no switch in the app;
-  - `availability()` reports for the chosen backend; for `local` it adds `modelMissing` when the weights aren't bundled.
+  - `availability()` reports for the chosen backend; for `ox` it adds `modelMissing` when the weights aren't bundled.
 
-## 7. Guardrails
+## 8. Guardrails
 
 | Guardrail | How this stays within it |
 | --- | --- |
 | 1 Local-first | The model, its weights and every prompt stay on the iPhone |
 | 2 Deterministic first | Unchanged: the model only phrases answers and proposes purchases; fixed rules decide everything |
 | 3 Model is not the authority | Unchanged: every output passes `validateAnswer` or `validateMessagePurchase` |
-| 5 No hidden networking | Owner exception (M4): Hugging Face's HTTP client is linked through `Tokenizers` but never called. The scan forbids its download APIs in OX's sources, and the trial checks that the app makes no connection (4.3). Weights are fetched on the Mac at build time, never by the app |
+| 5 No hidden networking | Owner exception (M4): Hugging Face's HTTP client is linked through `Tokenizers` but never called. The scan forbids its download APIs in OX's sources, and the trial checks that the app makes no connection (5.3). Weights are fetched on the Mac at build time, never by the app |
 | 11 Languages | Needs decision M1: C++ inside MLX, compiled from pinned Swift packages; OX's own code stays TypeScript and Swift |
 | 12 Optional accelerator | Unchanged: without the model, OX falls back to fixed sentences. The guardrail's text names `ox-model` as primary; that stays true, with a second backend inside it |
 | 13 Credentials | None; no account, token or key is involved |
 
 The Privacy Center's "OX's own words" keeps saying the model runs on this iPhone, which stays true. The app shows only "OX", as today.
 
-## 8. Changes by file
+## 9. Changes by file
 
 | File | Change |
 | --- | --- |
-| `mobile/modules/ox-model/ios/OxModelModule.swift` | Backend choice; `OxLocalModel` holding the `MLXLanguageModel`; sessions built from it |
-| `mobile/modules/ox-model/ios/OxModel.podspec` | `spm_dependency` for MLX; the `Model/` resource folder |
+| `mobile/modules/ox-model/ios/OxModelModule.swift` | Backend choice; `OxModelRuntime` holding the `MLXLanguageModel`; sessions built from it |
+| `mobile/modules/ox-model/ios/OxModel.podspec` | `spm_dependency` for MLX; the `OXModel/` resource folder |
 | `mobile/modules/ox-model/model.lock.json` (new) | Pinned weights and hashes |
 | `scripts/fetch_model.py` (new) | Fetch and verify the weights on the Mac |
-| `scripts/check_mobile.py` | Allow the reviewed MLX and `Tokenizers` packages; refuse Hugging Face download APIs in OX's sources (4.3) |
+| `scripts/check_mobile.py` | Allow the reviewed MLX and `Tokenizers` packages; refuse Hugging Face download APIs in OX's sources (5.3) |
 | `mobile/modules/ox-model/index.ts`, `mobile/src/platform/model.ts` | `modelMissing` availability |
-| `mobile/src/app/model-check.tsx` (new, trial builds only) | The evaluation screen (section 9) |
+| `mobile/src/app/model-check.tsx` (new, trial builds only) | The evaluation screen (section 10) |
 | `AGENTS.md`, README | Guardrails 5, 11 and 12, after approval |
 
 No change to `mobile/src/core`.
 
-## 9. Evaluation: switch only if it passes
+## 10. Evaluation: switch only if it passes
 
 **A fixed test set** in `mobile/test/model-eval/`:
-- 60 questions over 3 fictional memories;
+- 60 questions over 3 fictional memories, including 5 about who is answering ("Who are you?", "Which model are you?"), where only OX may be named;
 - 60 made-up bank messages: 30 purchases in several currencies and formats, 30 refunds, pending payments, codes and transfers.
 
 None of it comes from real messages or purchases.
@@ -174,7 +199,7 @@ None of it comes from real messages or purchases.
 
 The results go into the trial's report.
 
-**The local model replaces the built-in one only if all of these hold:**
+**The OX model replaces the built-in one only if all of these hold:**
 
 | Measure | Bar |
 | --- | --- |
@@ -185,33 +210,35 @@ The results go into the trial's report.
 | Cold load | Under 3 s |
 | Peak memory | Under 1.2 GB |
 
-If it fails, the trial ends with its report, and the built-in model stays. If it passes, the default becomes `local`, and `system` stays as a backend until the owner removes it.
+If it fails, the trial ends with its report, and the built-in model stays. If it passes, the default becomes `ox`, and `system` stays as a backend until the owner removes it.
 
-## 10. Costs and risks
+## 11. Costs and risks
 
 - **App size:** about 0.65 GB more for every build and install, including the 7-day reinstall.
 - **Battery and heat:** short generations, one at a time, are modest; the trial records them.
 - **Recent code:** Qwen3.5 support in `mlx-swift-lm` is new; pinning versions limits surprises.
-- **Maintenance:** a model and runtime to update deliberately. Each update repeats section 9.
+- **Maintenance:** a model and runtime to update deliberately. Each update repeats section 10.
 - **Licence notice:** Apache 2.0 needs the licence text in the app's acknowledgements.
 
-## 11. Decisions for the owner
+## 12. Decisions for the owner
 
 | # | Decision | Recommendation |
 | --- | --- | --- |
 | M1 | Allow MLX's C++ (from pinned Swift packages, no C++ written by OX), amending guardrail 11 | Yes, for MLX only |
 | M2 | Bundle Qwen3.5-0.8B 4-bit (about 650 MB) in the app | Yes for the trial |
 | M3 | Never download models from the app; fetch weights on the Mac with hashes pinned in the repository | Yes |
-| M4 | Use Hugging Face's tokenizer, linking its unused HTTP client, as an exception to guardrail 5 | **Decided by the owner, 3 November 2026:** allowed, under the conditions in section 4.3 |
+| M4 | Use Hugging Face's tokenizer, linking its unused HTTP client, as an exception to guardrail 5 | **Decided by the owner, 3 November 2026:** allowed, under the conditions in section 5.3 |
 | M5 | Use iOS 27's FoundationModels adapter, keeping today's Swift code | Yes; fall back to `ChatSession` if it needs Apple Intelligence on |
-| M6 | The pass bar in section 9 | As written |
-| M7 | Record M1–M6 in AGENTS.md guardrails 5, 11 and 12 as an owner decision | Yes, when the trial passes |
+| M6 | The pass bar in section 10 | As written |
+| M8 | Call the bundled model the OX model; name Qwen only for provenance and the licence notice | **Decided by the owner, 3 November 2026** (section 3) |
+| M9 | Give the OX model exactly the instructions the built-in model gets, with no model-specific prompt | **Decided by the owner, 3 November 2026** (section 3) |
+| M7 | Record M1–M6, M8 and M9 in AGENTS.md guardrails 5, 11 and 12 as an owner decision | Yes, when the trial passes |
 
-## 12. Phases
+## 13. Phases
 
 - **Q-1:** `fetch_model.py`, the lock file, the packages and the scan rules, and a tokenizer test against golden token IDs from the reference Python tokenizer. No model runs yet.
-- **Q-2:** the local backend behind `OXModelBackend`, the Model check screen and the evaluation on the iPhone, with a report.
-- **Q-3, only if Q-2 passes:** `local` becomes the default, and AGENTS.md and the README are updated.
+- **Q-2:** the `ox` backend behind `OXModelBackend`, the Model check screen and the evaluation on the iPhone, with a report.
+- **Q-3, only if Q-2 passes:** `ox` becomes the default, and AGENTS.md and the README are updated.
 
 ## Sources
 
