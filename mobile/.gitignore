@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# The OX model weights, fetched by scripts/fetch_model.py (docs/ox-model-design.md)
+/modules/ox-model/ios/OXModel/

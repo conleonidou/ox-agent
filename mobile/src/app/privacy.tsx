@@ -45,6 +45,7 @@ const MODEL_STATUS: Record<ModelAvailability, string> = {
   notEnabled: 'Off on this iPhone, so OX uses its standard answers and leaves bank messages unread.',
   modelNotReady: 'Still getting ready on this iPhone. Until then OX uses its standard answers.',
   deviceNotEligible: 'Not supported on this iPhone, so OX uses its standard answers.',
+  modelMissing: 'Not included in this build, so OX uses its standard answers.',
   unavailable: 'Not available right now, so OX uses its standard answers.',
   unsupported: 'Needs a newer iOS. Until then OX uses its standard answers.',
 };

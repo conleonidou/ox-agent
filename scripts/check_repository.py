@@ -21,6 +21,9 @@ for path in root.rglob('*'):
     # Generated native projects of the React Native app (git-ignored; see check_mobile.py).
     if path.relative_to(root).parts[:2] in {('mobile', 'ios'), ('mobile', 'android'), ('mobile', '.expo')}:
         continue
+    # The OX model's weights, fetched and verified by scripts/fetch_model.py (git-ignored).
+    if path.relative_to(root).parts[:5] == ('mobile', 'modules', 'ox-model', 'ios', 'OXModel'):
+        continue
     if path.name == 'local.properties' or path.suffix not in {'.kt', '.kts', '.xml', '.json', '.toml', '.md', '.yml', '.properties'}:
         continue
     text = path.read_text()

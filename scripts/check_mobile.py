@@ -39,6 +39,21 @@ FORBIDDEN_CODE = {
 # The one reviewed MapKit use (owner decision, 2 November 2026): the shop lookup near a visit, behind
 # its own deterministic check (docs/place-lookup-design.md, section 4.6). Allowed in this file only.
 ALLOWED_CODE = {"MapKit import": {"mobile/modules/ox-places/ios/OxPlacesModule.swift"}}
+# Hugging Face's tokenizer is allowed, its downloader is not (owner decision M4, 3 November 2026;
+# docs/ox-model-design.md, section 5.3): the OX model loads only from the app bundle.
+FORBIDDEN_SWIFT = {
+    "Hugging Face download API": re.compile(
+        r"#hubDownloader|#huggingFaceLoadModel|#huggingFaceLanguageModel|\bHubApi\b|\bHubClient\b|\bHubCache\b|\bsnapshot\s*\("
+    ),
+    "Hugging Face client import": re.compile(r"\bimport\s+(?:HuggingFace|Hub)\b"),
+}
+# The only Swift packages the app may link, at exact versions (owner decisions M1 and M4).
+ALLOWED_SPM = {
+    "https://github.com/ml-explore/mlx-swift-lm": "3.32.3",
+    "https://github.com/huggingface/swift-transformers": "1.4.0",
+}
+SPM_DEPENDENCY = re.compile(r"spm_dependency\(\s*s,\s*url:\s*'([^']+)',\s*requirement:\s*\{\s*kind:\s*'(\w+)',\s*version:\s*'([^']+)'")
+
 # The one reviewed remote address (owner decision, 1 November 2026): an iCloud shortcut link, opened
 # by iOS in the Shortcuts app. Any other http(s) URL in shipped sources must be reviewed first.
 ALLOWED_URL = re.compile(r"https://www\.icloud\.com/shortcuts/(?:[0-9a-f]{32}|…)")
@@ -78,10 +93,23 @@ for folder in SOURCE_DIRS:
         for name, pattern in FORBIDDEN_CODE.items():
             if pattern.search(text) and str(path.relative_to(root)) not in ALLOWED_CODE.get(name, set()):
                 errors.append(f"Forbidden network/dynamic-code API ({name}): {path.relative_to(root)}")
+        if path.suffix == ".swift":
+            for name, pattern in FORBIDDEN_SWIFT.items():
+                if pattern.search(text):
+                    errors.append(f"Forbidden {name}: {path.relative_to(root)}")
         if not path.name.endswith((".test.ts", ".test.tsx")):
             for url in REMOTE_URL.findall(text):
                 if not ALLOWED_URL.fullmatch(url):
                     errors.append(f"Unreviewed remote URL {url}: {path.relative_to(root)}")
+
+for spec in (mobile / "modules").rglob("*.podspec"):
+    text = spec.read_text()
+    found = SPM_DEPENDENCY.findall(text)
+    if text.count("spm_dependency(") != len(found):
+        errors.append(f"Swift package dependency without an exact version: {spec.relative_to(root)}")
+    for url, kind, version in found:
+        if ALLOWED_SPM.get(url) != version or kind != "exactVersion":
+            errors.append(f"Unreviewed Swift package {url} {kind} {version}: {spec.relative_to(root)}")
 
 if errors:
     raise SystemExit("\n".join(errors))
