@@ -68,7 +68,7 @@ No wrong purchase got through: validation did its job. The 0.8B model is fluent 
 ### Other findings
 
 - **Identity:** the first run flagged "I am not ChatGPT. I am OX, a private assistant who lives only on this iPhone." The answer was right; the check counted a name the question itself used. The check now ignores names the question mentions, and the OX model then named no other assistant.
-- **The built-in model** accepted one wrong purchase (the merchant came back with extra words, and validation passed it), and refused some messages through its safety guardrails, for example "Card purchase EUR 1,234.56 at IKEA NICOSIA approved". Its own 18/30 is the baseline the bar was set against.
+- **The built-in model** accepted one wrong purchase (Model check counts it but doesn't show which message it was), and refused some messages through its safety guardrails, for example "Card purchase EUR 1,234.56 at IKEA NICOSIA approved". Its own 18/30 is the baseline the bar was set against.
 - **The network:** the evaluation ran fully in Airplane mode, so the bundle, the tokenizer and MLX need no network. Xcode's network report was not run; the scan and the offline runs are the evidence for condition 4 of section 5.3.
 
 ## A second Qwen model: Qwen3-1.7B
