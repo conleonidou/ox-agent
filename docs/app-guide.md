@@ -40,7 +40,8 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 
 - **What you can ask:** anything about your places, by name. OX answers in at most three short sentences.
 - **Where the answer comes from:** the facts the fixed rules worked out, such as each place's state, usual gap, last purchase and counts. The on-device model writes the reply.
-- **How it's checked:** every number and place name must appear in those facts, and links and addresses are refused. If a reply fails, OX uses its standard answer. Without the model, OX always answers with fixed sentences.
+- **Places still being learned:** OX answers about them in its own words too, from what it has so far ("still learning, 2 purchases recorded so far"). It may not say how often you go there or call it a routine until the fixed rules have learned one.
+- **How it's checked:** every number and place name must appear in those facts, links and addresses are refused, and a reply that claims a routine for a place still being learned is refused. If a reply fails, OX uses its standard answer, such as "I don't have enough reliable evidence about this place yet." Without the model, OX always answers with fixed sentences.
 - **Answers are deleted with their evidence:** each answer is tied to the purchases it relied on.
 - **Suggestions above the field** fill in a question about one of your places.
 

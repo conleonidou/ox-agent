@@ -139,7 +139,7 @@ export default function ModelCheck() {
       <Card>
         <CardHeader>
           <CardTitle>Model check</CardTitle>
-          <CardDescription>60 questions over 3 fictional memories and 60 made-up bank messages, through the OX model and the app’s own checks.</CardDescription>
+          <CardDescription>70 questions over 4 fictional memories and 60 made-up bank messages, through the OX model and the app’s own checks.</CardDescription>
         </CardHeader>
         <CardContent>
           {running !== null ? (

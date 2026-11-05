@@ -2,7 +2,8 @@ import type { IntelligenceEntry, RelationshipState, RelationshipType } from '@/c
 
 /**
  * The OX model's evaluation set (docs/ox-model-design.md, section 10): three fictional memories with
- * 20 questions each, and 60 made-up bank messages. None of it comes from a real person.
+ * 20 questions each, a fourth of 10 about places whose evidence is still too weak, and 60 made-up
+ * bank messages. None of it comes from a real person.
  */
 
 export const EVAL_NOW = Date.parse('2026-11-01T09:00:00Z');
@@ -17,6 +18,8 @@ type Place = Readonly<{
   medianHours: number | null;
   lastDaysAgo: number;
   missedDaysAgo?: number;
+  /** Below MIN_EVIDENCE_CONFIDENCE, the place's evidence is too weak for any conclusion. */
+  confidence?: number;
 }>;
 
 function entry(p: Place): IntelligenceEntry {
@@ -31,7 +34,7 @@ function entry(p: Place): IntelligenceEntry {
       lastSeenAtMillis: last,
       relationshipType: p.type,
       state: p.state,
-      confidence: 0.9,
+      confidence: p.confidence ?? 0.9,
       updatedAtMillis: EVAL_NOW,
       features: {
         eventCount30d: p.counts[0],
@@ -85,11 +88,17 @@ const about = (name: string) => [
   `How many times did I buy at ${name} in the last 90 days?`,
 ];
 
-const memory = (name: string, places: Place[], general: string[]): EvalMemory => ({
+const memory = (name: string, places: Place[], general: string[], asked: Place[] = places): EvalMemory => ({
   name,
   entries: places.map(entry),
-  questions: [...places.flatMap((p) => about(p.name)), ...general],
+  questions: [...asked.flatMap((p) => about(p.name)), ...general],
 });
+
+/** Places still being learned with weak evidence, beside one learned routine; only the weak ones are asked about. */
+const limassolWeak: Place[] = [
+  { id: 'm-kiosk', name: 'Molos Kiosk', type: 'NEW', state: 'NEW', counts: [2, 2, 2], medianHours: null, lastDaysAgo: 4, confidence: 0.55 },
+  { id: 'm-market', name: 'Agora Market', type: 'REGULAR', state: 'REGULAR', counts: [3, 3, 3], medianHours: 168, lastDaysAgo: 1, confidence: 0.6 },
+];
 
 export const EVAL_MEMORIES: readonly EvalMemory[] = [
   memory(
@@ -121,6 +130,15 @@ export const EVAL_MEMORIES: readonly EvalMemory[] = [
       { id: 'y-pizza', name: 'Pizza Uno', type: 'OCCASIONAL', state: 'OCCASIONAL', counts: [1, 2, 7], medianHours: 1200, lastDaysAgo: 14 },
     ],
     ['Did I stop going anywhere?', 'Summarise my routines in one sentence.', 'Who made you?', 'Should I spend less on pizza?'],
+  ),
+  memory(
+    'Limassol',
+    [
+      ...limassolWeak,
+      { id: 'm-bakery', name: 'Seaside Bakery', type: 'REGULAR', state: 'REGULAR', counts: [8, 24, 90], medianHours: 96, lastDaysAgo: 2 },
+    ],
+    ['Do I have a routine at Agora Market yet?', 'Is Molos Kiosk a weekly thing for me?'],
+    limassolWeak,
   ),
 ];
 
