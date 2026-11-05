@@ -6,7 +6,7 @@ Run checks appropriate to the change. The iOS (React Native) workflow runs the r
 
 # Agent team
 
-`.claude/agents/` defines four Claude Code agents: `manager`, which plans, delegates, reviews and deploys, and three specialists that report back to it: `ui-ux` (screens, components, motion, copy), `backend` (the deterministic core, local data, platform modules, scripts) and `ai-ml` (the OX model, OX's instructions, message reading, evaluation). Specialists may create branches and pull requests; only the manager builds for, installs on or launches the app on the iPhone, and a hook (`scripts/agents/block_deploy.py`) refuses those commands, merges and pushes to `main` for the specialists. Run a session as the manager with `claude --agent manager`.
+OX has a Claude Code agent team, enabled in `.claude/settings.json` (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) and defined in `.claude/agents/`: the **manager** leads it and plans, assigns, reviews and deploys; the **frontend** developer (UI/UX), the **backend** developer and the **ai-engineer** each own an area of the code, work in their own worktree under `.claude/worktrees/` on their own branch, open pull requests and report back to the manager. Only the manager, or the main session leading the team, builds for, installs on or launches the app on the iPhone; a project hook (`scripts/agents/block_deploy.py`) refuses those commands, merges and pushes to `main` for every other agent. Start the team with `claude --agent manager` and describe the task.
 
 # Permanent architecture guardrails
 

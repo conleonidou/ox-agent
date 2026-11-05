@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""PreToolUse hook for the specialist agents (.claude/agents/ui-ux.md, backend.md, ai-ml.md).
+"""PreToolUse hook for OX's agent team (.claude/settings.json, .claude/agents/).
 
-Only the manager agent deploys: builds for the iPhone, installs or launches the app on it,
-merges pull requests or pushes to main. This hook refuses those Bash commands for the
-specialists, who build for the simulator, open branches and pull requests, and report back.
+Only the manager deploys: builds for the iPhone, installs or launches the app on it, merges
+pull requests or pushes to main. This hook refuses those Bash commands for every subagent and
+teammate except the manager (frontend, backend, ai-engineer and any other agent), who build for
+the simulator, open branches and pull requests, and report back. The main session, which is the
+team's lead (run it as the manager with `claude --agent manager`), is not restricted.
 
 Reads the hook input (JSON) on stdin; exits 2 with a reason on stderr to block, 0 to allow.
 """
@@ -38,8 +40,12 @@ def deploy_reason(command: str) -> str | None:
 
 def main() -> int:
     try:
-        command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
+        event = json.load(sys.stdin)
+        command = event.get("tool_input", {}).get("command", "")
     except (json.JSONDecodeError, AttributeError):
+        return 0
+    # agent_id is set only inside a subagent or teammate; the main session is the lead.
+    if not event.get("agent_id") or event.get("agent_type") == "manager":
         return 0
     reason = deploy_reason(command or "")
     if reason is None:
