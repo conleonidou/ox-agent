@@ -4,6 +4,10 @@ For each change or implementation slice, create a dedicated `<name>/` branch fro
 
 Run checks appropriate to the change. The iOS (React Native) workflow runs the repository secret scan, type checking, lint (including core-purity rules), Jest with golden parity, the mobile dependency/egress scan and an iOS simulator build. The Kotlin Android reference and its CI were archived on 1 November 2026 (tag `android-mvp-final`). Each workflow runs only when the paths it covers change, and runs in progress on a PR are cancelled by a newer push; the macOS simulator build runs on PRs only when native code changes (`mobile/modules`, `mobile/intents`, `app.json`, packages and build config) and on every push to `main`. Never disable checks merely to make CI pass.
 
+# Agent team
+
+OX has a Claude Code agent team, enabled in `.claude/settings.json` (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) and defined in `.claude/agents/`: the **manager** leads it and plans, assigns, reviews and deploys; the **frontend** developer (UI/UX), the **backend** developer and the **ai-engineer** each own an area of the code, work in their own worktree under `.claude/worktrees/` on their own branch, open pull requests and report back to the manager. Only the manager, or the main session leading the team, builds for, installs on or launches the app on the iPhone; a project hook (`scripts/agents/block_deploy.py`) refuses those commands, merges and pushes to `main` for every other agent. Start the team with `claude --agent manager` and describe the task.
+
 # Permanent architecture guardrails
 
 These rules are normative for all coding agents unless the user explicitly approves an architecture change.
