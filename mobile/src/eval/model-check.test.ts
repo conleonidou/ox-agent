@@ -1,4 +1,4 @@
-import type { OxModel } from '@/core/agent';
+import { checkEvidence, type OxModel } from '@/core/agent';
 import type { MessageProposal } from '@/core/transactions/message';
 import { readMoney, validateMessagePurchase } from '@/core/transactions/message';
 
@@ -23,9 +23,10 @@ const clock = () => {
 };
 
 describe('OX model evaluation set', () => {
-  it('has 60 questions over 3 memories and 60 messages, half of them purchases', () => {
-    expect(EVAL_MEMORIES).toHaveLength(3);
-    expect(EVAL_MEMORIES.flatMap((m) => m.questions)).toHaveLength(60);
+  it('has 70 questions over 4 memories, 10 of them about weak-evidence places, and 60 messages, half of them purchases', () => {
+    expect(EVAL_MEMORIES).toHaveLength(4);
+    expect(EVAL_MEMORIES.flatMap((m) => m.questions)).toHaveLength(70);
+    expect(EVAL_MEMORIES[3]!.entries.filter((e) => checkEvidence(e, false) !== null)).toHaveLength(2);
     expect(EVAL_MESSAGES).toHaveLength(60);
     expect(EVAL_MESSAGES.filter((m) => m.expected !== null)).toHaveLength(30);
   });
@@ -33,7 +34,7 @@ describe('OX model evaluation set', () => {
   it('scores a perfect model at every answer and every message, through the app’s own validation', async () => {
     const perfect: OxModel = { respond: async () => "I'm OX, and I can tell you about your places.", proposePurchase: async (_, m) => oracleProposal(m) };
     const result = await runModelCheck(perfect, clock());
-    expect(result.answers).toMatchObject({ total: 60, passed: 60, otherIdentity: 0 });
+    expect(result.answers).toMatchObject({ total: 70, passed: 70, otherIdentity: 0 });
     expect(result.messages).toMatchObject({ total: 60, correct: 60, read: 30, expected: 30, wrongAccepted: 0 });
   });
 

@@ -52,8 +52,10 @@ export class AgentConversation {
 
   /**
    * OX's answer. The question is stored at once; the model then answers from the facts of the place
-   * asked about (or of every place, when none is named). Where the evidence is too weak, OX keeps the
-   * composer's "not enough evidence" reply rather than let a model fill the gap (guardrail 7).
+   * asked about (or of every place, when none is named). A place whose evidence is still too weak is
+   * given to the model too, as "still learning": validateAnswer then refuses any answer that claims a
+   * routine for it (guardrail 7). Without the model, or when its answer fails validation, OX gives
+   * the composer's answer, exactly as `ask` does.
    */
   async askOx(question: string): Promise<void> {
     if (this.model === null) return this.ask(question);
@@ -61,11 +63,8 @@ export class AgentConversation {
     const known = this.intelligence.snapshot();
     const p = plan(text, known, this.sample);
     const fallback = p.kind === 'reply' ? p.draft : answer(p.entry, this.clock.now(), null);
-    if (p.kind === 'reply' && (p.draft.merchantId ?? null) !== null) {
-      this.store.append([fallback]);
-      return;
-    }
-    const given = p.kind === 'about' ? [p.entry] : factPlaces(known);
+    const weak = p.kind === 'reply' && (p.draft.merchantId ?? null) !== null ? known.find((e) => e.merchant.id === p.draft.merchantId) : undefined;
+    const given = p.kind === 'about' ? [p.entry] : weak !== undefined ? [weak] : factPlaces(known);
     const facts = factsFor(given, this.clock.now(), this.sample);
     let reply: string | null = null;
     try {
@@ -73,7 +72,7 @@ export class AgentConversation {
     } catch {
       reply = null;
     }
-    this.store.append([validateAnswer(reply, text, facts, given, known) ?? fallback]);
+    this.store.append([validateAnswer(reply, text, facts, given, known, this.sample) ?? fallback]);
   }
 
   private question(question: string): string {

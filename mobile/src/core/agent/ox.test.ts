@@ -2,7 +2,17 @@ import type { IntelligenceEntry } from '../model';
 import { fixedClock } from '../time';
 import { AgentConversation, type ConversationStore } from './conversation';
 import { validateDraft, type AgentMessage, type AgentMessageDraft } from './message';
-import { BRIEFING_REQUEST, composeBriefing, factsFor, instructionsFor, OX_INSTRUCTIONS, validateAnswer, type OxModel } from './ox';
+import {
+  BRIEFING_REQUEST,
+  claimsUnlearnedRoutine,
+  composeBriefing,
+  factsFor,
+  instructionsFor,
+  OX_INSTRUCTIONS,
+  stillLearning,
+  validateAnswer,
+  type OxModel,
+} from './ox';
 
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-03-27T08:00:00Z');
@@ -110,7 +120,7 @@ describe("OX's main prompt and facts", () => {
 
 describe('validateAnswer', () => {
   const facts = factsFor([coffee], NOW, false);
-  const check = (text: string, question = 'How is Coffee Lab?') => validateAnswer(text, question, facts, [coffee], [coffee, bakery]);
+  const check = (text: string, question = 'How is Coffee Lab?') => validateAnswer(text, question, facts, [coffee], [coffee, bakery], false);
 
   it('accepts a grounded answer and ties it to the purchases it was given', () => {
     expect(check('  You usually go to Coffee Lab every 7 days, but your last visit was 35 days ago. ')).toEqual({
@@ -135,6 +145,76 @@ describe('validateAnswer', () => {
 
   it('allows numbers the person used in their question', () => {
     expect(check('I can’t tell whether 3 visits a week is normal for you yet.', 'Is 3 visits a week normal?')).not.toBeNull();
+  });
+
+  it('does not take a longer name for a shorter one it contains', () => {
+    const annex = entry('annex', 'Coffee Lab Annex');
+    const annexFacts = factsFor([annex], NOW, false);
+    const draft = validateAnswer('Coffee Lab Annex was last visited 35 days ago.', 'How is Coffee Lab Annex?', annexFacts, [annex], [coffee, annex], false);
+    expect(draft).toMatchObject({ merchantId: 'annex' });
+    expect(validateAnswer('Coffee Lab Annex is quiet, and so is Coffee Lab.', 'How is Coffee Lab Annex?', annexFacts, [annex], [coffee, annex], false)).toBeNull();
+  });
+});
+
+describe('a routine claimed for a place still being learned', () => {
+  const weak = entry('weak', 'Kypros Pharmacy', 0.5);
+  const fresh: IntelligenceEntry = { ...entry('fresh', 'Book Nook'), relationship: { ...entry('fresh', 'Book Nook').relationship, relationshipType: 'NEW', state: 'NEW' } };
+  const claims = (text: string, given: IntelligenceEntry[] = [weak], known: IntelligenceEntry[] = [weak, coffee, fresh]) =>
+    claimsUnlearnedRoutine(text, given, known, false);
+
+  it('counts weak evidence and places that are not regulars yet as still learning', () => {
+    expect([weak, fresh, coffee].map((e) => stillLearning(e, false))).toEqual([true, true, false]);
+  });
+
+  it.each([
+    'You usually go to Kypros Pharmacy every 7 days.',
+    'Kypros Pharmacy is a regular stop for you.',
+    'You buy there weekly.',
+    'I’m still learning, but you go there twice a week.',
+    'You go there most weeks.',
+    'You go to Kypros Pharmacy on Fridays, if not more often.',
+    'Kypros Pharmacy is new. You usually go there in the mornings.',
+    'You go to Coffee Lab and Kypros Pharmacy every week.',
+  ])('refuses "%s"', (text) => {
+    expect(claims(text)).toBe(true);
+  });
+
+  it.each([
+    "I'm still learning Kypros Pharmacy: 3 purchases recorded so far, last bought 35 days ago.",
+    "I haven't learned a routine for Kypros Pharmacy yet.",
+    'It’s too early to say how often you go to Kypros Pharmacy.',
+    "I can't tell whether Kypros Pharmacy is part of your routine yet, so ask me again in a week.",
+    'Kypros Pharmacy is not a routine yet; I need more purchases.',
+    'Your last purchase there was 1 day ago.',
+  ])('accepts "%s"', (text) => {
+    expect(claims(text)).toBe(false);
+  });
+
+  it('allows a routine for a learned place beside a place still being learned', () => {
+    const all = [weak, coffee, fresh];
+    expect(claims('You usually go to Coffee Lab every 7 days, but Kypros Pharmacy is still new.', all)).toBe(false);
+    expect(claims('Book Nook is new. Coffee Lab you visit every week.', all)).toBe(false);
+    expect(claims('Book Nook is new. You go there every week.', all)).toBe(true);
+    // Without a name, a cadence must be about some place with a learned routine.
+    expect(claims('You shop every week.', all)).toBe(false);
+    expect(claims('You shop every week.', [weak, fresh])).toBe(true);
+  });
+
+  it('reads place names as names, not as words', () => {
+    const regular = entry('rc', 'Regular Cafe', 0.5);
+    const notJust = entry('nj', 'Not Just Pizza', 0.5);
+    expect(claims('Regular Cafe is still new to me.', [regular], [regular])).toBe(false);
+    expect(claims('You go to Not Just Pizza every week.', [notJust], [notJust])).toBe(true);
+  });
+
+  it('makes validateAnswer refuse the answer', () => {
+    const facts = factsFor([weak], NOW, false);
+    expect(validateAnswer('You usually go to Kypros Pharmacy every week.', 'How often do I go to Kypros Pharmacy?', facts, [weak], [weak], false)).toBeNull();
+    expect(validateAnswer("I'm still learning Kypros Pharmacy.", 'How often do I go to Kypros Pharmacy?', facts, [weak], [weak], false)).toMatchObject({
+      merchantId: 'weak',
+      evidence: weak.relationship.observationIds,
+      modelPhrased: true,
+    });
   });
 });
 
@@ -173,10 +253,20 @@ describe('AgentConversation.askOx', () => {
     }
   });
 
-  it('keeps "not enough evidence" without asking the model', async () => {
-    const { store, calls } = await ask('All good!', [entry('weak', 'Weak Place', 0.5)], 'How is Weak Place?');
-    expect(calls).toEqual([]);
-    expect(store.all[1]!.text).toBe("I don't have enough reliable evidence about Weak Place yet.");
+  it('asks the model about a place still being learned, from that place alone, and keeps the answer uncertain', async () => {
+    const weak = entry('weak', 'Weak Place', 0.5);
+    const { store, calls } = await ask("I'm still learning Weak Place: 0 purchases recorded so far.", [weak, coffee], 'How is Weak Place?');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.instructions).toContain('- Weak Place: still learning');
+    expect(calls[0]!.instructions).not.toContain('Coffee Lab');
+    expect(store.all[1]).toMatchObject({ text: "I'm still learning Weak Place: 0 purchases recorded so far.", modelPhrased: true, merchantId: 'weak' });
+  });
+
+  it('falls back to "not enough evidence" when the model claims a routine for a place still being learned', async () => {
+    for (const reply of [null, 'You usually go to Weak Place every week.']) {
+      const { store } = await ask(reply, [entry('weak', 'Weak Place', 0.5)], 'How is Weak Place?');
+      expect(store.all[1]).toMatchObject({ text: "I don't have enough reliable evidence about Weak Place yet.", modelPhrased: false, merchantId: 'weak' });
+    }
   });
 });
 

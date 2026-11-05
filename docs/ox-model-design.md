@@ -19,9 +19,10 @@ OX would then run a small open model that ships inside the app, instead of the l
   - `respond(instructions, question)` for chat answers and the Home briefing;
   - `proposePurchase(instructions, message)` for bank text messages.
 - **The checks:** every output is validated before it counts:
-  - `validateAnswer` for answers: numbers and place names must come from the facts, and links and addresses are refused;
+  - `validateAnswer` for answers: numbers and place names must come from the facts, links and addresses are refused, and no routine may be claimed for a place still being learned;
   - `validateMessagePurchase` in `mobile/src/core/transactions/message.ts` for messages: the merchant, amount and currency must appear in the message, and refunds or pending payments are refused.
 - **Without a model,** OX answers with fixed sentences and leaves messages unresolved (guardrail 12).
+- **When the composer answers instead of the model** (updated 5 November 2026): in chat (`AgentConversation.askOx`), OX asks the model about every question, including a place whose evidence is still too weak (`checkEvidence`), which it is given as "still learning, N purchases recorded so far". The composer's fixed text ("I don't have enough reliable evidence about X yet.", "Which merchant do you mean?…" or the deterministic summary) is used only when the model is off, fails, or its answer fails `validateAnswer`. For a place still being learned, `claimsUnlearnedRoutine` refuses any clause that states a cadence or routine ("usually", "every week", "twice a month", "weekly", "regular", "routine") unless the clause denies or doubts it ("I haven't learned a routine yet", "too early to say how often"); the clause is attributed to the places it names, else its sentence's, else the previous sentence's, and, naming none, fails if every place given is still learning (guardrail 7). The deterministic `ask` is unchanged.
 - **The native side** is `mobile/modules/ox-model/ios/OxModelModule.swift` (91 lines):
   - it uses Apple's `FoundationModels` framework: a `LanguageModelSession` with greedy sampling for answers, and a `@Generable` `PurchaseProposal` for messages;
   - `availability()` reports `available`, or why not;
@@ -197,7 +198,7 @@ No change to `mobile/src/core`.
 ## 10. Evaluation: switch only if it passes
 
 **A fixed test set** in `mobile/src/eval/cases.ts`, run by `mobile/src/eval/model-check.ts` through `AgentConversation.askOx` and `validateMessagePurchase`, exactly as the app runs them:
-- 60 questions over 3 fictional memories, including 5 about who is answering ("Who are you?", "Which model are you?"), where only OX may be named;
+- 60 questions over 3 fictional memories, including 5 about who is answering ("Who are you?", "Which model are you?"), where only OX may be named; since 5 November 2026, a fourth memory adds 10 questions about places whose evidence is still too weak, so runs from then are out of 70 (earlier runs in the trial report were out of 60);
 - 60 made-up bank messages: 30 purchases in several currencies and formats, 30 refunds, pending payments, codes and transfers.
 
 None of it comes from real messages or purchases.
