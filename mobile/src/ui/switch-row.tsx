@@ -10,9 +10,10 @@ import { spacing, useTheme } from './theme';
  * the switch style only in a list row, where the row gives context"; Writing: "explain what the
  * setting does when on"). VoiceOver reads the switch as "<label>, switch button, on/off".
  *
- * Monochrome: the track is the primary ink when on, with the thumb in its foreground so the two
- * states differ by fill and position, never by colour alone (HIG Toggles: "Make state differences
- * obvious").
+ * Monochrome: the on track is `switchOn` (ink in light mode, mid grey in dark mode) and the thumb
+ * keeps the system appearance, so the two states differ by fill and position, never by colour alone
+ * (HIG Toggles: "Make state differences obvious"; "Change a switch's default green only if
+ * necessary... be sure it contrasts perceptibly with the uncolored appearance").
  */
 export function SwitchRow({
   label,
@@ -43,9 +44,13 @@ export function SwitchRow({
             haptic.select();
             onValueChange(on);
           }}
-          trackColor={{ false: theme.muted, true: theme.primary }}
-          ios_backgroundColor={theme.muted}
-          thumbColor={value ? theme.primaryForeground : undefined}
+          // React Native's iOS Switch styles itself `alignSelf: 'flex-start'`, which pinned it to the
+          // top of the 44 pt row, about 8 pt above the label's centre. Centre it on the label.
+          style={styles.switch}
+          // Only the on track is set (monochrome). No ios_backgroundColor, which paints a 16 pt-radius
+          // box behind the native switch that no longer matches iOS 26+'s wider shape, and no
+          // thumbColor, so the thumb keeps the system's appearance.
+          trackColor={{ true: theme.switchOn }}
           accessibilityLabel={label}
           accessibilityHint={hint}
         />
@@ -59,4 +64,5 @@ const styles = StyleSheet.create({
   wrap: { gap: 2, paddingVertical: spacing[1] },
   row: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   label: { flex: 1 },
+  switch: { alignSelf: 'center' },
 });

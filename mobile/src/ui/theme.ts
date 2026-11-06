@@ -27,6 +27,11 @@ export type ColorTokens = {
   border: string;
   input: string;
   ring: string;
+  /**
+   * A switch's track when on. The thumb keeps the system's white (HIG Toggles), so the track is ink in
+   * light mode and a mid grey in dark mode, where the white thumb still stands out.
+   */
+  switchOn: string;
 };
 
 /**
@@ -52,6 +57,7 @@ export const light: ColorTokens = {
   border: '#E0E0E0',
   input: '#D6D6D6',
   ring: '#A3A3A3',
+  switchOn: '#0A0A0A',
 };
 
 /** Dark Mode's base set: a black page with raised grey cards (HIG Dark Mode, iOS: base and elevated). */
@@ -73,6 +79,7 @@ export const dark: ColorTokens = {
   border: '#333333',
   input: '#3A3A3A',
   ring: '#6E6E6E',
+  switchOn: '#7A7A7A',
 };
 
 /**
