@@ -16,7 +16,7 @@ import {
   type KeyPlacesResult,
   type Landmark,
   type LandmarksResult,
-  type PlaceAnchor,
+  type PlacePin,
   type PlaceSummary,
   type Position,
   type StoredKeyPlaceAnswer,
@@ -214,15 +214,18 @@ export function placeSummaries(entries: readonly IntelligenceEntry[]): PlaceSumm
     }));
 }
 
-/** The key places of personal memory: live anchors, the landmarks stored for their cells, and the answers. */
-export function readKeyPlaces(store: LandmarkStore, anchors: readonly PlaceAnchor[], entries: readonly IntelligenceEntry[]): KeyPlacesResult {
-  const anchored: AnchoredPlace[] = anchors.flatMap((a) => {
-    if (a.kind !== 'anchor') return [];
-    const found = store.forCell(a);
+/**
+ * The key places of personal memory: each place's map position (its anchor, or the one visit made
+ * during an Apple Pay purchase there; owner decision of 6 November 2026), the landmarks stored for
+ * that cell, and the answers.
+ */
+export function readKeyPlaces(store: LandmarkStore, pins: Iterable<PlacePin>, entries: readonly IntelligenceEntry[]): KeyPlacesResult {
+  const placed: AnchoredPlace[] = [...pins].flatMap((p) => {
+    const found = store.forCell(p);
     if (found === null) return [];
-    return [{ merchantId: a.merchantId, latE4: a.latE4, lonE4: a.lonE4, landmarks: found.landmarks, observationIds: [...a.observationIds, found.observationId] }];
+    return [{ merchantId: p.merchantId, latE4: p.latE4, lonE4: p.lonE4, landmarks: found.landmarks, observationIds: [...p.observationIds, found.observationId] }];
   });
-  return keyPlaces(anchored, placeSummaries(entries), store.answers());
+  return keyPlaces(placed, placeSummaries(entries), store.answers());
 }
 
 /** Asks Apple Maps; implemented by the ox-places module, faked in tests. */
@@ -243,7 +246,7 @@ export class LandmarkLookupRunner {
     private readonly clock: Clock,
     /** Read fresh before each cell: visit recording and the "Find key places" switch. */
     private readonly switches: () => { recording: boolean; keyPlacesOn: boolean },
-    /** The anchor cells of personal memory now. */
+    /** The cells of personal memory's place positions now. */
     private readonly cells: () => readonly Position[],
     private readonly landmarks: NearbyLandmarks,
     private readonly wait: (ms: number) => Promise<void>,

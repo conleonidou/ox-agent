@@ -74,7 +74,14 @@ describe('unmatchedVisits', () => {
 
 describe('placePins', () => {
   it('pins an anchored place exactly at its anchor', () => {
-    expect(placePins(visits, purchases).get('coffee')).toEqual({ merchantId: 'coffee', latE4: LAT + 1, lonE4: LON, approximate: false, visitArrival: null });
+    expect(placePins(visits, purchases).get('coffee')).toEqual({
+      merchantId: 'coffee',
+      latE4: LAT + 1,
+      lonE4: LON,
+      approximate: false,
+      visitArrival: null,
+      observationIds: ['p1', 'p2', 'v1', 'v2'],
+    });
   });
 
   it('pins a place with one paid visit approximately, at that visit', () => {
@@ -84,12 +91,13 @@ describe('placePins', () => {
       lonE4: LON,
       approximate: true,
       visitArrival: NOW - 10 * DAY,
+      observationIds: ['p2', 'v2'],
     });
   });
 
   it('counts two purchases in one visit as one approximate pin', () => {
     const pin = placePins(visits, [buy('p1', NOW - 10 * DAY + MIN), buy('p2', NOW - 10 * DAY + 5 * MIN)]).get('coffee');
-    expect(pin).toMatchObject({ approximate: true, latE4: LAT + 2 });
+    expect(pin).toMatchObject({ approximate: true, latE4: LAT + 2, observationIds: ['p1', 'p2', 'v2'] });
   });
 
   it('does not pin a place without a paid visit', () => {

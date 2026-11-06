@@ -24,7 +24,7 @@ The first is a fact about places. The second is a conclusion about the person. T
 
 ## 3. Overview
 
-1. **Landmark lookup.** Once a place has an anchor (`docs/visits-design.md`, section 7.3), OX asks Apple Maps once for landmarks near that anchor (section 4).
+1. **Landmark lookup.** Once a place has a position, OX asks Apple Maps once for landmarks near it (section 4). The position is the place's anchor (`docs/visits-design.md`, section 7.3), or, while it has none, the one visit made during an Apple Pay purchase there: the same position the home map pins approximately (`docs/places-map-design.md`, decision G6). **Owner decision, 6 November 2026:** one paid visit is enough, so a place with two purchases during one long stay (Zorbas Hod 1) is looked up without waiting for a second visit. Wherever this note says "anchor" for key places, it means this position.
 2. **Linking.** Fixed rules link a place to a landmark when the place is close enough to it and to no other landmark (section 5).
 3. **Key place.** A landmark becomes a key place when enough of the person's places or purchases are linked to it (section 5.3).
 4. **Question.** For a key place, OX asks the person one neutral question. Only a yes becomes a fact about the person (section 6).
@@ -101,7 +101,7 @@ For a place with an anchor and stored landmarks:
 3. If the second-nearest is closer than `linkDominance` × the nearest's distance, the result is `Unknown('AMBIGUOUS')` and the place has no landmark. An example is a café between a university and a stadium.
 4. Otherwise the place links to the nearest landmark.
 
-A place without an anchor never links. Its position is not known well enough (guardrail 7).
+A place with neither an anchor nor exactly one paid visit never links. With two or more paid visits that disagree (no anchor because they are scattered or ambiguous), its position is not known well enough (guardrail 7).
 
 ### 5.3 Key places
 
@@ -167,7 +167,7 @@ Key places and answers are personal memory. They never enter a lead payload or a
 
 | # | Decision | Recommendation |
 | --- | --- | --- |
-| K1 | Look up landmarks near each place's anchor (section 4), a second purpose for the Apple Maps lookup | Yes, once per anchor, rounded, with its own check and audit |
+| K1 | Look up landmarks near each place's anchor (section 4), a second purpose for the Apple Maps lookup | Yes, once per anchor, rounded, with its own check and audit. **Widened** on 6 November 2026: also the one paid visit of a place without an anchor (section 3) |
 | K2 | Landmark categories: university, airport, stadium, convention centre | Yes; an allowlist keeps health, beliefs and children out |
 | K3 | Link by fixed distances per category, "near" and never "inside", and leave places between two landmarks unlinked (section 5) | Yes (guardrail 7) |
 | K4 | Ask one neutral question for a key place, and store only the person's answer (section 6) | Yes; OX never states a reason on its own |
