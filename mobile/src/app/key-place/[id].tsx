@@ -1,8 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
-import { AnswerRow } from '@/components/key-place-question';
 import { useLifeGraph } from '@/state/life-graph';
 import {
   Button,
@@ -18,6 +17,7 @@ import {
   EmptyTitle,
   LinkRow,
   Monogram,
+  PressableScale,
   Separator,
   Text,
   haptic,
@@ -37,16 +37,16 @@ function standing(answer: 'YES' | 'NO' | null, places: number, purchases: number
 
 /**
  * A key place (docs/key-places-design.md, section 6): the landmark, the person's answer, and the
- * places OX found near it, each opening its own page. Forget this deletes the answer and nothing
- * derived from it remains; home asks again only after a newer purchase nearby. Unanswered, the page asks the same one-tap question
- * as home.
+ * places OX found near it, each opening its own page. An information page: OX asks its question in
+ * the chat, so while one is open a quiet line leads there. Forget this deletes the answer and nothing
+ * derived from it remains; OX asks again only after a newer purchase nearby.
  */
 export default function KeyPlaceDetail() {
   const theme = useTheme();
   const router = useRouter();
   const reduced = useReducedMotion();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { keyPlaces, answerKeyPlace, forgetKeyPlace, memoryParams } = useLifeGraph();
+  const { keyPlaces, openQuestions, forgetKeyPlace, memoryParams } = useLifeGraph();
   const keyPlace = keyPlaces.find((k) => k.id === id);
   const layout = reduced ? undefined : LinearTransition.duration(220).easing(EASE_OUT);
 
@@ -78,17 +78,21 @@ export default function KeyPlaceDetail() {
         </DetailHeader>
       </Animated.View>
 
-      {keyPlace.answer === null ? (
-        <Animated.View exiting={FadeOut.duration(150)} style={styles.ask}>
-          <Text variant="heading" style={styles.center}>
-            Do you spend time there?
+      {openQuestions.some((q) => q.keyPlaceId === keyPlace.id) ? (
+        <PressableScale
+          style={styles.toChat}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="OX asked about this in the chat"
+          accessibilityHint="Opens the conversation"
+          onPress={() => router.push({ pathname: '/chat', params: memoryParams })}>
+          <Text variant="muted" style={styles.center}>
+            OX asked about this in the chat
           </Text>
-          <AnswerRow
-            keyPlace={keyPlace}
-            deferrable={false}
-            onAnswer={(answer) => answerKeyPlace(keyPlace.id, answer)}
-          />
-        </Animated.View>
+          <Text variant="muted" style={styles.chevron} importantForAccessibility="no" accessibilityElementsHidden>
+            ›
+          </Text>
+        </PressableScale>
       ) : null}
 
       <Animated.View layout={layout}>
@@ -134,7 +138,9 @@ export default function KeyPlaceDetail() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[8], gap: spacing[5] },
-  ask: { gap: spacing[3] },
+  // A 44 pt row around the one quiet line, centred under the header.
+  toChat: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[1] },
+  chevron: { fontSize: 18, lineHeight: 20 },
   rows: { gap: 0 },
   center: { textAlign: 'center' },
 });

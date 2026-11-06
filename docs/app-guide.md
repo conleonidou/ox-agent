@@ -11,7 +11,6 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 <img src="screenshots/app/home.png" width="300" alt="Home: the OX briefing card with places, routines and purchases, and the list of places">
 
 - **The OX card** is the briefing. In order of preference it shows:
-  - a question about a key place, when OX has one (see [Key places](#key-places)): "You often buy near University of Cyprus. Do you spend time there?", with the places it rests on in one quiet line under it and three answers right below: **Yes**, **No** and **Not now**. One tap answers; nothing is typed. The answers fade away, the card closes over them, and OX thanks you in the same place ("Thanks. I'll remember University of Cyprus as a place you spend time.");
   - the latest routine change, marked with a plain "Routine change" line above it, when there is one;
   - otherwise OX's summary of your places, written by the on-device model from the same facts as a chat answer and checked the same way;
   - otherwise a fixed one-line introduction, such as "I learn your routines from Apple Pay and tell you when one changes."
@@ -26,7 +25,7 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
   - Tap a place to open its detail page.
 - **Before any place appears,** home says "No places yet · Places appear after a few purchases." and offers **Explore a fictional example**.
 - **At the end of home,** rows open Apple Pay recording, Visit recording and the fictional example.
-- **Ask OX about a place**, the glass bar floating at the bottom, opens the chat.
+- **The OX orb**, a round OX control floating at the bottom centre, opens the chat; a faint halo breathes behind it (still with Reduce Motion). A dot on its top-trailing edge means OX has a question for you (a number when there is more than one); VoiceOver reads "Ask OX, OX has a question".
 - **The hand button** at the top right opens the Privacy Center.
 
 ## A place
@@ -47,9 +46,9 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 A key place is a university, airport, stadium or convention centre that several of your places, or one place you buy at often, are near (`docs/key-places-design.md`). OX finds them only with **Find key places** on.
 
 - **The page** shows the landmark's letter in a ring and its name, then what you said ("A place you spend time", "You said you don't spend time here") or, unanswered, "Near 2 of your places · 14 purchases".
-- **Unanswered,** it asks "Do you spend time there?" with **Yes** and **No**.
+- **OX asks in the chat:** "You often buy near University of Cyprus. Do you spend time there?" You reply with one tap on "Yes, I do", "No" or "Not now", waiting on your side of the conversation; your reply becomes your message and OX acknowledges it. Nothing is typed, and the answer is recorded by fixed rules, never the model. While the question is open, the page shows "OX asked about this in the chat ›".
 - **The places near it** are listed, each opening its own page.
-- **Forget this** deletes your answer, and nothing derived from it remains. The page then asks **Yes** or **No** again; home asks only after your next purchase at one of its places.
+- **Forget this** deletes your answer, its messages in the chat, and anything derived from it. OX asks again in the chat only after your next purchase at one of its places.
 
 ## Chat with OX
 
@@ -60,7 +59,7 @@ A key place is a university, airport, stadium or convention centre that several 
 - **Places still being learned:** OX answers about them in its own words too, from what it has so far ("still learning, 2 purchases recorded so far"). It may not say how often you go there or call it a routine until the fixed rules have learned one.
 - **How it's checked:** every number and place name must appear in those facts, links and addresses are refused, and a reply that claims a routine for a place still being learned is refused. If a reply fails, OX uses its standard answer, such as "I don't have enough reliable evidence about this place yet." Without the model, OX always answers with fixed sentences.
 - **Answers are deleted with their evidence:** each answer is tied to the purchases it relied on.
-- **Suggestions above the field** send a question about one of your places.
+- **Suggestions above the field** send a question about one of your places. While OX waits for your reply to its own question, its suggested replies show instead, and the chat opens without the keyboard.
 - **The ↑ button** beside the field sends your message.
 
 ## Apple Pay recording

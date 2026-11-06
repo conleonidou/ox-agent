@@ -1,17 +1,20 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeInUp, useReducedMotion } from 'react-native-reanimated';
 import { KeyboardStickyView, useKeyboardState } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MAX_QUESTION, type AgentMessage } from '@/core/agent';
+import { KeyPlaceReplies } from '@/components/key-place-replies';
 import { localDay } from '@/components/visit-time';
 import { useLifeGraph } from '@/state/life-graph';
 import {
   Bubble,
   BubbleContent,
   Button,
+  EASE_OUT,
   Elevated,
   Empty,
   EmptyDescription,
@@ -37,21 +40,37 @@ const LABELS: Partial<Record<AgentMessage['kind'], string>> = { NUDGE: 'Routine 
 /** The day of a message in the iPhone's time zone, e.g. "1 Nov 2026". */
 const dayOf = (millis: number) => localDay(millis);
 
-type Row = { kind: 'day'; id: string; label: string } | { kind: 'message'; id: string; message: AgentMessage };
+type Row = { kind: 'day'; id: string; label: string } | { kind: 'message'; id: string; message: AgentMessage; after: AgentMessage | undefined };
 
 /** Messages with a day marker before the first message of each day. */
 function rows(messages: readonly AgentMessage[]): Row[] {
   const out: Row[] = [];
   let day: string | null = null;
+  let after: AgentMessage | undefined;
   for (const message of messages) {
     const label = dayOf(message.createdAtMillis);
     if (label !== day) {
       out.push({ kind: 'day', id: `day:${label}`, label });
       day = label;
     }
-    out.push({ kind: 'message', id: message.id, message });
+    out.push({ kind: 'message', id: message.id, message, after });
+    after = message;
   }
   return out;
+}
+
+/**
+ * A message that arrives while the chat is open rises 8 pt into place as it fades in (220 ms, strong
+ * ease-out); OX's reply to a tapped answer follows the person's by 240 ms, as if it had read it. With
+ * Reduce Motion it only fades. Messages already there when the chat opens don't move.
+ */
+function Arrival({ message, after, seen, children }: { message: AgentMessage; after: AgentMessage | undefined; seen: ReadonlySet<string>; children: ReactNode }) {
+  const reduced = useReducedMotion();
+  if (seen.has(message.id)) return <>{children}</>;
+  // OX's reply written in the same step as the person's (a tapped answer) waits a beat behind it.
+  const delay = message.role === 'AGENT' && after?.role === 'USER' && after.createdAtMillis === message.createdAtMillis ? 240 : 0;
+  const entering = reduced ? FadeIn.duration(200).delay(delay) : FadeInUp.duration(220).easing(EASE_OUT).delay(delay).withInitialValues({ transform: [{ translateY: 8 }] });
+  return <Animated.View entering={entering}>{children}</Animated.View>;
 }
 
 function ChatMessage({ message }: { message: AgentMessage }) {
@@ -120,7 +139,9 @@ function Conversation() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { q, focus } = useLocalSearchParams<{ q?: string; focus?: string }>();
-  const { mode, entries, messages, refreshConversation, ask, thinking } = useLifeGraph();
+  const { mode, entries, messages, refreshConversation, ask, thinking, openQuestions } = useLifeGraph();
+  // Messages not here when the chat opened arrived while it was open, so they animate in.
+  const [seen] = useState<ReadonlySet<string>>(() => new Set(messages.map((m) => m.id)));
   // A question handed over from a card is prefilled, never sent on the user's behalf.
   const [draft, setDraft] = useState(typeof q === 'string' ? q.slice(0, MAX_QUESTION) : '');
   const [failed, setFailed] = useState(false);
@@ -138,7 +159,7 @@ function Conversation() {
   // Follow new messages, including the answer to the question just sent.
   useEffect(() => {
     void list.current?.scrollToEnd({ animated: true });
-  }, [messages.length, thinking]);
+  }, [messages.length, thinking, openQuestions.length]);
 
   // One haptic per send, on the same frame the message appears; never the only feedback.
   const send = (text: string) => {
@@ -153,7 +174,8 @@ function Conversation() {
   };
 
   // Suggestions name only places OX knows, so every suggestion gets a grounded answer.
-  const suggestions = entries.slice(0, 3).map((e) => `How am I doing with ${e.merchant.displayName}?`);
+  // While OX waits for a reply, its suggested replies are the only suggestions on screen.
+  const suggestions = openQuestions.length > 0 ? [] : entries.slice(0, 3).map((e) => `How am I doing with ${e.merchant.displayName}?`);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
@@ -168,9 +190,17 @@ function Conversation() {
           maintainVisibleContentPosition={{ startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.2 }}
           ListHeaderComponent={Intro}
           ListEmptyComponent={NoMessages}
-          ListFooterComponent={thinking ? Thinking : null}
+          ListFooterComponent={thinking ? Thinking : KeyPlaceReplies}
           ItemSeparatorComponent={Gap}
-          renderItem={({ item }) => (item.kind === 'day' ? <Marker>{item.label}</Marker> : <ChatMessage message={item.message} />)}
+          renderItem={({ item }) =>
+            item.kind === 'day' ? (
+              <Marker>{item.label}</Marker>
+            ) : (
+              <Arrival message={item.message} after={item.after} seen={seen}>
+                <ChatMessage message={item.message} />
+              </Arrival>
+            )
+          }
         />
       </View>
       {/* The composer rides the keyboard's real position, frame by frame, so it never lags or leads it. */}
