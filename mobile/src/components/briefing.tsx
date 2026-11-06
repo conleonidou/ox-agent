@@ -29,10 +29,10 @@ export function Briefing() {
   const purchases = entries.reduce((n, e) => n + e.events.length, 0);
   const intro =
     routines > 0
-      ? 'I’m following your routines on this iPhone. Ask me about any place.'
+      ? 'I’m following your routines. Ask me about any place.'
       : entries.length > 0
-        ? 'I’m still learning your routines. I’ll tell you when one is clear, or when it changes.'
-        : 'I learn your routines from the Apple Pay purchases you record and tell you when one changes. Your memory stays on this iPhone.';
+        ? 'I’m still learning. I’ll tell you when a routine is clear.'
+        : 'I learn your routines from Apple Pay and tell you when one changes.';
   return (
     <Hero>
       <View style={styles.who}>

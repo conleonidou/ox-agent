@@ -2,6 +2,7 @@ import { nodeSqlite } from '../../test/node-sqlite';
 import {
   dayName,
   explanation,
+  explanationSummary,
   formatAmount,
   formatConfidence,
   formatDate,
@@ -10,6 +11,7 @@ import {
   recency,
   routineSummary,
   confidenceLabel,
+  stateHeadline,
   stateSentence,
   stateLabel,
   typeLabel,
@@ -46,11 +48,20 @@ describe('Coffee Lab sample', () => {
     expect(new Set(entry!.observations.map((o) => o.candidate.id))).toEqual(new Set(r.observationIds));
     expect(r.observationIds).toContain(`sample:${SAMPLE_ID}:txn-008`);
     expect(explanation({ merchantId: entry!.merchant.id, relationship: r, events: entry!.events })).toBe(
-      '8 supporting observations. Last observed purchase 35 days before this evaluation. The learned interval is 7 days. The gap has reached the lapse threshold of 21 days.',
+      '8 purchases, the last 35 days before this check. Usual gap 7 days. Lapse mark of 21 days reached.',
     );
+    expect(explanationSummary({ merchantId: entry!.merchant.id, relationship: r, events: entry!.events })).toBe(
+      'Gap is past the lapse mark of 21 days.',
+    );
+    expect(explanationSummary({ merchantId: entry!.merchant.id, relationship: { ...r, relationshipType: 'OCCASIONAL' }, events: entry!.events })).toBe(
+      '8 purchases so far. No steady routine yet.',
+    );
+    expect(explanationSummary({ merchantId: entry!.merchant.id, relationship: r, events: [] })).toBe('Not enough purchases yet to see a routine.');
+    expect(explanation({ merchantId: entry!.merchant.id, relationship: r, events: [] })).toBe('Not enough active purchases to explain a routine.');
     expect(formatDate(r.updatedAtMillis)).toBe('27 Mar 2026, 08:00 UTC');
     expect(dayName(r.features.dominantDayOfWeek!)).toBe('Friday');
     expect(stateSentence(r.state)).toBe('Looks like you stopped going');
+    expect(stateHeadline(r.state)).toBe('Seems you stopped going');
     expect(routineSummary({ merchantId: entry!.merchant.id, relationship: r, events: entry!.events })).toBe(
       'Usually every 7 days · last purchase 35 days ago',
     );

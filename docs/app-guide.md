@@ -13,7 +13,7 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 - **The OX card** is the briefing. In order of preference it shows:
   - the latest routine change ("Routine change"), when there is one;
   - otherwise OX's summary of your places, written by the on-device model from the same facts as a chat answer and checked the same way;
-  - otherwise a fixed introduction.
+  - otherwise a fixed one-line introduction, such as "I learn your routines from Apple Pay and tell you when one changes."
 
   Below it are three totals: places, routines and purchases.
 - **Set up OX** (shown until setup is done) lists Apple Pay recording and Visit recording, each marked Set up, Review or Fix.
@@ -23,7 +23,7 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
     - **Not mine** deletes its purchases;
     - **slide the row left, then tap Dismiss** for a purchase that is yours but not a place to follow, such as a vending machine. The purchase is kept, and OX asks again only after your next purchase there.
   - Tap a place to open its detail page.
-- **Before any place appears,** home says "No places yet" and offers **Explore a fictional example**.
+- **Before any place appears,** home says "No places yet · Places appear after a few purchases." and offers **Explore a fictional example**.
 - **At the end of home,** rows open Apple Pay recording, Visit recording and the fictional example.
 - **Ask OX about a place**, the glass bar floating at the bottom, opens the chat.
 - **The hand button** at the top right opens the Privacy Center.
@@ -32,12 +32,14 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 
 <img src="screenshots/app/place.png" width="300" alt="Place detail for the fictional Coffee Lab: usual gap, days since the last purchase, confidence and why OX thinks so">
 
-- **The header** shows the place's letter in a ring, its kind (such as "Regular customer"), its name and the conclusion in plain words ("Looks like you stopped going"), then a card with the usual gap between purchases, days since the last one, and how confident OX is.
-- **Why OX thinks so** gives the deterministic reasoning: how many observations support it, the learned interval and the threshold that was crossed. It always adds that a missing record doesn't prove you made no purchase.
-- **Show details** lists the purchases behind the conclusion. Removing one recalculates everything derived from it, including any of OX's messages that relied on it.
-- **Visits** appears once OX knows where the place is: after two Apple Pay purchases there were made during visits close together. It says how often you were seen there in the last 30 days and how many times you paid, then lists the last 10 visits, each "Paid with Apple Pay" or "No purchase recorded". **Not me** deletes a visit, and the counts follow. Visits never change the routine.
+- **The header** shows the place's letter in a ring, its kind (such as "Regular customer"), its name and the conclusion in a few words ("Seems you stopped going"), then a card with the usual gap between purchases, days since the last one, and how confident OX is.
+- **Why OX thinks so** says it in one line ("Based on 8 purchases, about every 7 days.", or "Gap is past the lapse mark of 21 days."). When the conclusion rests on a purchase not being seen (overdue, lapsed, inactive or a missed purchase), it adds in view that a missing record doesn't prove no purchase.
+- **Details** (a disclosure row under it) opens the full deterministic reasoning: the purchases counted, the learned gap and the mark that was reached, then the statistics, and the same caveat when it isn't already in view.
+- **Approximate location** appears while the place's map pin rests on one paid visit: where you paid and that a second paid visit confirms it.
+- **Visits** appears once OX knows where the place is: after two Apple Pay purchases there were made during visits close together. Its line reads like "Seen here 6 times in 30 days · 4 with Apple Pay", then the last 10 visits, each "Paid with Apple Pay" or "No purchase recorded". **Not me** deletes a visit, and the counts follow. Visits never change the routine.
+- **Purchases** lists the purchases behind the conclusion. **Not mine** removes one and recalculates everything derived from it, including any of OX's messages that relied on it.
 - **Offers from …** appears only for a partner in the signed partner catalog (see [Subscribe](#subscribe-to-a-partner)).
-- **Same place as…**, at the bottom, joins a place that Apple Pay or a bank named in two ways. You pick the other place and confirm; this place's purchases and names move there, OX recalculates it, and later purchases under either name go there too. OX never joins places by itself. Not shown in the fictional example.
+- **Same place as…** ("For a shop named two ways"), a row at the bottom, joins a place that Apple Pay or a bank named in two ways. You pick the other place and confirm; this place's purchases and names move there, OX recalculates it, and later purchases under either name go there too. OX never joins places by itself. Not shown in the fictional example.
 
 ## Chat with OX
 
@@ -77,6 +79,8 @@ From then on, each Apple Pay purchase reaches OX on the iPhone. The card name is
 - **Name nearby shops** (on by default): OX sends each new visit's position, and nothing else, to Apple Maps to find the shops nearby. Apple can see the iPhone was near that point, but not when, for how long or what was bought.
   - **The check before each lookup** is deterministic and audited: at most 50 a day, at least 10 seconds apart, and a place looked up in the last 30 days is not looked up again.
   - **Turning it off** stops every lookup at once.
+- **Map:** On or Off, with one line (map images from Apple for the area on screen; your places' names and visits are never sent) and **Hide the map** / **Show the map**.
+- **Each card leads with its state and one line;** what Apple can see, what OX keeps and how long are under **Details**.
 - **Does not change:** routines, missed-purchase detection or place matching.
 
 The design is in [docs/visits-design.md](visits-design.md) and [docs/place-lookup-design.md](place-lookup-design.md).
@@ -85,12 +89,14 @@ The design is in [docs/visits-design.md](visits-design.md) and [docs/place-looku
 
 <img src="screenshots/app/privacy.png" width="300" alt="Privacy Center: OX's own words, notifications from OX, and the other sections">
 
-It states only what is true of the installed build:
+It states only what is true of the installed build, one line per fact, with the longer explanation behind a disclosure row (›) in each card:
 
-- **OX's own words:** whether the on-device model is available, or why not.
-- **Notifications from OX:** turn on local notifications for routine changes and a weekly summary. They are posted by the iPhone itself, never through a push service, and you can reply to them inline.
-- **Visits:** whether recording and shop naming are on, the number of visits, and exactly what leaves the iPhone.
-- **On this iPhone only, Not in backups, Deterministic conclusions, Sources:** where the memory lives (excluded from iCloud and computer backups), how conclusions are reached, and how each source reaches OX.
+- **Stays on this iPhone:** your memory (sent to no one), backups (excluded from iCloud and computer backups), conclusions (fixed rules, never a language model) and the fictional example (stored apart).
+- **What goes where:**
+  - **Visits:** on or off and how many are recorded, then **Name nearby shops** (one position per visit, and nothing else, to Apple Maps; never when, how long or what you bought) and **Map** (map images from Apple for the area on screen; places pinned on the iPhone), each On or Off. **What Apple sees, what OX keeps** has what Apple can infer, the location permission, the anchor rule and retention.
+  - **Purchases:** Apple Pay (merchant and amount, never the card name), the ready-made shortcut (Apple's iCloud link, opened in Shortcuts; OX sends nothing) and bank text messages (read on the iPhone, then removed).
+  - **Partner offers:** nothing is sent; any future delivery asks you to approve the exact text.
+- **OX:** whether OX's own words are on (or why not), with how answers are checked behind a disclosure, and **Notifications from OX**: posted by the iPhone itself, never through a push server, with the switch.
 
 ## Fictional example
 
@@ -104,7 +110,7 @@ Coffee Lab is a fictional café with eight purchases and a routine that lapsed. 
 
 - **Who appears:** only places in the signed partner catalog.
 - **What you see:** the exact text you would share, which you can edit. It contains no amounts, dates, purchase counts or identity.
-- **What subscribing does:** records your choice, encrypted, on the iPhone. **Nothing is sent:** no merchant delivery is connected, and any future delivery will ask you again for the exact text ([docs/lead-delivery-plan.md](lead-delivery-plan.md)).
+- **What subscribing does:** saves your choice, encrypted, on the iPhone. **Nothing is sent:** delivery isn't connected, and any future delivery asks you again for the exact text ([docs/lead-delivery-plan.md](lead-delivery-plan.md)).
 
 ## Where to go next
 

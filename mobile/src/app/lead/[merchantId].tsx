@@ -61,8 +61,8 @@ function LeadReviewContent() {
         <Empty>
           <EmptyHeader>
             <EmptyMedia label="OX" />
-            <EmptyTitle>This subscription is no longer available</EmptyTitle>
-            <EmptyDescription>The place may no longer have enough reliable purchases, or it is not a partner.</EmptyDescription>
+            <EmptyTitle>No longer available</EmptyTitle>
+            <EmptyDescription>Not enough reliable purchases, or not a partner.</EmptyDescription>
           </EmptyHeader>
         </Empty>
       </ScrollView>
@@ -105,19 +105,18 @@ function LeadReviewContent() {
             accessibilityLabel="The exact text you would share"
             style={styles.summary}
           />
-          <Footnote>No amounts, dates, purchase counts or your identity are included. Edit the text as you like.</Footnote>
+          <Footnote>No amounts, dates, purchase counts or identity. You can edit it.</Footnote>
         </CardContent>
       </Card>
 
       <Alert variant="muted">
         <AlertTitle>Nothing is sent</AlertTitle>
         <AlertDescription>
-          Subscribing records your choice, encrypted, on this iPhone. No merchant delivery is connected, and this choice
-          can never send anything on its own: any future delivery will ask you again for the exact text.
+          Your choice is saved, encrypted, on this iPhone. Delivery isn’t connected, and any future delivery asks you again for the exact text.
         </AlertDescription>
       </Alert>
 
-      {failed ? <Text variant="muted">Your subscription could not be saved. Try again.</Text> : null}
+      {failed ? <Text variant="muted">Couldn’t save. Try again.</Text> : null}
 
       <View style={styles.actions}>
         <Button

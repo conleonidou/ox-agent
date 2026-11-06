@@ -3,6 +3,7 @@ export { Badge } from './badge';
 export { Button } from './button';
 export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './card';
 export { Bubble, BubbleContent, Marker, Message, MessageContent, MessageFooter, MessageHeader } from './chat';
+export { Disclosure } from './disclosure';
 export { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from './empty';
 export { Footnote } from './footnote';
 export { GlassSurface, hasGlass, IconButton } from './glass';

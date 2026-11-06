@@ -48,9 +48,15 @@ A deterministic check sits beside the RFC Privacy Gate, as the place lookup's do
 
 ## 5. Disclosure and the switch
 
-- **Visit recording** gets a **Map** card: "Show the map · On/Off", the text below, and **Hide the map** / **Show the map**.
-  > Home shows your places on an Apple map once OX knows where they are. To draw the map, iOS loads map images from Apple for the area on screen, so Apple can see roughly which area you're looking at. Your places are pinned on this iPhone; their names and visits are never sent.
-- **The Privacy Center**'s Visits card says the same in one sentence and shows "map on/off".
+- **Visit recording** gets a **Map** card: "On/Off", one visible line, a **Details** disclosure, and **Hide the map** / **Show the map**.
+  > Loads map images from Apple for the area on screen. Your places' names and visits are never sent.
+
+  Under **Details**:
+  > Home shows your places on an Apple map once OX knows where they are. Apple can see roughly which area you're looking at. Your places are pinned on this iPhone.
+- **The Privacy Center**'s Visits card has a **Map** row, On or Off, with one line:
+  > Loads map images from Apple for the area on screen. Your places are pinned on this iPhone.
+
+  What Apple can see (roughly which area the map shows) and that names and visits are never sent sit under its **What Apple sees, what OX keeps** disclosure.
 - The switch is on by default (G3) and stored like **Name nearby shops** (`ox.places.map.off` in `UserDefaults`).
 
 ## 6. Scan

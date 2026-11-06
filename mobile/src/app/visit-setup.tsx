@@ -18,6 +18,7 @@ import {
   CardHeader,
   CardTitle,
   DetailHeader,
+  Disclosure,
   EASE_OUT,
   Elevated,
   Item,
@@ -60,18 +61,12 @@ function stepOf(s: VisitStatus): Step {
 }
 
 const COPY: Record<Step, { title: string; body: string }> = {
-  start: { title: 'Visit recording is off', body: 'iOS asks twice: first While Using the App, then Always. OX needs Always to note a visit when it isn’t open.' },
-  needsAlways: {
-    title: 'OX needs Always',
-    body: 'With While Using only, iOS can’t tell OX about visits. Allow Always, or in Settings choose Location › Always.',
-  },
-  needsPrecise: {
-    title: 'Turn on Precise Location',
-    body: 'Without it, iOS reports visits to within a few kilometres, too rough to tell shops apart. In Settings, choose Location and turn on Precise Location.',
-  },
-  blocked: { title: 'Location is off for OX', body: 'In Settings, choose Location › Always and turn on Precise Location.' },
-  ready: { title: 'Ready to record', body: 'Location is set up. Turn on visit recording to start.' },
-  recording: { title: 'Recording visits', body: 'iOS tells OX when you stay somewhere for a few minutes.' },
+  start: { title: 'Visit recording is off', body: 'iOS asks twice. Choose Always the second time.' },
+  needsAlways: { title: 'OX needs Always', body: 'Without it, iOS can’t report visits.' },
+  needsPrecise: { title: 'Turn on Precise Location', body: 'Without it, visits are too rough to tell shops apart.' },
+  blocked: { title: 'Location is off for OX', body: 'Settings › Location › Always, with Precise Location.' },
+  ready: { title: 'Ready to record', body: 'Location is set up.' },
+  recording: { title: 'Recording visits', body: 'iOS tells OX when you stay somewhere a few minutes.' },
 };
 
 /** A sheet over home, so its surfaces take Dark Mode's elevated set. */
@@ -127,7 +122,7 @@ function VisitRecording() {
   const confirmDelete = () =>
     NativeAlert.alert(
       'Delete all visits?',
-      `${plural(visitCount, 'visit')} will be deleted from your memory, and recording stops. This cannot be undone.`,
+      `${plural(visitCount, 'visit')} will be deleted and recording stops. This can’t be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -142,7 +137,7 @@ function VisitRecording() {
     );
 
   const turnOff = () =>
-    NativeAlert.alert('Turn off visit recording?', 'OX stops noting visits. Visits already recorded stay until you delete them.', [
+    NativeAlert.alert('Turn off visit recording?', 'Recorded visits stay until you delete them.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Turn off',
@@ -160,7 +155,7 @@ function VisitRecording() {
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: theme.background }} contentContainerStyle={styles.content}>
       <DetailHeader glyph="OX" title="Learn the places you go">
-        iOS tells OX when you stay somewhere for a while. OX will match visits with your Apple Pay purchases to learn where your places are. Visits stay on this iPhone.
+        Visits stay on this iPhone.
       </DetailHeader>
 
       <Card>
@@ -171,7 +166,7 @@ function VisitRecording() {
         {step === 'recording' ? (
           <CardContent>
             <Text variant="muted">
-              {status.lastVisitAt === null ? 'Last visit received: none yet' : `Last visit received: ${formatDate(status.lastVisitAt)}`}
+              {status.lastVisitAt === null ? 'Last visit: none yet' : `Last visit: ${formatDate(status.lastVisitAt)}`}
             </Text>
           </CardContent>
         ) : null}
@@ -193,13 +188,19 @@ function VisitRecording() {
 
       <Card>
         <CardHeader>
-          <CardTitle>What leaves this iPhone</CardTitle>
-          <CardDescription>{`Name nearby shops · ${naming ? 'On' : 'Off'}`}</CardDescription>
+          <CardTitle>Name nearby shops</CardTitle>
+          <CardDescription>{naming ? 'On' : 'Off'}</CardDescription>
         </CardHeader>
         <CardContent>
-          <CardDescription>
-            OX keeps the position iOS reports for each visit on this iPhone. To name the shops nearby, OX sends that one position, and nothing else, to Apple Maps. Apple can see your iPhone was near that point; it doesn’t learn when, for how long or what you bought. OX never sends a position anywhere else. A visit near none of your places and made during no purchase is deleted after 30 days, every visit after a year, or whenever you choose.
-          </CardDescription>
+          <Text>Sends one position per visit, and nothing else, to Apple Maps. Never when, how long or what you bought.</Text>
+          <Disclosure label="Details">
+            <Text variant="muted">
+              Apple can see your iPhone was near that point. OX keeps each position on this iPhone and sends it nowhere else.
+            </Text>
+            <Text variant="muted">
+              A visit near none of your places and made during no purchase is deleted after 30 days, every visit after a year, or whenever you choose.
+            </Text>
+          </Disclosure>
         </CardContent>
         <CardFooter>
           <Button
@@ -217,12 +218,16 @@ function VisitRecording() {
       <Card>
         <CardHeader>
           <CardTitle>Map</CardTitle>
-          <CardDescription>{`Show the map · ${mapOn ? 'On' : 'Off'}`}</CardDescription>
+          <CardDescription>{mapOn ? 'On' : 'Off'}</CardDescription>
         </CardHeader>
         <CardContent>
-          <CardDescription>
-            Home shows your places on an Apple map once OX knows where they are. To draw the map, iOS loads map images from Apple for the area on screen, so Apple can see roughly which area you’re looking at. Your places are pinned on this iPhone; their names and visits are never sent.
-          </CardDescription>
+          <Text>Loads map images from Apple for the area on screen. Your places’ names and visits are never sent.</Text>
+          <Disclosure label="Details">
+            <Text variant="muted">
+              Home shows your places on an Apple map once OX knows where they are. Apple can see roughly which area you’re looking at. Your places are pinned on
+              this iPhone.
+            </Text>
+          </Disclosure>
         </CardContent>
         <CardFooter>
           <Button
