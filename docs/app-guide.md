@@ -25,7 +25,7 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
   - Tap a place to open its detail page.
 - **Before any place appears,** home says "No places yet · Places appear after a few purchases." and offers **Explore a fictional example**.
 - **At the end of home,** rows open Apple Pay recording, Visit recording and the fictional example.
-- **The OX orb**, a round OX control floating at the bottom centre, opens the chat; a faint halo breathes behind it (still with Reduce Motion). A dot on its top-trailing edge means OX has a question for you (a number when there is more than one); VoiceOver reads "Ask OX, OX has a question".
+- **The OX orb**, a round glass OX control floating at the bottom centre, opens the chat. It has a soft glow, grey in light mode and white in dark, that breathes slowly at rest and brightens when pressed; with Reduce Motion it holds still. While OX has a question for you, Apple's red notification badge with the number of questions sits on its top-trailing edge, and VoiceOver reads "Ask OX, OX has a question". The badge is the one colour in the app outside black, white and grey (owner decision, 6 November 2026).
 - **The hand button** at the top right opens the Privacy Center.
 
 ## A place

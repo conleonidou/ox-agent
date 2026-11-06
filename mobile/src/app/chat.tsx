@@ -7,6 +7,7 @@ import { KeyboardStickyView, useKeyboardState } from 'react-native-keyboard-cont
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MAX_QUESTION, type AgentMessage } from '@/core/agent';
+import { QUESTION_TOPIC, REPLY_TOPIC } from '@/core/visits';
 import { KeyPlaceReplies } from '@/components/key-place-replies';
 import { localDay } from '@/components/visit-time';
 import { useLifeGraph } from '@/state/life-graph';
@@ -60,13 +61,37 @@ function rows(messages: readonly AgentMessage[]): Row[] {
 }
 
 /**
- * OX's open questions read last, right above their suggested replies, wherever the thread put them
- * (presentation only; the stored order is unchanged).
+ * Key place questions in reading order: each answered one right before its reply, open ones last above
+ * their suggested replies (presentation only; the stored order is unchanged).
  */
 function lastAsked(messages: readonly AgentMessage[], open: readonly { messageId: string }[]): readonly AgentMessage[] {
-  if (open.length === 0) return messages;
-  const ids = new Set(open.map((q) => q.messageId));
-  return [...messages.filter((m) => !ids.has(m.id)), ...messages.filter((m) => ids.has(m.id))];
+  const isQuestion = (m: AgentMessage) => m.topic?.startsWith(QUESTION_TOPIC) === true;
+  const isReply = (m: AgentMessage) => m.role === 'USER' && m.topic?.startsWith(REPLY_TOPIC) === true;
+  const openIds = new Set(open.map((q) => q.messageId));
+  // Each reply is drawn right after the question it answers: the nearest earlier question not yet
+  // paired. Open questions go last, above their suggested replies.
+  const waiting: AgentMessage[] = [];
+  const out: AgentMessage[] = [];
+  for (const m of messages) {
+    if (isQuestion(m)) {
+      if (!openIds.has(m.id)) waiting.push(m);
+      continue;
+    }
+    if (isReply(m)) {
+      const question = waiting.pop();
+      if (question !== undefined) out.push(question);
+    }
+    out.push(m);
+  }
+  // A question whose reply was deleted (Forget this) stays where it was asked, as history.
+  const unpaired = new Set(waiting.map((m) => m.id));
+  const placed = messages.filter((m) => unpaired.has(m.id));
+  const result = out.slice();
+  for (const q of placed) {
+    const at = result.findIndex((m) => m.createdAtMillis > q.createdAtMillis);
+    result.splice(at === -1 ? result.length : at, 0, q);
+  }
+  return [...result, ...messages.filter((m) => openIds.has(m.id))];
 }
 
 /**
