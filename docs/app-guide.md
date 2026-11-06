@@ -37,6 +37,7 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 - **Show details** lists the purchases behind the conclusion. Removing one recalculates everything derived from it, including any of OX's messages that relied on it.
 - **Visits** appears once OX knows where the place is: after two Apple Pay purchases there were made during visits close together. It says how often you were seen there in the last 30 days and how many times you paid, then lists the last 10 visits, each "Paid with Apple Pay" or "No purchase recorded". **Not me** deletes a visit, and the counts follow. Visits never change the routine.
 - **Offers from …** appears only for a partner in the signed partner catalog (see [Subscribe](#subscribe-to-a-partner)).
+- **Same place as…**, at the bottom, joins a place that Apple Pay or a bank named in two ways. You pick the other place and confirm; this place's purchases and names move there, OX recalculates it, and later purchases under either name go there too. OX never joins places by itself. Not shown in the fictional example.
 
 ## Chat with OX
 

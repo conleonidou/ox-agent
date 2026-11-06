@@ -145,6 +145,17 @@ export class PurchaseRecorder {
     });
   }
 
+  /**
+   * "Same place as…": moves every purchase and name of `fromId` to `intoId`, removes `fromId` and
+   * recomputes `intoId`. Later purchases under either name resolve to `intoId`.
+   */
+  mergePlace(fromId: string, intoId: string): void {
+    this.sql.atomic(() => {
+      for (const s of new MerchantRepository(this.sql).merge(fromId, intoId)) this.recordEvent(s.observationId, intoId, s.confidence);
+      new HabitRecomputation(this.sql, this.clock).recompute(intoId);
+    });
+  }
+
   /** "Not a place I shop": deletes those purchases; deletion propagates like any other. */
   dismissPlace(normalizedName: string): void {
     this.sql.atomic(() => {

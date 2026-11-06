@@ -83,6 +83,8 @@ type LifeGraph = Snapshot & {
   confirmPlace(normalizedName: string, displayName: string): void;
   /** "Not a place I shop": deletes its purchases. */
   dismissPlace(normalizedName: string): void;
+  /** "Same place as…" in personal memory: moves every purchase and name of `fromId` to `intoId`. */
+  mergePlace(fromId: string, intoId: string): void;
   /** "Dismiss": keeps its purchases and stops asking until the next purchase there. */
   hidePlace(normalizedName: string): void;
   /** Deletes a purchase OX could not read. */
@@ -374,6 +376,14 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
         try {
           recorder().dismissPlace(normalizedName);
         } finally {
+          reload();
+        }
+      },
+      mergePlace: (fromId, intoId) => {
+        try {
+          recorder().mergePlace(fromId, intoId);
+          void dailyCheck().finally(reload);
+        } catch {
           reload();
         }
       },
