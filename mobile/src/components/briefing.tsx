@@ -24,7 +24,11 @@ export function Briefing() {
   const { messages, entries, mode, keyPlaces, answerKeyPlace } = useLifeGraph();
   const reduced = useReducedMotion();
   const asking = keyPlaces.find((k) => k.ask);
-  const [thanks, setThanks] = useState<string | null>(null);
+  const [answered, setAnswered] = useState<{ id: string; answer: Answer; text: string } | null>(null);
+  // The thanks hold only while the answer stands: Forget this, or Delete key places, takes them away.
+  const standing = answered === null ? undefined : keyPlaces.find((k) => k.id === answered.id);
+  const thanks =
+    answered !== null && standing !== undefined && (standing.answer ?? 'NOT_NOW') === answered.answer && !standing.ask ? answered.text : null;
   const nudge = [...messages].reverse().find((m) => m.role === 'AGENT' && m.kind === 'NUDGE');
   const [spoken, setSpoken] = useState<string | null>(null);
   useEffect(() => {
@@ -65,7 +69,7 @@ export function Briefing() {
             <AnswerRow
               keyPlace={asking}
               onAnswer={(answer) => {
-                setThanks(THANKS[answer](asking.landmark.name));
+                setAnswered({ id: asking.id, answer, text: THANKS[answer](asking.landmark.name) });
                 answerKeyPlace(asking.id, answer);
               }}
             />

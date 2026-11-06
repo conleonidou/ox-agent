@@ -38,7 +38,7 @@ function standing(answer: 'YES' | 'NO' | null, places: number, purchases: number
 /**
  * A key place (docs/key-places-design.md, section 6): the landmark, the person's answer, and the
  * places OX found near it, each opening its own page. Forget this deletes the answer and nothing
- * derived from it remains; OX may then ask again. Unanswered, the page asks the same one-tap question
+ * derived from it remains; home asks again only after a newer purchase nearby. Unanswered, the page asks the same one-tap question
  * as home.
  */
 export default function KeyPlaceDetail() {
@@ -123,7 +123,7 @@ export default function KeyPlaceDetail() {
               haptic.remove();
               forgetKeyPlace(keyPlace.id);
             }}
-            accessibilityHint="Deletes your answer. OX may ask again">
+            accessibilityHint="Deletes your answer">
             Forget this
           </Button>
         </Animated.View>

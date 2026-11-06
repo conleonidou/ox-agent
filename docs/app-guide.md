@@ -49,7 +49,7 @@ A key place is a university, airport, stadium or convention centre that several 
 - **The page** shows the landmark's letter in a ring and its name, then what you said ("A place you spend time", "You said you don't spend time here") or, unanswered, "Near 2 of your places · 14 purchases".
 - **Unanswered,** it asks "Do you spend time there?" with **Yes** and **No**.
 - **The places near it** are listed, each opening its own page.
-- **Forget this** deletes your answer; nothing derived from it remains, and OX may ask again.
+- **Forget this** deletes your answer, and nothing derived from it remains. The page then asks **Yes** or **No** again; home asks only after your next purchase at one of its places.
 
 ## Chat with OX
 

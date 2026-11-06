@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
   // The near line sits close under the header's own line; its 44 pt row overlaps the header's gap.
   title: { gap: 0, alignItems: 'center' },
   near: { textAlign: 'center', marginTop: spacing[1] },
-  nearText: { textAlign: 'center' },
+  nearText: { textAlign: 'center', flexShrink: 1 },
   // A 44 pt row around the one line, centred under the name.
   nearLink: { minHeight: 44, marginTop: -spacing[2], flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[1], paddingHorizontal: spacing[3] },
   nearChevron: { fontSize: 18, lineHeight: 20 },
