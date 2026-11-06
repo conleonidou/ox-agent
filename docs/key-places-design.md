@@ -1,0 +1,172 @@
+# Key places: design proposal
+
+Status: **Proposal, awaiting the owner's decisions** (section 11). Nothing here is built. If approved, it amends `docs/place-lookup-design.md` (decision P2 widens to a second purpose) and AGENTS.md guardrails 1 and 5, as P1–P6 did.
+
+Written against: `main` at `eee26f1` (after PR #65).
+
+## 1. What the owner asked for
+
+> Can our model derive somehow the "Why" meaning is there a reason why the user uses specific merchants, does it have something close to the shop, maybe it would be nice if we identify key places that the user interacts. For example Zorbas Hod 1 I know for a fact that is inside the University of Cyprus therefore the user must have something to do with the University of Cyprus.
+
+Two ideas are in this request:
+
+1. **Key places.** These are larger places, such as a university or an airport, that several of the person's shops sit near. OX would name them and group the shops under them: "University of Cyprus: Zorbas Hod 1 and 2 other places."
+2. **The why.** This is a reason the person keeps going to those shops: "you have something to do with the University of Cyprus."
+
+The first is a fact about places. The second is a conclusion about the person. This design treats the two differently.
+
+## 2. What this can and cannot do
+
+- **The model cannot know it.** The OX model (1.2B parameters) and the system model have no reliable map of Cyprus. If either said "Zorbas Hod 1 is at the University of Cyprus", it would be guessing, and guardrail 7 forbids stating a guess as fact. The knowledge has to come from map data. That means Apple Maps, through the same MapKit lookup OX already uses to name shops.
+- **"Near", not "inside".** Apple Maps returns a landmark as one point, not as its outline. A campus point can be several hundred metres from a café on the same campus. OX can say a place is *near* University of Cyprus within a fixed distance. It cannot know that the place is *inside* it.
+- **Only places where the person buys.** OX deletes visits that match no purchase after 30 days (decision D4). So key places come from the person's shops, not from everywhere they spend time. Finding places where the person never buys anything would mean keeping more location history and sending more positions to Apple. That is not proposed (section 10).
+- **A conclusion about the person is the person's to confirm.** "You study or work at the university" could be wrong. Perhaps the café is simply on the way, or a friend works there. It can also be sensitive. OX asks, and stores only what the person answers (section 6).
+
+## 3. Overview
+
+1. **Landmark lookup.** Once a place has an anchor (`docs/visits-design.md`, section 7.3), OX asks Apple Maps once for landmarks near that anchor (section 4).
+2. **Linking.** Fixed rules link a place to a landmark when the place is close enough to it and to no other landmark (section 5).
+3. **Key place.** A landmark becomes a key place when enough of the person's places or purchases are linked to it (section 5.3).
+4. **Question.** For a key place, OX asks the person one neutral question. Only a yes becomes a fact about the person (section 6).
+
+Every step is deterministic. The model only words what the rules decided (section 7).
+
+## 4. Landmark lookup
+
+### 4.1 What is sent, to whom, when
+
+| | |
+| --- | --- |
+| Recipient | Apple Maps, through MapKit on iOS. No other server. |
+| Payload | The place's anchor, rounded to 4 decimals (about 10 m, the E4 integers `docs/visits-design.md` uses for anchors), and a fixed radius of 1,500 m. No time, no visit, no purchase, no place name, no account. |
+| API | `MKLocalPointsOfInterestRequest(center:radius:)` run by `MKLocalSearch`, filtered to the landmark categories of section 4.2. |
+| When | Once per anchor. A new anchor, or one that has moved to another E4 cell, is looked up again. Only while visit recording and **Find key places** (section 8) are on. Never for the fictional example. |
+| How often | At most 10 a day, at least 10 seconds apart, one at a time. A cell already looked up in the last 90 days reuses that answer. |
+| On failure | The lookup is retried on the next daily check, at most 3 times. After that the anchor stays without landmarks. |
+
+This sends less than the shop lookup does today: one rounded position per place, once, instead of one exact position per visit. Apple learns that a device asked about a point. Because OX already sends the visit positions near that point, Apple learns nothing it couldn't already see.
+
+### 4.2 Categories
+
+An allowlist, fixed in Swift, neither configurable nor chosen by a model: `.university`, `.airport`, `.stadium` and `.conventionCenter`.
+
+The allowlist leaves landmarks that reveal health, beliefs or children out without listing them. Hospitals, police stations and schools are never looked up. MapKit has no places-of-worship category, so places of worship can't be returned either. A new category needs an owner decision, like the shop categories of `docs/place-lookup-design.md` section 4.3.
+
+### 4.3 What is kept
+
+For each anchor cell, at most 5 landmarks, nearest first, each with:
+
+| Field | Value |
+| --- | --- |
+| `name` | `MKMapItem.name`, trimmed, at most 120 characters |
+| `category` | the `MKPointOfInterestCategory` raw value |
+| `lat_e4`, `lon_e4` | the landmark's point, rounded to 4 decimals |
+
+They are stored as one `PLACE_LANDMARKS` observation that names its cell (`"cell": "<latE4>:<lonE4>"`), with sensitivity `SENSITIVE`. Like `VISIT_PLACES`, this is a new `sourceType` value, so there is no schema change. When no live anchor uses a cell any more, the daily check deletes its observation (guardrail 8). "Delete all visits" deletes all of them.
+
+### 4.4 Privacy check
+
+A new deterministic check sits next to the shop check: `mobile/src/core/privacy/landmark-lookup.ts`. It mirrors `place-lookup.ts`. The RFC Privacy Gate stays untouched, because its golden fixtures are frozen.
+
+- **Typed request:** exactly `{ purpose: 'LANDMARK_LOOKUP', destination: 'APPLE_MAPS', payload: 'PLACE_ANCHOR', latE4, lonE4, radiusM }`. Anything else is denied.
+- **Allowed only when:** memory is personal, visit recording is on, **Find key places** is on, `radiusM` is 1,500, the daily count is under 10, and the last lookup was at least 10 seconds ago.
+- **Audit:** every decision is written to the local audit log with its reason. The position is not written.
+- **Default deny.** `ox-places` gains `nearbyLandmarks(decision, latE4, lonE4)`, which refuses to run without an `ALLOW`. MapKit stays allowed only in `mobile/modules/ox-places/ios/`, and `CLGeocoder` stays forbidden everywhere.
+
+## 5. Linking, in `mobile/src/core/visits/landmarks.ts`
+
+Pure TypeScript with fixed thresholds and no model, computed when read from live observations, as anchors are. Nothing derived is stored, so deleting a purchase, a visit or a lookup changes the result at once.
+
+### 5.1 Policy
+
+```ts
+export const KEY_PLACE_POLICY = {
+  // A place links to a landmark only within this distance of the landmark's point.
+  linkRadiusM: { university: 800, airport: 1_500, stadium: 300, conventionCenter: 300 },
+  // The nearest landmark wins only if the next is at least this much farther away.
+  linkDominance: 1.5,
+  minPlaces: 2,     // a key place has at least 2 linked places...
+  minPurchases: 6,  // ...or one linked place with at least 6 purchases
+} as const;
+```
+
+The radii follow how large each kind of landmark usually is. A campus point can be far from its edge; a stadium's is not.
+
+### 5.2 Linking a place
+
+For a place with an anchor and stored landmarks:
+
+1. Keep the landmarks within their category's `linkRadiusM` of the anchor.
+2. None left: the place has no landmark.
+3. If the second-nearest is closer than `linkDominance` × the nearest's distance, the result is `Unknown('AMBIGUOUS')` and the place has no landmark. An example is a café between a university and a stadium.
+4. Otherwise the place links to the nearest landmark.
+
+A place without an anchor never links. Its position is not known well enough (guardrail 7).
+
+### 5.3 Key places
+
+The same landmark (same name, category and E4 point) can be returned for several anchors. Linked places are grouped by it. A group is a key place when it has at least `minPlaces` places, or a single place with at least `minPurchases` purchases. Its output lists the landmark, the linked places, their total purchases, the last purchase and the `observationIds` behind all of it.
+
+## 6. The question and the answer
+
+### 6.1 What OX shows
+
+- **On a place's page**, for any linked place: one line under its name, "Near University of Cyprus". This states a fact about the place, not about the person.
+- **On home**, for a key place the person hasn't answered: one card, "You often buy near University of Cyprus. Do you spend time there?", with **Yes**, **No** and **Not now**.
+
+The question is deliberately neutral. It doesn't ask "Do you study or work there?". The person may have any reason, and the reason is theirs to keep.
+
+### 6.2 What is stored
+
+- **Yes:** a `KEY_PLACE_CONFIRMED` observation with the landmark's name, category and E4 point. OX may now say "University of Cyprus, a place you spend time" and group the places under it.
+- **No:** a `KEY_PLACE_DECLINED` observation. That key place is never asked about again, and the "Near …" lines stay.
+- **Not now:** a `KEY_PLACE_HIDDEN` observation, which works like `PLACE_HIDDEN` for new places: OX asks again only after a purchase at a linked place newer than the dismissal.
+
+Each answer is an observation, so it can be deleted like any other. A key place's page shows the answer with **Forget this**. Deleting the answer deletes the fact, and nothing derived from it remains (guardrail 8). If the key place later disappears because its places lose their anchors, the confirmation stays but shows no places. The person can delete it.
+
+## 7. The model's part
+
+- **Facts:** `factsFor` in `mobile/src/core/agent/ox.ts` gains one line per key place.
+  - Confirmed: "University of Cyprus: a place you said you spend time. Nearby: Zorbas Hod 1, Coffee Lab."
+  - Not confirmed: "Zorbas Hod 1 is near University of Cyprus." It says nothing about the person.
+  - No distances, positions or times.
+- **Instructions:** OX's system instructions gain: "Never guess why someone goes somewhere, or what they do there. Say only what the facts say." The model may word the facts. It may not add a role ("student", "staff"). The existing answer validation runs unchanged. It can't detect every invented reason, so the rule lives in the instructions, and the facts give the model nothing to build a reason on.
+- **No model in the rules:** the model never links a place, chooses a landmark or decides a key place (guardrail 2).
+
+## 8. Disclosure and settings
+
+A **Find key places** switch sits in the visit sheet and in the Privacy Center's Visits section, as a list-row switch like **Name nearby shops**, with one line under it:
+
+> Sends each place's rounded position, once, to Apple Maps to find a university, airport, stadium or convention centre nearby. Never when, how long or what you bought.
+
+It is **off** until the person turns it on. This lookup has a new purpose, so the consent given for naming shops doesn't cover it (guardrail 10). Turning it off stops lookups at once. **Delete key places** deletes every `PLACE_LANDMARKS` and answer observation.
+
+## 9. Egress
+
+Key places and answers are personal memory. They never enter a lead payload or a campaign rule, and they never go to any destination other than the lookup of section 4. The lead summary is already fixed text built from one place (`mobile/src/core/leads`). A test pins that a confirmed key place changes no lead summary.
+
+## 10. Not proposed
+
+- **Places where the person never buys.** Finding these needs visits kept beyond D4 and more positions sent to Apple. Each would be a separate decision.
+- **A time pattern** ("mostly weekday mornings"). The core computes weekdays in UTC, and the golden fixtures freeze that. A local-time pattern needs its own small design.
+- **Outlines from other map data.** Bundling campus boundaries for "inside" would be a new data source to keep current.
+
+## 11. Decisions for the owner
+
+| # | Decision | Recommendation |
+| --- | --- | --- |
+| K1 | Look up landmarks near each place's anchor (section 4), a second purpose for the Apple Maps lookup | Yes, once per anchor, rounded, with its own check and audit |
+| K2 | Landmark categories: university, airport, stadium, convention centre | Yes; an allowlist keeps health, beliefs and children out |
+| K3 | Link by fixed distances per category, "near" and never "inside", and leave places between two landmarks unlinked (section 5) | Yes (guardrail 7) |
+| K4 | Ask one neutral question for a key place, and store only the person's answer (section 6) | Yes; OX never states a reason on its own |
+| K5 | The model words the facts, never adds a reason or role (section 7) | Yes |
+| K6 | **Find key places** off until the person turns it on | Yes; shop naming's consent doesn't cover a new purpose (guardrail 10) |
+| K7 | Record K1–K6 in AGENTS.md guardrails 1 and 5 as an owner decision, and note in `docs/place-lookup-design.md` that P2 has a second purpose | Yes |
+
+## 12. Phases
+
+- **K-1 (backend):** `landmark-lookup.ts` with tests, `nearbyLandmarks` in `ox-places`, `PLACE_LANDMARKS` storage and its deletion, the switch, and the `check_mobile.py` tests.
+- **K-2 (backend):** `landmarks.ts` linking and key places, the answer observations, and the egress test.
+- **K-3 (frontend):** the "Near …" line, the home question card, the key place's page with **Forget this**, and the disclosure text.
+- **K-4 (ai-engineer):** the facts line, the instruction, and evaluation cases checking that OX never adds a reason.
+- **On the iPhone:** Zorbas Hod 1, once anchored, shows "Near University of Cyprus". With a second linked place, the question appears, and **Yes**, **No** and **Forget this** behave as described.
