@@ -12,40 +12,44 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { Text, useTheme } from '@/ui';
+import { BADGE_COLORS, GlassSurface, Text, useTheme } from '@/ui';
 
 /** 60 pt: well over the 44 pt minimum, and a size a thumb finds without looking. */
 export const ORB_SIZE = 60;
-const BADGE = 16;
+const BADGE = 20;
 
 /** Press: down to 0.96 at once, back with a short, barely bouncy spring (Apple's duration/bounce model). */
 const PRESS = { duration: 260, dampingRatio: 0.82 } as const;
-/** At rest the halo breathes once every 6 s: slow enough to read as alive, never as a signal. */
+/** At rest the glow breathes once every 6 s: slow enough to read as alive, never as a signal. */
 const BREATH_MS = 3_000;
+/** With Reduce Motion the glow holds still, halfway through its breath. */
+const STILL = 0.5;
 
 /**
- * OX, as one round control floating at the bottom of home, like Siri's orb: a tap opens the
- * conversation. At rest a faint halo breathes behind it; with Reduce Motion, or when home is not on
- * screen, it is still (HIG Accessibility: reduce automatic and repetitive animation). Everything runs
- * on the UI thread (Reanimated shared values), transform and opacity only.
+ * OX, as one glass orb floating at the bottom of home, in the spirit of Siri's: a tap opens the
+ * conversation. The surface is Liquid Glass where iOS has it (solid card elsewhere), and a soft glow
+ * of the theme's ink sits behind it, a grey haze in light mode and a luminous white in dark. At rest
+ * the glow breathes slowly; a press brightens it and scales the orb to 0.96. With Reduce Motion, or
+ * when home is not on screen, the glow is still and a press only dims the orb (HIG Accessibility:
+ * reduce automatic and repetitive animation). The animation is on the UI thread and moves only
+ * transform and opacity: the glow is a static shadow scaled and faded, never an animated blur.
  *
- * When OX has a question, a dot sits on its top-trailing edge, with the count only when there is more
- * than one. Monochrome by OX's rule: the dot is the orb's own ink, cut out by a ring of the page
- * colour, instead of the system's red badge.
+ * When OX has a question, Apple's notification badge sits on the top-trailing edge, system red with
+ * white text, as on an app icon (owner decision, the one exception to the monochrome rule).
  */
 export function OxOrb({ questions, onPress }: { questions: number; onPress: () => void }) {
   const theme = useTheme();
   const reduced = useReducedMotion();
   const focused = useIsFocused();
   const press = useSharedValue(1);
-  const breath = useSharedValue(0);
-  // With Reduce Motion the press dims instead of scaling, so the touch is still acknowledged.
+  const lit = useSharedValue(0);
+  const breath = useSharedValue(STILL);
   const dim = useSharedValue(1);
 
   useEffect(() => {
+    cancelAnimation(breath);
     if (reduced || !focused) {
-      cancelAnimation(breath);
-      breath.set(withTiming(0, { duration: 200 }));
+      breath.set(withTiming(STILL, { duration: 200 }));
       return;
     }
     breath.set(withRepeat(withTiming(1, { duration: BREATH_MS, easing: Easing.inOut(Easing.sin) }), -1, true));
@@ -53,9 +57,9 @@ export function OxOrb({ questions, onPress }: { questions: number; onPress: () =
   }, [reduced, focused, breath]);
 
   const orb = useAnimatedStyle(() => ({ opacity: dim.get(), transform: [{ scale: press.get() }] }));
-  const halo = useAnimatedStyle(() => ({
-    opacity: 0.1 + breath.get() * 0.08,
-    transform: [{ scale: 1.06 + breath.get() * 0.1 }],
+  const glow = useAnimatedStyle(() => ({
+    opacity: 0.35 + breath.get() * 0.25 + lit.get() * 0.3,
+    transform: [{ scale: 1 + breath.get() * 0.08 + lit.get() * 0.06 }],
   }));
 
   const label = questions === 0 ? 'Ask OX' : questions === 1 ? 'Ask OX, OX has a question' : `Ask OX, OX has ${questions} questions`;
@@ -66,22 +70,26 @@ export function OxOrb({ questions, onPress }: { questions: number; onPress: () =
       accessibilityHint="Opens the conversation"
       hitSlop={8}
       onPressIn={() => {
+        lit.set(withTiming(1, { duration: 120 }));
         if (reduced) dim.set(withTiming(0.7, { duration: 100 }));
         else press.set(withTiming(0.96, { duration: 100 }));
       }}
       onPressOut={() => {
+        lit.set(withTiming(0, { duration: 300 }));
         if (reduced) dim.set(withTiming(1, { duration: 150 }));
         else press.set(withSpring(1, PRESS));
       }}
       onPress={onPress}
       style={styles.hit}>
-      <Animated.View pointerEvents="none" style={[styles.halo, { backgroundColor: theme.primary }, halo]} />
-      <Animated.View style={[styles.orb, { backgroundColor: theme.primary, shadowColor: theme.foreground }, orb]}>
-        <Text style={[styles.label, { color: theme.primaryForeground }]}>OX</Text>
+      <Animated.View pointerEvents="none" style={[styles.glow, { backgroundColor: theme.background, shadowColor: theme.foreground }, glow]} />
+      <Animated.View style={orb}>
+        <GlassSurface interactive style={styles.orb}>
+          <Text style={[styles.label, { color: theme.foreground }]}>OX</Text>
+        </GlassSurface>
       </Animated.View>
       {questions > 0 ? (
-        <View pointerEvents="none" style={[styles.badge, questions > 1 && styles.counted, { backgroundColor: theme.primary, borderColor: theme.background }]}>
-          {questions > 1 ? <Text style={[styles.count, { color: theme.primaryForeground }]}>{String(questions)}</Text> : null}
+        <View pointerEvents="none" style={[styles.badge, { backgroundColor: BADGE_COLORS.background }]}>
+          <Text style={[styles.count, { color: BADGE_COLORS.foreground }]}>{String(questions)}</Text>
         </View>
       ) : null}
     </Pressable>
@@ -90,30 +98,30 @@ export function OxOrb({ questions, onPress }: { questions: number; onPress: () =
 
 const styles = StyleSheet.create({
   hit: { width: ORB_SIZE, height: ORB_SIZE, alignItems: 'center', justifyContent: 'center' },
-  halo: { position: 'absolute', width: ORB_SIZE, height: ORB_SIZE, borderRadius: ORB_SIZE / 2 },
-  orb: {
-    width: ORB_SIZE,
-    height: ORB_SIZE,
-    borderRadius: ORB_SIZE / 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowOpacity: 0.16,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
+  // A disc of the page colour casting a wide, soft shadow of the ink: the glow. Only the shadow shows
+  // around the orb, a grey haze in light mode and white light in dark mode.
+  glow: {
+    position: 'absolute',
+    width: ORB_SIZE - 8,
+    height: ORB_SIZE - 8,
+    borderRadius: (ORB_SIZE - 8) / 2,
+    shadowOpacity: 0.55,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 0 },
   },
+  orb: { width: ORB_SIZE, height: ORB_SIZE, borderRadius: ORB_SIZE / 2, alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 19, lineHeight: 22, fontWeight: '700', letterSpacing: -0.4 },
-  // Top-trailing, half over the orb's edge, as iOS places a badge.
+  // Apple's badge: a red capsule at least as wide as it is tall, over the top-trailing edge.
   badge: {
     position: 'absolute',
-    top: 0,
-    right: 0,
+    top: -4,
+    right: -4,
     minWidth: BADGE,
     height: BADGE,
     borderRadius: BADGE / 2,
-    borderWidth: 2.5,
+    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  counted: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 4, top: -3, right: -3 },
-  count: { fontSize: 12, lineHeight: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  count: { fontSize: 13, lineHeight: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
 });

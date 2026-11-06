@@ -60,6 +60,16 @@ function rows(messages: readonly AgentMessage[]): Row[] {
 }
 
 /**
+ * OX's open questions read last, right above their suggested replies, wherever the thread put them
+ * (presentation only; the stored order is unchanged).
+ */
+function lastAsked(messages: readonly AgentMessage[], open: readonly { messageId: string }[]): readonly AgentMessage[] {
+  if (open.length === 0) return messages;
+  const ids = new Set(open.map((q) => q.messageId));
+  return [...messages.filter((m) => !ids.has(m.id)), ...messages.filter((m) => ids.has(m.id))];
+}
+
+/**
  * A message that arrives while the chat is open rises 8 pt into place as it fades in (220 ms, strong
  * ease-out); OX's reply to a tapped answer follows the person's by 240 ms, as if it had read it. With
  * Reduce Motion it only fades. Messages already there when the chat opens don't move.
@@ -183,7 +193,7 @@ function Conversation() {
         <FlashList
           ref={list}
           contentInsetAdjustmentBehavior="automatic"
-          data={rows(messages)}
+          data={rows(lastAsked(messages, openQuestions))}
           keyExtractor={(row) => row.id}
           getItemType={(row) => row.kind}
           contentContainerStyle={styles.list}
