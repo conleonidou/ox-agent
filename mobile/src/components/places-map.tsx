@@ -21,7 +21,7 @@ export function PlacesMap({ entries }: { entries: readonly IntelligenceEntry[] }
   });
   return (
     <PlacesMapView
-      style={[styles.map, { borderColor: theme.ring, backgroundColor: theme.muted }]}
+      style={[styles.map, { backgroundColor: theme.card }]}
       decision={mapDecision}
       pins={pins}
       accessibilityLabel={`Map of ${pins.length} ${pins.length === 1 ? 'place' : 'places'}`}
@@ -31,5 +31,6 @@ export function PlacesMap({ entries }: { entries: readonly IntelligenceEntry[] }
 }
 
 const styles = StyleSheet.create({
-  map: { height: 320, borderWidth: 1, borderRadius: radius['2xl'], overflow: 'hidden' },
+  // A card like the others: large continuous corners, no stroke.
+  map: { height: 320, borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden' },
 });

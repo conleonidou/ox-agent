@@ -20,7 +20,7 @@ export function SwipeAction({ label, hint, onAction, children }: { label: string
       friction={1.5}
       rightThreshold={36}
       overshootRight={false}
-      childrenContainerStyle={{ backgroundColor: theme.muted }}
+      childrenContainerStyle={{ backgroundColor: theme.card }}
       renderRightActions={() => (
         <View style={styles.actions}>
           <PressableScale
@@ -44,5 +44,5 @@ export function SwipeAction({ label, hint, onAction, children }: { label: string
 
 const styles = StyleSheet.create({
   actions: { justifyContent: 'center', paddingLeft: spacing[3] },
-  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing[4], borderRadius: radius.lg },
+  action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing[5], borderRadius: radius.full },
 });

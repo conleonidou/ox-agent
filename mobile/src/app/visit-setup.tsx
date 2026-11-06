@@ -17,14 +17,14 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  DetailHeader,
   EASE_OUT,
-  Hero,
+  Elevated,
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
   ItemTitle,
-  Monogram,
   Separator,
   Text,
   haptic,
@@ -74,7 +74,16 @@ const COPY: Record<Step, { title: string; body: string }> = {
   recording: { title: 'Recording visits', body: 'iOS tells OX when you stay somewhere for a few minutes.' },
 };
 
+/** A sheet over home, so its surfaces take Dark Mode's elevated set. */
 export default function VisitSetup() {
+  return (
+    <Elevated>
+      <VisitRecording />
+    </Elevated>
+  );
+}
+
+function VisitRecording() {
   const theme = useTheme();
   const { visitCount, recentVisits, deleteVisit, deleteAllVisits, setPlaceLookup, setMap, reload } = useLifeGraph();
   // Read on every render: the life graph reloads after the switch changes.
@@ -150,15 +159,9 @@ export default function VisitSetup() {
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: theme.background }} contentContainerStyle={styles.content}>
-      <Hero>
-        <Monogram label="OX" size={44} inverted />
-        <Text variant="title" inverted>
-          Learn the places you go
-        </Text>
-        <Text variant="muted" inverted>
-          iOS tells OX when you stay somewhere for a while. OX will match visits with your Apple Pay purchases to learn where your places are. Visits stay on this iPhone.
-        </Text>
-      </Hero>
+      <DetailHeader glyph="OX" title="Learn the places you go">
+        iOS tells OX when you stay somewhere for a while. OX will match visits with your Apple Pay purchases to learn where your places are. Visits stay on this iPhone.
+      </DetailHeader>
 
       <Card>
         <CardHeader>
@@ -176,12 +179,12 @@ export default function VisitSetup() {
           {step === 'start' || step === 'ready' ? <Button onPress={() => void turnOn()}>Turn on visit recording</Button> : null}
           {step === 'needsAlways' ? <Button onPress={() => void turnOn()}>Allow Always</Button> : null}
           {step === 'needsAlways' || step === 'needsPrecise' || step === 'blocked' ? (
-            <Button variant={step === 'needsAlways' ? 'outline' : 'default'} onPress={openSettings}>
+            <Button variant={step === 'needsAlways' ? 'secondary' : 'default'} onPress={openSettings}>
               Open Settings
             </Button>
           ) : null}
           {step === 'recording' ? (
-            <Button variant="outline" onPress={turnOff}>
+            <Button variant="secondary" onPress={turnOff}>
               Turn off visit recording
             </Button>
           ) : null}
@@ -200,7 +203,7 @@ export default function VisitSetup() {
         </CardContent>
         <CardFooter>
           <Button
-            variant="outline"
+            variant="secondary"
             onPress={() => {
               haptic.commit();
               setPlaceLookup(!naming);
@@ -223,7 +226,7 @@ export default function VisitSetup() {
         </CardContent>
         <CardFooter>
           <Button
-            variant="outline"
+            variant="secondary"
             onPress={() => {
               haptic.commit();
               setMap(!mapOn);
@@ -252,7 +255,7 @@ export default function VisitSetup() {
                   <ItemActions>
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onPress={() => {
                         haptic.remove();
                         deleteVisit(v.id);
@@ -266,7 +269,7 @@ export default function VisitSetup() {
             ))}
           </CardContent>
           <CardFooter>
-            <Button variant="outline" onPress={confirmDelete} accessibilityHint="Asks before deleting every visit">
+            <Button variant="secondary" onPress={confirmDelete} accessibilityHint="Asks before deleting every visit">
               Delete all visits
             </Button>
           </CardFooter>
@@ -277,6 +280,6 @@ export default function VisitSetup() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing[5], gap: spacing[4] },
+  content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[8], gap: spacing[4] },
   footer: { flexDirection: 'column', alignItems: 'stretch', gap: spacing[2] },
 });

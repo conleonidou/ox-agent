@@ -1,35 +1,31 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type ViewProps } from 'react-native';
 
+import { GlyphRing } from './glyph';
 import { Text } from './text';
-import { radius, spacing, useTheme } from './theme';
+import { spacing } from './theme';
 
-/** shadcn Empty: Empty > EmptyHeader (EmptyMedia, EmptyTitle, EmptyDescription) > EmptyContent. */
+/**
+ * shadcn Empty: Empty > EmptyHeader (EmptyMedia, EmptyTitle, EmptyDescription) > EmptyContent.
+ * Centred on the page: an outline glyph, a short bold title, a secondary explanation, and at most
+ * one capsule button as the next step (HIG Writing: provide clear next steps on any blank screen).
+ */
 export function Empty({ style, ...props }: ViewProps) {
-  const theme = useTheme();
-  return <View {...props} style={[styles.empty, { borderColor: theme.border }, style]} />;
+  return <View {...props} style={[styles.empty, style]} />;
 }
 
 export function EmptyHeader({ style, ...props }: ViewProps) {
   return <View {...props} style={[styles.header, style]} />;
 }
 
-/** A short glyph or monogram in a muted tile; decorative. */
-export function EmptyMedia({ children }: { children: ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={[styles.media, { backgroundColor: theme.muted }]}>
-      <Text variant="heading">{children}</Text>
-    </View>
-  );
+/** The empty state's glyph, a letter or "OX" in a thin ring; decorative. */
+export function EmptyMedia({ label }: { label: string }) {
+  return <GlyphRing label={label} size={72} />;
 }
 
 export function EmptyTitle({ children }: { children: ReactNode }) {
   return (
-    <Text variant="heading" accessibilityRole="header" style={styles.center}>
+    <Text variant="cardTitle" accessibilityRole="header" style={styles.center}>
       {children}
     </Text>
   );
@@ -48,16 +44,8 @@ export function EmptyContent({ style, ...props }: ViewProps) {
 }
 
 const styles = StyleSheet.create({
-  empty: {
-    borderRadius: radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderStyle: 'dashed',
-    padding: spacing[6],
-    gap: spacing[4],
-    alignItems: 'center',
-  },
+  empty: { paddingHorizontal: spacing[6], paddingVertical: spacing[8], gap: spacing[5], alignItems: 'center' },
   header: { gap: spacing[2], alignItems: 'center' },
-  media: { width: 44, height: 44, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
-  content: { gap: spacing[2], alignSelf: 'stretch' },
+  content: { gap: spacing[2], alignItems: 'center' },
 });

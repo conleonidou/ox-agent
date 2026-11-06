@@ -12,10 +12,14 @@ import {
   Bubble,
   BubbleContent,
   Button,
+  Elevated,
   Empty,
   EmptyDescription,
   EmptyHeader,
+  EmptyMedia,
   EmptyTitle,
+  Footnote,
+  IconButton,
   Input,
   Marker,
   Message,
@@ -65,7 +69,7 @@ function ChatMessage({ message }: { message: AgentMessage }) {
   const label = LABELS[message.kind];
   return (
     <Message align="start" style={styles.fromOx} accessibilityLabel={`OX${label ? `, ${label}` : ''}: ${message.text}`}>
-      <Monogram label="OX" size={28} />
+      <Monogram label="OX" size={28} filled />
       <MessageContent>
         {label ? (
           <MessageHeader>
@@ -84,7 +88,7 @@ function Intro() {
   const { mode } = useLifeGraph();
   return (
     <View style={styles.intro}>
-      {mode === 'sample' ? <Text variant="muted">Fictional example · 27 March 2026</Text> : null}
+      {mode === 'sample' ? <Footnote>Fictional example · 27 March 2026</Footnote> : null}
     </View>
   );
 }
@@ -93,7 +97,7 @@ function NoMessages() {
   return (
     <Empty>
       <EmptyHeader>
-        <Monogram label="OX" size={64} />
+        <EmptyMedia label="OX" />
         <EmptyTitle>Ask OX about a place</EmptyTitle>
         <EmptyDescription>
           OX writes when a routine changes and once a week. Ask about a place by the name shown on home.
@@ -103,7 +107,16 @@ function NoMessages() {
   );
 }
 
+/** The chat is a sheet over home, so it takes the elevated surfaces in Dark Mode. */
 export default function Chat() {
+  return (
+    <Elevated>
+      <Conversation />
+    </Elevated>
+  );
+}
+
+function Conversation() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { q, focus } = useLocalSearchParams<{ q?: string; focus?: string }>();
@@ -162,11 +175,11 @@ export default function Chat() {
       </View>
       {/* The composer rides the keyboard's real position, frame by frame, so it never lags or leads it. */}
       <KeyboardStickyView offset={{ closed: 0, opened: insets.bottom - spacing[3] }}>
-        <View style={[styles.composer, { borderColor: theme.border, paddingBottom: Math.max(insets.bottom, spacing[3]) }]}>
+        <View style={[styles.composer, { backgroundColor: theme.background, paddingBottom: Math.max(insets.bottom, spacing[3]) }]}>
           {suggestions.length > 0 && draft.length === 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestions} keyboardShouldPersistTaps="handled">
               {suggestions.map((s) => (
-                <Button key={s} size="sm" variant="outline" onPress={() => send(s)} accessibilityHint="Sends this question">
+                <Button key={s} size="sm" variant="secondary" onPress={() => send(s)} accessibilityHint="Sends this question">
                   {s}
                 </Button>
               ))}
@@ -184,9 +197,14 @@ export default function Chat() {
               autoFocus={focus === '1'}
               accessibilityLabel="Message to OX"
             />
-            <Button style={styles.sendButton} onPress={() => send(draft)} disabled={draft.trim().length === 0 || thinking} accessibilityLabel="Send">
-              Send
-            </Button>
+            <IconButton
+              glyph="↑"
+              variant="filled"
+              style={styles.sendButton}
+              onPress={() => send(draft)}
+              disabled={draft.trim().length === 0 || thinking}
+              accessibilityLabel="Send"
+            />
           </View>
         </View>
       </KeyboardStickyView>
@@ -198,7 +216,7 @@ export default function Chat() {
 function Thinking() {
   return (
     <Message align="start" style={[styles.fromOx, styles.thinking]} accessibilityLabel="OX is answering">
-      <Monogram label="OX" size={28} />
+      <Monogram label="OX" size={28} filled />
       <MessageContent>
         <Bubble variant="outline">
           <BubbleContent>…</BubbleContent>
@@ -215,14 +233,13 @@ function Gap() {
 const styles = StyleSheet.create({
   thinking: { marginTop: spacing[3] },
   screen: { flex: 1 },
-  list: { padding: spacing[4] },
+  list: { paddingHorizontal: spacing[5], paddingVertical: spacing[4] },
   intro: { gap: spacing[2], paddingBottom: spacing[2] },
   gap: { height: spacing[3] },
-  footerEnd: { justifyContent: 'flex-end' },
-  composer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing[4], paddingTop: spacing[3], gap: spacing[2] },
+  composer: { paddingHorizontal: spacing[4], paddingTop: spacing[2], gap: spacing[2] },
   suggestions: { gap: spacing[2] },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing[2] },
-  input: { flex: 1, maxHeight: 120, minHeight: 48, borderRadius: 24, borderWidth: 1, paddingHorizontal: spacing[4], paddingTop: 13 },
-  sendButton: { borderRadius: 24 },
+  input: { flex: 1, maxHeight: 120, minHeight: 44, borderRadius: 22, paddingHorizontal: spacing[4], paddingTop: 11, paddingBottom: 11 },
+  sendButton: { marginBottom: 0 },
   fromOx: { gap: spacing[2], alignItems: 'flex-start' },
 });

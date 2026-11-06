@@ -11,7 +11,31 @@ import { LEAD_MIN_PURCHASES_365D } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
 import { formatInterval, stateSentence } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
-import { Button, Monogram, PressableScale, Separator, Text, initial, radius, spacing, useTheme } from '@/ui';
+import {
+  Button,
+  Card,
+  CardContent,
+  CardFooter,
+  Chevron,
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  Footnote,
+  GlassSurface,
+  LinkRow,
+  Monogram,
+  PressableScale,
+  SectionHeader,
+  Separator,
+  Text,
+  initial,
+  radius,
+  spacing,
+  useTheme,
+} from '@/ui';
 
 /** One line per place: the conclusion in everyday words, and its rhythm once one is learned. */
 function placeLine(entry: IntelligenceEntry): string {
@@ -24,9 +48,10 @@ function placeLine(entry: IntelligenceEntry): string {
 }
 
 /**
- * A place is a stroked card: its letter, name and one line. Details,
- * evidence and corrections live on the place itself. The only extra action is Subscribe, where a
- * partner offer applies.
+ * A place is a white row card: its letter, name, one line and a chevron, since it opens the place
+ * (HIG Lists and tables: a disclosure indicator for drill-down). Details, evidence and corrections
+ * live on the place itself. The only extra action is Subscribe, a compact capsule, where a partner
+ * offer applies.
  */
 function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
   const theme = useTheme();
@@ -37,7 +62,7 @@ function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
   const line = subscribed ? `${placeLine(entry)} · subscribed` : placeLine(entry);
   return (
     <PressableScale
-      style={[styles.card, { borderColor: theme.ring, backgroundColor: theme.card }]}
+      style={[styles.card, { backgroundColor: theme.card }]}
       accessibilityRole="button"
       accessibilityLabel={`${entry.merchant.displayName}. ${line}`}
       accessibilityHint="Opens this place"
@@ -52,13 +77,12 @@ function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
             {line}
           </Text>
         </View>
-        <Text variant="heading" style={{ color: theme.mutedForeground }} accessibilityElementsHidden importantForAccessibility="no">
-          ›
-        </Text>
+        <Chevron />
       </View>
       {offer !== null && !subscribed ? (
         <Button
           size="sm"
+          style={styles.start}
           onPress={() => router.push({ pathname: '/lead/[merchantId]', params: { merchantId: entry.merchant.id, ...memoryParams } })}
           accessibilityHint="Review the exact text first; nothing is sent">
           {`Subscribe to ${offer.partner.displayName}`}
@@ -93,7 +117,7 @@ function Header() {
   const nothingYet = entries.length === 0 && (progress === null || progress.purchases === 0);
   return (
     <View style={styles.header}>
-      {mode === 'sample' ? <Text variant="muted">Coffee Lab is fictional; your own memory is untouched.</Text> : null}
+      {mode === 'sample' ? <Footnote>Coffee Lab is fictional; your own memory is untouched.</Footnote> : null}
 
       <Briefing />
 
@@ -103,83 +127,91 @@ function Header() {
       <UnreadPurchasesCard />
 
       {error !== null ? (
-        <View style={styles.message}>
-          <Text>{error}</Text>
-          <Button size="sm" variant="outline" onPress={retry} style={styles.start}>
-            Try again
-          </Button>
-        </View>
+        <Card>
+          <CardContent>
+            <Text>{error}</Text>
+          </CardContent>
+          <CardFooter>
+            <Button size="sm" variant="secondary" onPress={retry}>
+              Try again
+            </Button>
+          </CardFooter>
+        </Card>
       ) : nothingYet && mode === 'personal' ? (
-        <View style={styles.message}>
-          <Text variant="muted">Your places appear here after a few purchases. To see what OX does with them first:</Text>
-          <Button variant="outline" onPress={() => router.push('/example')}>
-            Explore a fictional example
-          </Button>
-        </View>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia label="OX" />
+            <EmptyTitle>No places yet</EmptyTitle>
+            <EmptyDescription>Your places appear here after a few purchases. To see what OX does with them first, explore the fictional example.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button onPress={() => router.push('/example')}>Explore a fictional example</Button>
+          </EmptyContent>
+        </Empty>
       ) : entries.length > 0 ? (
-        <Text variant="title" accessibilityRole="header">
-          Places
-        </Text>
+        <SectionHeader title="Places" />
       ) : null}
 
       {error === null && mapped.length > 0 ? <PlacesMap entries={mapped} /> : null}
 
       {error === null && mapped.length > 0 && listed.length > 0 ? (
-        <View style={styles.message}>
-          <Text variant="heading" accessibilityRole="header">
-            Not on the map yet
-          </Text>
-          <Text variant="muted">OX pins a place once you’ve paid there with Apple Pay during a recorded visit.</Text>
-        </View>
+        <SectionHeader title="Not on the map yet" description="OX pins a place once you’ve paid there with Apple Pay during a recorded visit." />
       ) : null}
     </View>
   );
 }
 
+/** The ways OX learns and the example, as a grouped list of rows that each open a sheet or screen. */
 function Footer() {
   const router = useRouter();
   const { mode, entries } = useLifeGraph();
   if (mode !== 'personal' || entries.length === 0) return null;
+  const rows = [
+    { title: 'Apple Pay recording', route: '/wallet-setup' as const },
+    { title: 'Visit recording', route: '/visit-setup' as const },
+    { title: 'Fictional example', route: '/example' as const },
+  ];
   return (
-    <View style={styles.footer}>
-      <Button size="sm" variant="outline" onPress={() => router.push('/wallet-setup')}>
-        Apple Pay recording
-      </Button>
-      <Button size="sm" variant="outline" onPress={() => router.push('/visit-setup')}>
-        Visit recording
-      </Button>
-      <Button size="sm" variant="outline" onPress={() => router.push('/example')}>
-        Fictional example
-      </Button>
-    </View>
+    <Card style={styles.footer}>
+      <CardContent style={styles.rows}>
+        {rows.map((row, i) => (
+          <View key={row.title}>
+            {i > 0 ? <Separator /> : null}
+            <LinkRow title={row.title} onPress={() => router.push(row.route)} />
+          </View>
+        ))}
+      </CardContent>
+    </Card>
   );
 }
 
-/** Always at the bottom of home: one tap opens the conversation with the keyboard up. */
+/**
+ * Always at the bottom of home, floating over the places: one tap opens the conversation with the
+ * keyboard up. A Liquid Glass capsule where iOS has it, so the content scrolls visibly beneath (HIG
+ * Materials: Liquid Glass for controls floating above content).
+ */
 function AskBar() {
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { memoryParams } = useLifeGraph();
   return (
-    <View pointerEvents="box-none" style={[styles.dock, { backgroundColor: theme.background }]}>
-      <Separator />
-      <View pointerEvents="box-none" style={[styles.dockInner, { paddingBottom: Math.max(insets.bottom, spacing[3]) }]}>
-        <PressableScale
-          style={[styles.ask, { borderColor: theme.ring, backgroundColor: theme.card, shadowColor: theme.foreground }]}
-          accessibilityRole="button"
-          accessibilityLabel="Ask OX"
-          accessibilityHint="Opens the conversation"
-          onPress={() => router.push({ pathname: '/chat', params: { focus: '1', ...memoryParams } })}>
-          <Monogram label="OX" size={32} />
-          <Text variant="muted" style={styles.askText}>
+    <View pointerEvents="box-none" style={[styles.dock, { bottom: Math.max(insets.bottom, spacing[3]) }]}>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel="Ask OX"
+        accessibilityHint="Opens the conversation"
+        onPress={() => router.push({ pathname: '/chat', params: { focus: '1', ...memoryParams } })}>
+        <GlassSurface interactive style={styles.ask}>
+          <Monogram label="OX" size={32} filled />
+          <Text variant="muted" style={styles.askText} numberOfLines={1}>
             Ask OX about a place
           </Text>
           <View style={[styles.send, { backgroundColor: theme.primary }]}>
             <Text style={[styles.arrow, { color: theme.primaryForeground }]}>↑</Text>
           </View>
-        </PressableScale>
-      </View>
+        </GlassSurface>
+      </PressableScale>
     </View>
   );
 }
@@ -194,7 +226,7 @@ export function Places() {
     <>
       <FlashList
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: spacing[5], paddingBottom: ASK_HEIGHT + insets.bottom + spacing[6] }}
+        contentContainerStyle={{ paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: ASK_HEIGHT + insets.bottom + spacing[8] }}
         data={listed}
         keyExtractor={(entry) => entry.merchant.id}
         ListHeaderComponent={Header}
@@ -217,33 +249,23 @@ function Gap() {
 
 const ASK_HEIGHT = 56;
 const styles = StyleSheet.create({
-  header: { gap: spacing[6], paddingBottom: spacing[4] },
-  message: { gap: spacing[3] },
+  header: { gap: spacing[5], paddingBottom: spacing[3] },
   start: { alignSelf: 'flex-start' },
-  card: { borderWidth: 1, borderRadius: radius['2xl'], padding: spacing[4], gap: spacing[3] },
+  card: { borderRadius: radius.card, borderCurve: 'continuous', padding: spacing[4], gap: spacing[3] },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   cardText: { flex: 1, gap: 2 },
   gap: { height: spacing[3] },
-  footer: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[3], paddingTop: spacing[6] },
-  dock: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  dockInner: { paddingHorizontal: spacing[4], paddingTop: spacing[3] },
+  footer: { marginTop: spacing[6], paddingVertical: spacing[1] },
+  rows: { gap: 0 },
+  dock: { position: 'absolute', left: spacing[5], right: spacing[5] },
   ask: {
     minHeight: ASK_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[3],
-    borderWidth: 1,
     borderRadius: ASK_HEIGHT / 2,
     paddingLeft: spacing[3],
     paddingRight: spacing[2],
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
   },
   askText: { flex: 1, fontSize: 17 },
   send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

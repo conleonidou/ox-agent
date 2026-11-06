@@ -8,8 +8,11 @@ import { radius, spacing, useTheme } from './theme';
 type Variant = 'default' | 'secondary' | 'outline';
 
 /**
- * shadcn Button variants, monochrome. Every button is a filled or stroked shape, never bare text, so
- * anything tappable looks tappable. Scales to 0.97 on press-in (see PressableScale).
+ * shadcn Button variants as iOS capsules, monochrome. `default` is the solid primary capsule for the
+ * one most likely action in a view; `secondary` is a grey fill and `outline` a stroke, for the rest
+ * (HIG Buttons: a prominent style for the most likely action, one or two per view; distinguish the
+ * preferred choice by style, not size). Every button is a filled or stroked shape, never bare text,
+ * and scales to 0.97 on press-in (see PressableScale).
  */
 export function Button({
   variant = 'default',
@@ -19,7 +22,7 @@ export function Button({
   ...props
 }: Omit<PressableProps, 'children' | 'style'> & {
   variant?: Variant;
-  /** `sm` for secondary actions in rows and suggestion chips; still a 44pt target with hit slop. */
+  /** `sm` for compact actions inside a card or row; still a 44pt target with hit slop. */
   size?: 'default' | 'sm';
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -37,7 +40,7 @@ export function Button({
       style={[
         styles.button,
         size === 'sm' && styles.small,
-        { backgroundColor: background, borderColor: variant === 'outline' ? theme.ring : background },
+        { backgroundColor: background, borderColor: variant === 'outline' ? theme.input : background },
         style,
       ]}>
       <Text style={[styles.label, size === 'sm' && styles.smallLabel, { color: foreground }]}>{children}</Text>
@@ -47,14 +50,14 @@ export function Button({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 48,
-    borderRadius: radius.lg,
+    minHeight: 50,
+    borderRadius: radius.full,
     borderWidth: 1,
-    paddingHorizontal: spacing[4],
+    paddingHorizontal: spacing[5],
     alignItems: 'center',
     justifyContent: 'center',
   },
-  small: { minHeight: 36, paddingHorizontal: spacing[3], borderRadius: radius.md },
-  label: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.2 },
-  smallLabel: { fontSize: 15, lineHeight: 20, letterSpacing: -0.1 },
+  small: { minHeight: 36, paddingHorizontal: spacing[4] },
+  label: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.4, textAlign: 'center' },
+  smallLabel: { fontSize: 15, lineHeight: 20, letterSpacing: -0.2 },
 });

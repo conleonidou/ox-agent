@@ -10,7 +10,7 @@ export function Input({ style, ...props }: TextInputProps) {
       placeholderTextColor={theme.mutedForeground}
       selectionColor={theme.foreground}
       {...props}
-      style={[styles.input, { color: theme.foreground, borderColor: theme.input, backgroundColor: theme.background }, style]}
+      style={[styles.input, { color: theme.foreground, borderColor: theme.input, backgroundColor: theme.card }, style]}
     />
   );
 }
@@ -18,10 +18,11 @@ export function Input({ style, ...props }: TextInputProps) {
 const styles = StyleSheet.create({
   input: {
     minHeight: 44,
-    borderRadius: radius.md,
+    borderRadius: radius.xl,
+    borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[2],
+    paddingHorizontal: spacing[4],
+    paddingVertical: spacing[3],
     fontSize: 17,
     lineHeight: 22,
   },
