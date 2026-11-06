@@ -112,7 +112,7 @@ function NearLine({ merchantId }: { merchantId: string }) {
       accessibilityLabel={line}
       accessibilityHint={`Opens ${landmark.name}`}
       onPress={() => router.push({ pathname: '/key-place/[id]', params: { id: keyPlace.id, ...memoryParams } })}>
-      <Text variant="muted" style={styles.near}>
+      <Text variant="muted" style={styles.nearText}>
         {line}
       </Text>
       <Text variant="muted" style={styles.nearChevron} importantForAccessibility="no" accessibilityElementsHidden>
@@ -408,10 +408,12 @@ export default function RelationshipDetail() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[8] },
   sections: { gap: spacing[5], paddingBottom: spacing[3] },
-  title: { gap: spacing[1], alignItems: 'center' },
-  near: { textAlign: 'center' },
+  // The near line sits close under the header's own line; its 44 pt row overlaps the header's gap.
+  title: { gap: 0, alignItems: 'center' },
+  near: { textAlign: 'center', marginTop: spacing[1] },
+  nearText: { textAlign: 'center' },
   // A 44 pt row around the one line, centred under the name.
-  nearLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[1], paddingHorizontal: spacing[3] },
+  nearLink: { minHeight: 44, marginTop: -spacing[2], flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[1], paddingHorizontal: spacing[3] },
   nearChevron: { fontSize: 18, lineHeight: 20 },
   offerText: { flex: 1, gap: spacing[1] },
   rows: { gap: spacing[3] },

@@ -32,18 +32,26 @@ export function AnswerRow({ keyPlace, onAnswer, deferrable = true }: { keyPlace:
     else haptic.select();
     onAnswer(a);
   };
+  // Each capsule sits in an equal flex cell: Button's style applies inside its Pressable, so the cell
+  // is what takes the width.
   return (
     <View style={styles.row}>
-      <Button size="sm" variant="secondary" style={styles.answer} onPress={() => answer('YES')} accessibilityHint={`OX remembers ${name} as a place you spend time`}>
-        Yes
-      </Button>
-      <Button size="sm" variant="secondary" style={styles.answer} onPress={() => answer('NO')} accessibilityHint={`OX won’t ask about ${name} again`}>
-        No
-      </Button>
-      {deferrable ? (
-        <Button size="sm" variant="outline" style={styles.answer} onPress={() => answer('NOT_NOW')} accessibilityHint="OX asks again after your next purchase nearby">
-          Not now
+      <View style={styles.cell}>
+        <Button size="sm" variant="secondary" style={styles.answer} onPress={() => answer('YES')} accessibilityHint={`OX remembers ${name} as a place you spend time`}>
+          Yes
         </Button>
+      </View>
+      <View style={styles.cell}>
+        <Button size="sm" variant="secondary" style={styles.answer} onPress={() => answer('NO')} accessibilityHint={`OX won’t ask about ${name} again`}>
+          No
+        </Button>
+      </View>
+      {deferrable ? (
+        <View style={styles.cell}>
+          <Button size="sm" variant="outline" style={styles.answer} onPress={() => answer('NOT_NOW')} accessibilityHint="OX asks again after your next purchase nearby">
+            Not now
+          </Button>
+        </View>
       ) : null}
     </View>
   );
@@ -52,5 +60,6 @@ export function AnswerRow({ keyPlace, onAnswer, deferrable = true }: { keyPlace:
 const styles = StyleSheet.create({
   // 8 pt apart; each capsule is 36 pt tall with 4 pt of hit slop, a 44 pt target.
   row: { flexDirection: 'row', gap: spacing[2] },
-  answer: { flex: 1, paddingHorizontal: spacing[2] },
+  cell: { flex: 1 },
+  answer: { paddingHorizontal: spacing[2] },
 });
