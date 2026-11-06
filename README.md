@@ -1,6 +1,6 @@
 # OX Agent
 
-A private agent on your iPhone that learns your purchase routines and tells you when one changes. Your memory, the "Life Graph", is built and kept **only on the phone**. Every conclusion is reached by deterministic rules you can inspect. OX's on-device model answers your questions from those conclusions and reads the bank text messages you send it, and everything it returns is checked before it counts. Nothing about your purchases is sent anywhere. The one thing that leaves the phone is the position of a visit, sent to Apple Maps to name the shops nearby, and you can turn that off.
+A private agent on your iPhone that learns your purchase routines and tells you when one changes. Your memory, the "Life Graph", is built and kept **only on the phone**. Every conclusion is reached by deterministic rules you can inspect. OX's on-device model answers your questions from those conclusions and reads the bank text messages you send it, and everything it returns is checked before it counts. Nothing about your purchases is sent anywhere. Two things leave the phone, and you can turn each off: the position of a visit, sent to Apple Maps to name the shops nearby, and the map images iOS loads from Apple to draw the home map of your places.
 
 **[See the app, screen by screen](docs/app-guide.md)**, with screenshots from an iPhone.
 
@@ -27,7 +27,7 @@ The permanent guardrails are in [`AGENTS.md`](AGENTS.md). In short:
 - **Deterministic core:** `mobile/src/core` is pure TypeScript: no React, storage, platform or network imports, and time and IDs are injected. It covers merchant resolution, habit and negative-event engines, the agent composer and the Privacy Gate.
 - **The Privacy Gate denies by default.** Any outbound action needs a typed purpose, destination and payload class, and fresh, exact consent where required. No remote protocol is enabled.
 - **No networking, analytics or remote code.** Expo over-the-air updates are disabled. `scripts/check_mobile.py` rejects network APIs, telemetry SDKs, unpinned dependencies and any remote URL other than the reviewed iCloud shortcut link.
-- **One reviewed exception: shop lookup.** `mobile/modules/ox-places` is the only code allowed to import MapKit. It sends one visit position and a radius to Apple Maps, only after its own deterministic check (`mobile/src/core/privacy/place-lookup.ts`) allows it, and every decision is written to the local audit log without the position ([design](docs/place-lookup-design.md)).
+- **One reviewed exception: shop lookup.** `mobile/modules/ox-places` is the only code allowed to import MapKit. It sends one visit position and a radius to Apple Maps, only after its own deterministic check (`mobile/src/core/privacy/place-lookup.ts`) allows it, and every decision is written to the local audit log without the position ([design](docs/place-lookup-design.md)). The same module draws the home map, created only after the `MAP_DISPLAY` check allows it; only map tiles are fetched and the pins stay local ([design](docs/places-map-design.md)).
 - **Deletion propagates:** removing a purchase removes everything derived from it.
 
 ## Build and run

@@ -19,6 +19,9 @@ describe('visitsByPlace', () => {
     const coffee = visitsByPlace(visits, purchases, NOW).get('coffee');
     expect(coffee).toEqual({
       merchantId: 'coffee',
+      // The median of the two paid visits' positions.
+      latE4: LAT + 1,
+      lonE4: LON,
       visits: [
         { id: 'v3', arrival: NOW - 2 * DAY, departure: NOW - 2 * DAY + 20 * MIN, paid: false },
         { id: 'v2', arrival: NOW - 10 * DAY, departure: NOW - 10 * DAY + 20 * MIN, paid: true },

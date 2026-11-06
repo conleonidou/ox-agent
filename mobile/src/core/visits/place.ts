@@ -11,6 +11,9 @@ export type PlaceVisit = Readonly<{ id: string; arrival: number; departure: numb
 
 export type PlaceVisits = Readonly<{
   merchantId: string;
+  /** The place's anchor (section 7.3), in degrees × 10⁴; what the home map pins. */
+  latE4: number;
+  lonE4: number;
   /** Newest first. */
   visits: readonly PlaceVisit[];
   seen30d: number;
@@ -57,6 +60,8 @@ export function visitsByPlace(
     const recent = here.filter((v) => v.arrival >= since);
     result.set(anchor.merchantId, {
       merchantId: anchor.merchantId,
+      latE4: anchor.latE4,
+      lonE4: anchor.lonE4,
       visits: here,
       seen30d: recent.length,
       paid30d: recent.filter((v) => v.paid).length,

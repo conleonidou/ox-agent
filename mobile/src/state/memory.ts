@@ -1,7 +1,7 @@
 import { AgentConversation, AgentNotifications, composeBriefing, factPlaces, factsFor, MESSAGE_INSTRUCTIONS } from '@/core/agent';
 import { matchLead, type LeadMatch } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
-import { DeterministicPrivacyGate } from '@/core/privacy';
+import { DeterministicPrivacyGate, type MapDisplayDecision } from '@/core/privacy';
 import { validateMessagePurchase } from '@/core/transactions/message';
 import { describeWalletReason, validateWalletPurchase } from '@/core/transactions/wallet';
 import type { Clock } from '@/core/time';
@@ -10,6 +10,7 @@ import { openDeviceLifeGraph } from '@/data/expo-sqlite';
 import { LeadConsentRepository } from '@/data/leads';
 import { partnersFor } from '@/data/partners';
 import { PurchaseRecorder } from '@/data/purchases';
+import { MapDisplayCheck } from '@/data/map-display';
 import { PlaceLookupAudit, PlaceLookupRunner } from '@/data/place-lookup';
 import { VisitStore } from '@/data/visits';
 import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from '@/data/repositories';
@@ -163,6 +164,11 @@ export function lookupPlaces(): Promise<number> {
     (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   );
   return placeLookup.run();
+}
+
+/** Whether the home map may show `pins` places, audited (docs/places-map-design.md, section 4). */
+export function mapDisplay(pins: number): MapDisplayDecision {
+  return new MapDisplayCheck(store('personal'), systemClock, newId).decide({ personal: true, mapOn: OxPlaces.mapEnabled(), pins });
 }
 
 /** "Delete all visits": stops recording, empties the inbox and deletes every stored visit. */

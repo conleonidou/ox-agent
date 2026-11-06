@@ -3,13 +3,16 @@ import ExpoModulesCore
 import MapKit
 
 /**
- Shops near a visit (docs/place-lookup-design.md, sections 4.1–4.6). The only OX code allowed to use
- MapKit. It sends Apple Maps one position and a radius, nothing else, and only with an ALLOW decision
+ Shops near a visit (docs/place-lookup-design.md, sections 4.1–4.6), and the home map
+ (OxPlacesMapView, docs/places-map-design.md). The only OX code allowed to use MapKit. It sends Apple Maps one position and a radius, nothing else, and only with an ALLOW decision
  from the deterministic place-lookup check in JavaScript; it checks that decision and the request's
  bounds again here. Results are reduced to name, category and distance.
  */
 public class OxPlacesModule: Module {
   private static let offKey = "ox.places.off"
+  private static let mapOffKey = "ox.places.map.off"
+  /** The person's "Show the map" switch; on unless turned off (docs/places-map-design.md, section 5). */
+  static var mapEnabled: Bool { !UserDefaults.standard.bool(forKey: mapOffKey) }
   private static let maxResults = 5
   private static let maxName = 120
   /** Fixed in code; never configurable and never chosen by a model (section 4.3). */
@@ -30,6 +33,29 @@ public class OxPlacesModule: Module {
         UserDefaults.standard.removeObject(forKey: Self.offKey)
       } else {
         UserDefaults.standard.set(true, forKey: Self.offKey)
+      }
+    }
+
+    Function("mapEnabled") { () -> Bool in
+      Self.mapEnabled
+    }
+
+    Function("setMapEnabled") { (on: Bool) in
+      if on {
+        UserDefaults.standard.removeObject(forKey: Self.mapOffKey)
+      } else {
+        UserDefaults.standard.set(true, forKey: Self.mapOffKey)
+      }
+    }
+
+    /** The home map; it draws nothing and fetches nothing without an ALLOW decision. */
+    View(OxPlacesMapView.self) {
+      Events("onPinPress")
+      Prop("decision") { (view: OxPlacesMapView, decision: [String: String]) in
+        view.setDecision(decision)
+      }
+      Prop("pins") { (view: OxPlacesMapView, pins: [MapPin]) in
+        view.setPins(pins)
       }
     }
 

@@ -20,7 +20,7 @@ The second is the first time OX sends anything about the person off the iPhone a
 - **Full precision doesn't make iOS's estimate better.** A `CLVisit` comes with `horizontalAccuracy`, usually 20 to 100 m and more indoors. The stored digits become exact; the person's real position is still only known within that radius. OX keeps showing and using the accuracy.
 - **A lookup returns candidates, not an answer.** In a mall or on a high street, ten shops can lie within the accuracy radius. Apple Maps tells OX which shops are near, and how far each is from the reported position. It cannot say which one the person was in.
 - **The Apple Pay purchase settles it.** A purchase made during the visit names the shop. When the purchase's place name matches one of the candidates, OX knows the shop at that position (section 5). Without a matching purchase, the visit shows "Near: …" with the closest candidates.
-- **No map is needed.** Map tiles would be a second network use with nothing to add to a list of names. Not proposed.
+- **No map is needed.** Map tiles would be a second network use with nothing to add to a list of names. Not proposed. (Later replaced for the home screen by `docs/places-map-design.md`.)
 
 ## 3. Full precision (replaces D3)
 
@@ -121,7 +121,7 @@ A **Name nearby shops** setting, on by default (P3), sits under it, shown as On 
 | P2 | Send one visit position at a time to Apple Maps to find nearby shops (sections 4.1–4.6) | Yes, with the limits, the separate check and the audit row |
 | P3 | Look up every new visit automatically, rather than only when you tap a visit | Automatic, with **Name nearby shops** to turn it off; tap-only sends less but you'd have to ask each time |
 | P4 | Name a visit's shop only when an Apple Pay purchase confirms it; otherwise "Near: …" | Yes; it keeps uncertainty (guardrail 7) |
-| P5 | No map display | Yes; a list of names is enough and maps would be another network use |
+| P5 | No map display | Yes; a list of names is enough and maps would be another network use. **Replaced** on 6 November 2026 by `docs/places-map-design.md` (G1): home shows an Apple map of anchored places |
 | P6 | Record P1–P5 in AGENTS.md guardrails 1 and 5 as an owner decision, and mark D3 replaced in `docs/visits-design.md` | Yes |
 
 ## 10. Phases

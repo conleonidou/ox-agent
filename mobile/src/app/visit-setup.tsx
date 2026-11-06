@@ -76,9 +76,10 @@ const COPY: Record<Step, { title: string; body: string }> = {
 
 export default function VisitSetup() {
   const theme = useTheme();
-  const { visitCount, recentVisits, deleteVisit, deleteAllVisits, setPlaceLookup, reload } = useLifeGraph();
+  const { visitCount, recentVisits, deleteVisit, deleteAllVisits, setPlaceLookup, setMap, reload } = useLifeGraph();
   // Read on every render: the life graph reloads after the switch changes.
   const naming = OxPlaces.enabled();
+  const mapOn = OxPlaces.mapEnabled();
   const [status, setStatus] = useState<VisitStatus>(() => OxLocation.status());
   // Set by a tap on Turn on or Allow Always: recording starts as soon as iOS reports Always and
   // Precise Location, whenever that is (after a prompt, or back from Settings).
@@ -206,6 +207,29 @@ export default function VisitSetup() {
             }}
             accessibilityHint={naming ? 'Stops sending visit positions to Apple Maps' : 'Sends each new visit position to Apple Maps to name nearby shops'}>
             {naming ? 'Stop naming shops' : 'Name nearby shops'}
+          </Button>
+        </CardFooter>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Map</CardTitle>
+          <CardDescription>{`Show the map · ${mapOn ? 'On' : 'Off'}`}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <CardDescription>
+            Home shows your places on an Apple map once OX knows where they are. To draw the map, iOS loads map images from Apple for the area on screen, so Apple can see roughly which area you’re looking at. Your places are pinned on this iPhone; their names and visits are never sent.
+          </CardDescription>
+        </CardContent>
+        <CardFooter>
+          <Button
+            variant="outline"
+            onPress={() => {
+              haptic.commit();
+              setMap(!mapOn);
+            }}
+            accessibilityHint={mapOn ? 'Shows your places as a list, with no map loaded from Apple' : 'Shows your places on an Apple map on home'}>
+            {mapOn ? 'Hide the map' : 'Show the map'}
           </Button>
         </CardFooter>
       </Card>
