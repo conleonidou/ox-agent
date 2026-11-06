@@ -4,10 +4,10 @@ import { Text } from './text';
 import { radius, useTheme } from './theme';
 
 /**
- * A letter tile: "OX" marks OX itself, a place gets its first letter. Decorative, hidden from
- * VoiceOver because the name always appears beside it. `inverted` for use on a Hero.
+ * A row's leading glyph, a letter in a circle: a place gets its first letter on grey, and "OX" marks
+ * OX itself, filled. Decorative, hidden from VoiceOver because the name always appears beside it.
  */
-export function Monogram({ label, size = 40, inverted = false }: { label: string; size?: number; inverted?: boolean }) {
+export function Monogram({ label, size = 40, filled = false }: { label: string; size?: number; filled?: boolean }) {
   const theme = useTheme();
   return (
     <View
@@ -15,19 +15,14 @@ export function Monogram({ label, size = 40, inverted = false }: { label: string
       importantForAccessibility="no-hide-descendants"
       style={[
         styles.tile,
-        {
-          width: size,
-          height: size,
-          borderRadius: size >= 48 ? radius.xl : radius.lg,
-          backgroundColor: inverted ? theme.primaryForeground : theme.primary,
-        },
+        { width: size, height: size, backgroundColor: filled ? theme.primary : theme.muted },
       ]}>
       <Text
         style={{
-          color: inverted ? theme.primary : theme.primaryForeground,
+          color: filled ? theme.primaryForeground : theme.foreground,
           fontSize: size * (label.length > 1 ? 0.36 : 0.44),
           lineHeight: size * 0.5,
-          fontWeight: '800',
+          fontWeight: '700',
           letterSpacing: label.length > 1 ? -0.4 : 0,
         }}>
         {label}
@@ -40,5 +35,5 @@ export function Monogram({ label, size = 40, inverted = false }: { label: string
 export const initial = (name: string) => (name.match(/[\p{L}\p{N}]/u)?.[0] ?? '·').toUpperCase();
 
 const styles = StyleSheet.create({
-  tile: { alignItems: 'center', justifyContent: 'center' },
+  tile: { alignItems: 'center', justifyContent: 'center', borderRadius: radius.full },
 });

@@ -2,6 +2,8 @@
 
 What each screen does and where it gets its information, as of `main` after PR #43 (2 November 2026). The screenshots were taken on an iPhone 16 Pro running the Release build. Home and Chat show the owner's own memory; the place detail and subscription screens use the fictional Coffee Lab example.
 
+**How it looks.** The app follows the iPhone's own grouped style, in black, white and greys only: a light grey page (black in Dark Mode) with white content cards (raised greys in Dark Mode) with large rounded corners. Top-level screens have a large title that shrinks as you scroll. Navigation buttons are round glass buttons in the bar at the top; each sheet closes with the **✕** at its top left, or by swiping it down. The main action on a screen is a solid black capsule (white in Dark Mode), other actions are grey capsules, and anything that opens something else ends in a chevron (›). The screenshots below predate this look.
+
 OX learns your purchase routines from Apple Pay, and optionally from your bank's text messages and the places you visit. Every conclusion comes from fixed rules over records kept on the iPhone. OX's on-device language model only puts those conclusions into words, and everything it writes is checked before it is shown.
 
 ## Home
@@ -21,14 +23,16 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
     - **Not mine** deletes its purchases;
     - **slide the row left, then tap Dismiss** for a purchase that is yours but not a place to follow, such as a vending machine. The purchase is kept, and OX asks again only after your next purchase there.
   - Tap a place to open its detail page.
-- **Ask OX about a place** opens the chat.
-- **Privacy** opens the Privacy Center.
+- **Before any place appears,** home says "No places yet" and offers **Explore a fictional example**.
+- **At the end of home,** rows open Apple Pay recording, Visit recording and the fictional example.
+- **Ask OX about a place**, the glass bar floating at the bottom, opens the chat.
+- **The hand button** at the top right opens the Privacy Center.
 
 ## A place
 
 <img src="screenshots/app/place.png" width="300" alt="Place detail for the fictional Coffee Lab: usual gap, days since the last purchase, confidence and why OX thinks so">
 
-- **The header** gives the conclusion in plain words ("Looks like you stopped going"), the usual gap between purchases, days since the last one, and how confident OX is.
+- **The header** shows the place's letter in a ring, its kind (such as "Regular customer"), its name and the conclusion in plain words ("Looks like you stopped going"), then a card with the usual gap between purchases, days since the last one, and how confident OX is.
 - **Why OX thinks so** gives the deterministic reasoning: how many observations support it, the learned interval and the threshold that was crossed. It always adds that a missing record doesn't prove you made no purchase.
 - **Show details** lists the purchases behind the conclusion. Removing one recalculates everything derived from it, including any of OX's messages that relied on it.
 - **Visits** appears once OX knows where the place is: after two Apple Pay purchases there were made during visits close together. It says how often you were seen there in the last 30 days and how many times you paid, then lists the last 10 visits, each "Paid with Apple Pay" or "No purchase recorded". **Not me** deletes a visit, and the counts follow. Visits never change the routine.
@@ -43,7 +47,8 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 - **Places still being learned:** OX answers about them in its own words too, from what it has so far ("still learning, 2 purchases recorded so far"). It may not say how often you go there or call it a routine until the fixed rules have learned one.
 - **How it's checked:** every number and place name must appear in those facts, links and addresses are refused, and a reply that claims a routine for a place still being learned is refused. If a reply fails, OX uses its standard answer, such as "I don't have enough reliable evidence about this place yet." Without the model, OX always answers with fixed sentences.
 - **Answers are deleted with their evidence:** each answer is tied to the purchases it relied on.
-- **Suggestions above the field** fill in a question about one of your places.
+- **Suggestions above the field** send a question about one of your places.
+- **The ↑ button** beside the field sends your message.
 
 ## Apple Pay recording
 

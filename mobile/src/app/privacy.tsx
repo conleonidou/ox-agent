@@ -6,7 +6,7 @@ import { modelAvailability, type ModelAvailability } from '@/platform/model';
 import { OxPlaces } from '@/platform/places';
 import { OxLocation } from '@/platform/visits';
 import { useLifeGraph } from '@/state/life-graph';
-import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Hero, Monogram, Text, spacing, useTheme } from '@/ui';
+import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, DetailHeader, Text, spacing, useTheme } from '@/ui';
 
 /** States only what is true of this build. Update it in the same change as any behaviour it describes. */
 const SECTIONS: readonly { title: string; body: string }[] = [
@@ -88,11 +88,11 @@ function OxNotifications() {
       </CardContent>
       <CardFooter>
         {denied && !notifications.enabled ? (
-          <Button variant="outline" onPress={() => void Linking.openSettings()}>
+          <Button variant="secondary" onPress={() => void Linking.openSettings()}>
             Allow notifications in Settings
           </Button>
         ) : (
-          <Button variant={notifications.enabled ? 'outline' : 'default'} disabled={busy} onPress={() => void toggle()}>
+          <Button variant={notifications.enabled ? 'secondary' : 'default'} disabled={busy} onPress={() => void toggle()}>
             {notifications.enabled ? 'Turn off notifications' : 'Turn on notifications'}
           </Button>
         )}
@@ -118,7 +118,7 @@ function Visits() {
         </CardDescription>
       </CardContent>
       <CardFooter>
-        <Button variant="outline" onPress={() => router.push('/visit-setup')}>
+        <Button variant="secondary" onPress={() => router.push('/visit-setup')}>
           Visit recording
         </Button>
       </CardFooter>
@@ -133,15 +133,9 @@ export default function PrivacyCenter() {
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.content}>
-      <Hero>
-        <Monogram label="OX" size={44} inverted />
-        <Text variant="title" inverted accessibilityRole="header">
-          Your memory stays on this iPhone
-        </Text>
-        <Text variant="muted" inverted>
-          How OX handles your information in this version.
-        </Text>
-      </Hero>
+      <DetailHeader glyph="OX" title="Your memory stays on this iPhone">
+        How OX handles your information in this version.
+      </DetailHeader>
       <OxIntelligence />
       <OxNotifications />
       <Visits />
@@ -161,5 +155,5 @@ export default function PrivacyCenter() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing[5], gap: spacing[4] },
+  content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[8], gap: spacing[4] },
 });

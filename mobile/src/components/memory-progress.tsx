@@ -102,7 +102,7 @@ export function NewPlacesCard() {
                   </Button>
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onPress={() => confirmDismiss(place.normalizedName, place.displayName, place.purchases)}
                     accessibilityHint="Asks before deleting these purchases">
                     Not mine
@@ -143,7 +143,7 @@ export function UnreadPurchasesCard() {
               <ItemActions>
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   onPress={() => {
                     haptic.remove();
                     forgetUnread(p.id);
@@ -157,7 +157,7 @@ export function UnreadPurchasesCard() {
         ))}
       </CardContent>
       <CardFooter>
-        <Button size="sm" variant="outline" onPress={() => router.push('/wallet-setup')}>
+        <Button size="sm" variant="secondary" onPress={() => router.push('/wallet-setup')}>
           Apple Pay recording
         </Button>
       </CardFooter>
@@ -204,7 +204,7 @@ export function LearningCard() {
         </CardContent>
       ) : null}
       <CardFooter style={styles.footer}>
-        <Button size="sm" variant="outline" onPress={() => router.push('/wallet-setup')}>
+        <Button size="sm" variant="secondary" onPress={() => router.push('/wallet-setup')}>
           Apple Pay recording
         </Button>
         <Text variant="muted">Recording started when you set it up; earlier purchases can’t be read on iPhone.</Text>

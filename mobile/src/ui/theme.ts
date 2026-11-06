@@ -1,3 +1,4 @@
+import { createContext, createElement, useContext, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 
 /**
@@ -28,51 +29,89 @@ export type ColorTokens = {
   ring: string;
 };
 
+/**
+ * Grouped surfaces, as iOS Settings and Health use them (HIG Color, iOS: grouped background colors
+ * for grouped content): the page is a light grey, content sits on white cards. Pure greys stand in
+ * for systemGroupedBackground (242,242,247) and its dark counterparts, which are slightly blue.
+ */
 export const light: ColorTokens = {
-  background: '#FFFFFF',
+  background: '#F2F2F2',
   foreground: '#0A0A0A',
   card: '#FFFFFF',
   cardForeground: '#0A0A0A',
-  primary: '#171717',
-  primaryForeground: '#FAFAFA',
+  primary: '#0A0A0A',
+  primaryForeground: '#FFFFFF',
   primaryMuted: '#A3A3A3',
-  secondary: '#F5F5F5',
-  secondaryForeground: '#171717',
-  muted: '#F5F5F5',
-  mutedForeground: '#737373',
-  accent: '#F5F5F5',
-  accentForeground: '#171717',
+  secondary: '#E8E8E8',
+  secondaryForeground: '#0A0A0A',
+  muted: '#F2F2F2',
+  mutedForeground: '#6E6E6E',
+  accent: '#F2F2F2',
+  accentForeground: '#0A0A0A',
   destructive: '#0A0A0A',
-  border: '#E5E5E5',
-  input: '#E5E5E5',
+  border: '#E0E0E0',
+  input: '#D6D6D6',
   ring: '#A3A3A3',
 };
 
+/** Dark Mode's base set: a black page with raised grey cards (HIG Dark Mode, iOS: base and elevated). */
 export const dark: ColorTokens = {
-  background: '#0A0A0A',
+  background: '#000000',
   foreground: '#FAFAFA',
-  card: '#171717',
+  card: '#1C1C1C',
   cardForeground: '#FAFAFA',
-  primary: '#E5E5E5',
-  primaryForeground: '#171717',
-  primaryMuted: '#525252',
-  secondary: '#262626',
+  primary: '#F2F2F2',
+  primaryForeground: '#0A0A0A',
+  primaryMuted: '#636363',
+  secondary: '#2C2C2C',
   secondaryForeground: '#FAFAFA',
-  muted: '#262626',
-  mutedForeground: '#A3A3A3',
-  accent: '#262626',
+  muted: '#2C2C2C',
+  mutedForeground: '#9E9E9E',
+  accent: '#2C2C2C',
   accentForeground: '#FAFAFA',
   destructive: '#FAFAFA',
-  border: '#2E2E2E',
-  input: '#383838',
-  ring: '#737373',
+  border: '#333333',
+  input: '#3A3A3A',
+  ring: '#6E6E6E',
 };
 
-/** shadcn radius scale (base 0.625rem = 10pt). */
-export const radius = { sm: 6, md: 8, lg: 10, xl: 14, '2xl': 20 } as const;
+/**
+ * Dark Mode's elevated set, for sheets: iOS brightens the background of a foreground interface so it
+ * advances over the dimmer base (HIG Dark Mode, iOS). Light sheets use the base set unchanged.
+ */
+export const darkElevated: Partial<ColorTokens> = {
+  background: '#1C1C1C',
+  card: '#2C2C2C',
+  muted: '#3A3A3A',
+  secondary: '#3A3A3A',
+  accent: '#3A3A3A',
+  border: '#3F3F3F',
+};
+
+/**
+ * shadcn radius scale (base 0.625rem = 10pt), plus `card` for the large continuous corners of grouped
+ * cards and `full` for capsules and circles.
+ */
+export const radius = { sm: 6, md: 8, lg: 10, xl: 14, '2xl': 20, card: 26, full: 999 } as const;
 
 export const spacing = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32 } as const;
 
+/** Inside a sheet, surfaces use the elevated set. Set once by the sheet's screen (see `Elevated`). */
+export const ElevationContext = createContext(false);
+
+/** Wraps a sheet's content so its cards and page take the elevated colours in Dark Mode. */
+export function Elevated({ children }: { children: ReactNode }) {
+  return createElement(ElevationContext.Provider, { value: true }, children);
+}
+
+/** The colour tokens for the current appearance, read in a sheet or on a base screen. */
+export function themeFor(scheme: 'light' | 'dark', elevated: boolean): ColorTokens {
+  if (scheme === 'light') return light;
+  return elevated ? DARK_ELEVATED : dark;
+}
+const DARK_ELEVATED: ColorTokens = { ...dark, ...darkElevated };
+
 export function useTheme(): ColorTokens {
-  return useColorScheme() === 'dark' ? dark : light;
+  const elevated = useContext(ElevationContext);
+  return themeFor(useColorScheme() === 'dark' ? 'dark' : 'light', elevated);
 }

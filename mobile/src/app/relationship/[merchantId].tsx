@@ -28,23 +28,27 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  DetailHeader,
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
+  EmptyMedia,
   EmptyTitle,
-  Hero,
+  Footnote,
   Item,
   ItemActions,
   ItemContent,
   ItemDescription,
   ItemTitle,
-  Monogram,
+  SectionHeader,
   Separator,
   Stat,
   StatRow,
   Text,
   initial,
   haptic,
+  radius,
   spacing,
   useTheme,
 } from '@/ui';
@@ -121,7 +125,7 @@ function Visits({ merchantId }: { merchantId: string }) {
                 <ItemDescription>{v.paid ? 'Paid with Apple Pay' : 'No purchase recorded'}</ItemDescription>
               </ItemContent>
               <ItemActions>
-                <Button size="sm" variant="outline" onPress={() => confirmNotMe(v.id)} accessibilityLabel={`Not me: visit on ${visitWhen(v.arrival)}`}>
+                <Button size="sm" variant="secondary" onPress={() => confirmNotMe(v.id)} accessibilityLabel={`Not me: visit on ${visitWhen(v.arrival)}`}>
                   Not me
                 </Button>
               </ItemActions>
@@ -130,7 +134,7 @@ function Visits({ merchantId }: { merchantId: string }) {
         ))}
       </CardContent>
       <CardFooter>
-        <Button size="sm" variant="outline" onPress={() => router.push('/visit-setup')}>
+        <Button size="sm" variant="secondary" onPress={() => router.push('/visit-setup')}>
           Visit recording
         </Button>
       </CardFooter>
@@ -158,29 +162,19 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
   const since = Math.max(0, Math.floor((r.updatedAtMillis - r.lastSeenAtMillis) / DAY));
   return (
     <View style={styles.sections}>
-      <Hero>
-        <View style={styles.who}>
-          <Monogram label={initial(entry.merchant.displayName)} size={52} inverted />
-          <View style={styles.grow}>
-            {sample ? (
-              <Text variant="eyebrow" inverted>
-                Fictional example
-              </Text>
-            ) : null}
-            <Text variant="title" inverted accessibilityRole="header">
-              {entry.merchant.displayName}
-            </Text>
-          </View>
-        </View>
-        <Text variant="lead" inverted>
-          {stateSentence(r.state)}
-        </Text>
-        <StatRow>
-          <Stat inverted value={interval === null ? '—' : formatInterval(interval)} label="Usual gap" />
-          <Stat inverted value={since === 0 ? 'Today' : since === 1 ? '1 day' : `${since} days`} label="Since last" />
-          <Stat inverted value={formatConfidence(r.confidence)} label="Confident" />
-        </StatRow>
-      </Hero>
+      <DetailHeader glyph={initial(entry.merchant.displayName)} caption={sample ? 'Fictional example' : typeLabel(r.relationshipType)} title={entry.merchant.displayName}>
+        {stateSentence(r.state)}
+      </DetailHeader>
+
+      <Card>
+        <CardContent>
+          <StatRow>
+            <Stat value={interval === null ? '—' : formatInterval(interval)} label="Usual gap" />
+            <Stat value={since === 0 ? 'Today' : since === 1 ? '1 day' : `${since} days`} label="Since last" />
+            <Stat value={formatConfidence(r.confidence)} label="Confident" />
+          </StatRow>
+        </CardContent>
+      </Card>
 
       {offer !== null ? (
         <Card>
@@ -190,8 +184,7 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
           </CardHeader>
           <CardFooter>
             <Button
-              style={styles.grow}
-              variant={subscribed ? 'outline' : 'default'}
+              variant={subscribed ? 'secondary' : 'default'}
               onPress={() => router.push({ pathname: '/lead/[merchantId]', params: { merchantId: entry.merchant.id, ...memoryParams } })}>
               {subscribed ? 'Review subscription' : 'Subscribe'}
             </Button>
@@ -206,7 +199,7 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
         <CardContent>
           <Text>{explanation(explainable)}</Text>
           {negative !== null ? <Text>{`A purchase expected around ${formatDate(negative.expectedAtMillis)} was not observed.`}</Text> : null}
-          <Text variant="muted">A missing record doesn’t prove you made no purchase.</Text>
+          <Footnote>A missing record doesn’t prove you made no purchase.</Footnote>
           {details ? (
             <View style={styles.details}>
               <Text variant="muted">{`${typeLabel(r.relationshipType)} · ${stateLabel(r.state)} · evaluated ${formatDate(r.updatedAtMillis)}`}</Text>
@@ -221,7 +214,7 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
           ) : null}
         </CardContent>
         <CardFooter>
-          <Button size="sm" variant="outline" onPress={() => setDetails((d) => !d)} accessibilityState={{ expanded: details }}>
+          <Button size="sm" variant="secondary" onPress={() => setDetails((d) => !d)} accessibilityState={{ expanded: details }}>
             {details ? 'Hide details' : 'Show details'}
           </Button>
         </CardFooter>
@@ -230,17 +223,14 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
       <ApproximateLocation merchantId={entry.merchant.id} />
       <Visits merchantId={entry.merchant.id} />
 
-      <View style={styles.intro}>
-        <Text variant="title" accessibilityRole="header">
-          Purchases
-        </Text>
-        <Text variant="muted">Remove any that isn’t yours and OX recalculates.</Text>
-      </View>
+      <SectionHeader title="Purchases" description="Remove any that isn’t yours and OX recalculates." />
     </View>
   );
 }
 
-function Evidence({ entry, event }: { entry: IntelligenceEntry; event: MerchantEvent }) {
+/** The purchases form one grouped list: the first row rounds the top, the last the bottom. */
+function Evidence({ entry, event, first, last }: { entry: IntelligenceEntry; event: MerchantEvent; first: boolean; last: boolean }) {
+  const theme = useTheme();
   const { deletePurchase } = useLifeGraph();
   const sources = entry.observations.filter((o) => event.observationIds.includes(o.candidate.id));
   const confirmRemoval = (observationId: string) =>
@@ -259,29 +249,33 @@ function Evidence({ entry, event }: { entry: IntelligenceEntry; event: MerchantE
       ],
     );
   return (
-    <View>
-      {sources.map(({ candidate }) => (
-        <View key={candidate.id} style={styles.purchase}>
-          <View style={styles.offerText}>
-            <Text variant="heading">{formatAmount(event.amountMinor, event.currency)}</Text>
-            <Text variant="muted">{`${formatDate(event.occurredAtMillis)} · ${candidate.source === 'WALLET_SHORTCUT' ? 'Apple Pay' : candidate.source.toLowerCase().replace(/_/g, ' ')}`}</Text>
+    <View style={[styles.group, { backgroundColor: theme.card }, first && styles.groupFirst, last && styles.groupLast]}>
+      {!first ? <Separator /> : null}
+      {sources.map(({ candidate }, i) => (
+        <View key={candidate.id}>
+          {i > 0 ? <Separator /> : null}
+          <View style={styles.purchase}>
+            <View style={styles.offerText}>
+              <Text variant="heading">{formatAmount(event.amountMinor, event.currency)}</Text>
+              <Text variant="muted">{`${formatDate(event.occurredAtMillis)} · ${candidate.source === 'WALLET_SHORTCUT' ? 'Apple Pay' : candidate.source.toLowerCase().replace(/_/g, ' ')}`}</Text>
+            </View>
+            <Button
+              size="sm"
+              variant="secondary"
+              onPress={() => confirmRemoval(candidate.id)}
+              accessibilityLabel={`Not my purchase: ${formatAmount(event.amountMinor, event.currency)} on ${formatDate(event.occurredAtMillis)}`}>
+              Not mine
+            </Button>
           </View>
-          <Button
-            size="sm"
-            variant="outline"
-            onPress={() => confirmRemoval(candidate.id)}
-            accessibilityLabel={`Not my purchase: ${formatAmount(event.amountMinor, event.currency)} on ${formatDate(event.occurredAtMillis)}`}>
-            Not mine
-          </Button>
         </View>
       ))}
-      <Separator />
     </View>
   );
 }
 
 export default function RelationshipDetail() {
   const theme = useTheme();
+  const router = useRouter();
   const { merchantId } = useLocalSearchParams<{ merchantId: string }>();
   const { entries, mode, error } = useLifeGraph();
   const entry = entries.find((e) => e.merchant.id === merchantId);
@@ -291,11 +285,17 @@ export default function RelationshipDetail() {
       <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: theme.background }} contentContainerStyle={styles.content}>
         <Empty>
           <EmptyHeader>
+            <EmptyMedia label="OX" />
             <EmptyTitle>This routine is no longer in your memory</EmptyTitle>
             <EmptyDescription>
               {error ?? 'Its supporting purchases may have been removed. Go back to see what OX knows now.'}
             </EmptyDescription>
           </EmptyHeader>
+          <EmptyContent>
+            <Button variant="secondary" onPress={() => router.back()}>
+              Go back
+            </Button>
+          </EmptyContent>
         </Empty>
       </ScrollView>
     );
@@ -314,18 +314,18 @@ export default function RelationshipDetail() {
       data={events}
       keyExtractor={(event) => event.id}
       ListHeaderComponent={<Summary entry={entry} sample={mode === 'sample'} />}
-      renderItem={({ item }) => <Evidence entry={entry} event={item} />}
+      renderItem={({ item, index }) => <Evidence entry={entry} event={item} first={index === 0} last={index === events.length - 1} />}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing[5] },
-  sections: { gap: spacing[6], paddingBottom: spacing[2] },
-  intro: { gap: spacing[1] },
-  who: { flexDirection: 'row', alignItems: 'center', gap: spacing[4] },
-  grow: { flex: 1 },
+  content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[8] },
+  sections: { gap: spacing[5], paddingBottom: spacing[3] },
   offerText: { flex: 1, gap: spacing[1] },
   details: { gap: spacing[1] },
   purchase: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[3] },
+  group: { paddingHorizontal: spacing[5] },
+  groupFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, borderCurve: 'continuous', paddingTop: spacing[2] },
+  groupLast: { borderBottomLeftRadius: radius.card, borderBottomRightRadius: radius.card, borderCurve: 'continuous', paddingBottom: spacing[2] },
 });

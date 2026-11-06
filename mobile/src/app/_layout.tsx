@@ -1,32 +1,53 @@
-import { Stack, useRouter } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { router, Stack } from 'expo-router';
+import { StyleSheet, useColorScheme } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { LifeGraphProvider } from '@/state/life-graph';
-import { PressableScale, Text, useTheme } from '@/ui';
+import { themeFor, useTheme } from '@/ui';
 
 /** Deep links into a sheet or a place still open over home. */
 export const unstable_settings = { anchor: 'index' };
 
 /**
- * Navigation chrome lives in the native header: wayfinding without taking content space. iOS draws
- * the header button's glass capsule itself, so the label adds no stroke of its own.
+ * Navigation chrome lives in the native header, so iOS draws its buttons as Liquid Glass circles
+ * with SF Symbols and the bar's scroll-edge effect (HIG Toolbars: prefer system symbols without
+ * borders; HIG Layout: prefer scroll-edge effects to solid backgrounds beneath controls).
  */
-function PrivacyButton() {
-  const router = useRouter();
-  return (
-    <PressableScale onPress={() => router.push('/privacy')} accessibilityRole="button" accessibilityLabel="Privacy Center" hitSlop={8}>
-      <Text variant="heading" style={styles.headerAction}>
-        Privacy
-      </Text>
-    </PressableScale>
-  );
-}
+const privacyItems = () => [
+  {
+    type: 'button' as const,
+    label: 'Privacy',
+    icon: { type: 'sfSymbol' as const, name: 'hand.raised' as const },
+    accessibilityLabel: 'Privacy Center',
+    onPress: () => router.push('/privacy'),
+  },
+];
+
+/** A sheet's dismissal, on the leading edge as a Close symbol (HIG Sheets, Modality). */
+const closeItems = () => [
+  {
+    type: 'button' as const,
+    label: 'Close',
+    icon: { type: 'sfSymbol' as const, name: 'xmark' as const },
+    accessibilityLabel: 'Close',
+    onPress: () => router.back(),
+  },
+];
 
 export default function RootLayout() {
   const theme = useTheme();
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  // A sheet's page takes Dark Mode's elevated background, so it advances over home (HIG Dark Mode).
+  const sheet = {
+    headerLargeTitle: false,
+    presentation: 'formSheet' as const,
+    sheetGrabberVisible: true,
+    sheetCornerRadius: 28,
+    contentStyle: { backgroundColor: themeFor(scheme, true).background },
+    unstable_headerLeftItems: closeItems,
+  };
   return (
     <GestureHandlerRootView style={styles.root}>
       <KeyboardProvider>
@@ -35,12 +56,13 @@ export default function RootLayout() {
           <Stack
             screenOptions={{
               headerLargeTitle: true,
+              headerTransparent: true,
               headerShadowVisible: false,
               headerLargeTitleShadowVisible: false,
               headerTintColor: theme.foreground,
               contentStyle: { backgroundColor: theme.background },
             }}>
-            <Stack.Screen name="index" options={{ title: 'OX', headerRight: PrivacyButton }} />
+            <Stack.Screen name="index" options={{ title: 'OX', unstable_headerRightItems: privacyItems }} />
             <Stack.Screen name="example" options={{ title: 'Fictional example', headerBackTitle: 'Home' }} />
             <Stack.Screen
               name="relationship/[merchantId]"
@@ -53,51 +75,11 @@ export default function RootLayout() {
             />
             <Stack.Screen name="privacy" options={{ title: 'Privacy', headerBackTitle: 'Home' }} />
             <Stack.Screen name="model-check" options={{ title: 'Model check', headerBackTitle: 'Home' }} />
-            <Stack.Screen
-              name="wallet-setup"
-              options={{
-                title: 'Apple Pay recording',
-                headerLargeTitle: false,
-                presentation: 'formSheet',
-                sheetAllowedDetents: [0.6, 1],
-                sheetGrabberVisible: true,
-                sheetCornerRadius: 24,
-              }}
-            />
-            <Stack.Screen
-              name="visit-setup"
-              options={{
-                title: 'Visit recording',
-                headerLargeTitle: false,
-                presentation: 'formSheet',
-                sheetAllowedDetents: [0.6, 1],
-                sheetGrabberVisible: true,
-                sheetCornerRadius: 24,
-              }}
-            />
-            <Stack.Screen
-              name="lead/[merchantId]"
-              options={{
-                title: 'Subscribe',
-                headerLargeTitle: false,
-                presentation: 'formSheet',
-                sheetAllowedDetents: [1],
-                sheetGrabberVisible: true,
-                sheetCornerRadius: 24,
-              }}
-            />
+            <Stack.Screen name="wallet-setup" options={{ ...sheet, title: 'Apple Pay recording', sheetAllowedDetents: [0.6, 1] }} />
+            <Stack.Screen name="visit-setup" options={{ ...sheet, title: 'Visit recording', sheetAllowedDetents: [0.6, 1] }} />
+            <Stack.Screen name="lead/[merchantId]" options={{ ...sheet, title: 'Subscribe', sheetAllowedDetents: [1] }} />
             {/* Asking OX unfolds from the bottom over home rather than moving to another screen. */}
-            <Stack.Screen
-              name="chat"
-              options={{
-                title: 'OX',
-                headerLargeTitle: false,
-                presentation: 'formSheet',
-                sheetAllowedDetents: [1],
-                sheetGrabberVisible: true,
-                sheetCornerRadius: 24,
-              }}
-            />
+            <Stack.Screen name="chat" options={{ ...sheet, title: 'OX', sheetAllowedDetents: [1] }} />
           </Stack>
         </LifeGraphProvider>
       </KeyboardProvider>
@@ -107,5 +89,4 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  headerAction: { paddingHorizontal: 8 },
 });

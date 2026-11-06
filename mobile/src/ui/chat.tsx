@@ -36,14 +36,15 @@ export function Bubble({
   ...props
 }: ViewProps & { variant?: BubbleVariant; align?: Align }) {
   const theme = useTheme();
-  const background = variant === 'default' ? theme.primary : variant === 'muted' ? theme.muted : theme.background;
+  // OX's own bubbles are cards on the page; yours are the one filled shape in the conversation.
+  const background = variant === 'default' ? theme.primary : variant === 'muted' ? theme.muted : theme.card;
   return (
     <View
       {...props}
       style={[
         styles.bubble,
         align === 'end' ? styles.bubbleEnd : styles.bubbleStart,
-        { backgroundColor: background, borderColor: variant === 'outline' ? theme.border : background },
+        { backgroundColor: background },
         style,
       ]}
     />
@@ -77,8 +78,8 @@ const styles = StyleSheet.create({
   content: { gap: spacing[1], flexShrink: 1 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
   bubble: {
-    borderRadius: radius.xl,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius['2xl'],
+    borderCurve: 'continuous',
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],
     gap: spacing[2],

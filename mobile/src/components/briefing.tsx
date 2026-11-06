@@ -36,21 +36,15 @@ export function Briefing() {
   return (
     <Hero>
       <View style={styles.who}>
-        <Monogram label="OX" size={36} inverted />
-        {nudge !== undefined ? (
-          <Text variant="eyebrow" inverted>
-            Routine change
-          </Text>
-        ) : null}
+        <Monogram label="OX" size={32} filled />
+        {nudge !== undefined ? <Text variant="eyebrow">Routine change</Text> : null}
       </View>
-      <Text variant="lead" inverted>
-        {nudge?.text ?? spoken ?? intro}
-      </Text>
+      <Text variant="lead">{nudge?.text ?? spoken ?? intro}</Text>
       {entries.length > 0 ? (
         <StatRow style={styles.stats}>
-          <Stat inverted value={String(entries.length)} label={entries.length === 1 ? 'Place' : 'Places'} />
-          <Stat inverted value={String(routines)} label={routines === 1 ? 'Routine' : 'Routines'} />
-          <Stat inverted value={String(purchases)} label={purchases === 1 ? 'Purchase' : 'Purchases'} />
+          <Stat value={String(entries.length)} label={entries.length === 1 ? 'Place' : 'Places'} />
+          <Stat value={String(routines)} label={routines === 1 ? 'Routine' : 'Routines'} />
+          <Stat value={String(purchases)} label={purchases === 1 ? 'Purchase' : 'Purchases'} />
         </StatRow>
       ) : null}
     </Hero>
@@ -58,6 +52,6 @@ export function Briefing() {
 }
 
 const styles = StyleSheet.create({
-  who: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  who: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   stats: { paddingTop: spacing[1] },
 });

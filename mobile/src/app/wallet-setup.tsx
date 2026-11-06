@@ -1,7 +1,7 @@
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { SHORTCUT_LINK } from '@/platform/shortcut-link';
-import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, Hero, Monogram, Text, spacing, useTheme } from '@/ui';
+import { Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, DetailHeader, Elevated, Text, spacing, useTheme } from '@/ui';
 
 /**
  * Guided setup for the Shortcuts Wallet automation. iOS only lets the user create automations, so
@@ -47,7 +47,16 @@ const MANUAL_STEPS: readonly { title: string; body: string }[] = [
 const MESSAGE_STEPS =
   'If your bank texts you after each card payment, OX can read those too. In Shortcuts, create an automation with the Message trigger, choose your bank as the sender and Run Immediately. As the action, search for "OX", choose "Record bank message" and pass it Shortcut Input. OX reads each message on this iPhone; OX keeps only the purchase, after checking every value against the message.';
 
+/** A sheet over home, so its surfaces take Dark Mode's elevated set. */
 export default function WalletSetup() {
+  return (
+    <Elevated>
+      <WalletSteps />
+    </Elevated>
+  );
+}
+
+function WalletSteps() {
   const theme = useTheme();
   const STEPS = SHORTCUT_LINK !== null ? READY_MADE_STEPS : MANUAL_STEPS;
   return (
@@ -55,21 +64,17 @@ export default function WalletSetup() {
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.content}>
-      <Hero>
-        <Monogram label="OX" size={44} inverted />
-        <Text variant="title" inverted>
-          Teach OX your routines
-        </Text>
-        <Text variant="muted" inverted>
-          Shortcuts hands each Apple Pay purchase’s merchant and amount to OX on this iPhone. Nothing is sent anywhere, and the card name is never asked for. Takes about a minute.
-        </Text>
-      </Hero>
-      <View accessibilityRole="list">
+      <DetailHeader glyph="OX" title="Teach OX your routines">
+        Shortcuts hands each Apple Pay purchase’s merchant and amount to OX on this iPhone. Nothing is sent anywhere, and the card name is never asked for. Takes about a minute.
+      </DetailHeader>
+      <Card accessibilityRole="list" style={styles.steps}>
         {STEPS.map((step, i) => (
           <View key={step.title} style={styles.step}>
             <View style={styles.rail}>
-              <View style={[styles.number, { backgroundColor: theme.muted }]}>
-                <Text variant="heading">{i + 1}</Text>
+              <View style={[styles.number, { backgroundColor: theme.primary }]}>
+                <Text variant="heading" style={{ color: theme.primaryForeground }}>
+                  {i + 1}
+                </Text>
               </View>
               {i < STEPS.length - 1 ? <View style={[styles.line, { backgroundColor: theme.border }]} /> : null}
             </View>
@@ -81,7 +86,7 @@ export default function WalletSetup() {
             </View>
           </View>
         ))}
-      </View>
+      </Card>
       <Card>
         <CardHeader>
           <Text variant="eyebrow">Optional</Text>
@@ -106,7 +111,7 @@ export default function WalletSetup() {
               Add the shortcut
             </Button>
           ) : null}
-          <Button variant={SHORTCUT_LINK !== null ? 'outline' : 'default'} onPress={() => void Linking.openURL('shortcuts://')}>
+          <Button variant={SHORTCUT_LINK !== null ? 'secondary' : 'default'} onPress={() => void Linking.openURL('shortcuts://')}>
             Open Shortcuts
           </Button>
         </CardFooter>
@@ -116,7 +121,8 @@ export default function WalletSetup() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing[5], gap: spacing[4] },
+  content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[8], gap: spacing[4] },
+  steps: { paddingHorizontal: spacing[5], gap: 0, paddingBottom: 0 },
   step: { flexDirection: 'row', gap: spacing[4] },
   rail: { alignItems: 'center' },
   number: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

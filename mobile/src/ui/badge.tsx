@@ -27,9 +27,9 @@ export function Badge({ variant = 'default', children }: { variant?: Variant; ch
 const styles = StyleSheet.create({
   badge: {
     alignSelf: 'flex-start',
-    borderRadius: radius.md,
+    borderRadius: radius.full,
     borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: spacing[2],
+    paddingHorizontal: spacing[3],
     paddingVertical: 2,
   },
   label: { fontSize: 12, lineHeight: 16, fontWeight: '600' },

@@ -69,7 +69,7 @@ export function SetupCard() {
               <ItemDescription>{row.state === 'done' ? row.done : row.state === 'needsAttention' ? row.attention! : row.todo}</ItemDescription>
             </ItemContent>
             <ItemActions>
-              <Button size="sm" variant={row.state === 'done' ? 'outline' : 'default'} onPress={() => router.push(row.route)}>
+              <Button size="sm" variant={row.state === 'done' ? 'secondary' : 'default'} onPress={() => router.push(row.route)}>
                 {row.state === 'done' ? 'Review' : row.state === 'needsAttention' ? 'Fix' : 'Set up'}
               </Button>
             </ItemActions>

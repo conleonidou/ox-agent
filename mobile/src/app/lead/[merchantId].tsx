@@ -14,9 +14,15 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  Hero,
+  DetailHeader,
+  Elevated,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  Footnote,
   Input,
-  Monogram,
   Text,
   haptic,
   initial,
@@ -29,7 +35,16 @@ import {
  * the purpose and the exact text are shown, the text can be edited, and the receipt binds to what
  * is on screen when the user taps Subscribe. It is stored encrypted on this iPhone and sends nothing.
  */
+/** A sheet over home, so its surfaces take Dark Mode's elevated set. */
 export default function LeadReviewSheet() {
+  return (
+    <Elevated>
+      <LeadReviewContent />
+    </Elevated>
+  );
+}
+
+function LeadReviewContent() {
   const theme = useTheme();
   const router = useRouter();
   const { merchantId } = useLocalSearchParams<{ merchantId: string }>();
@@ -43,8 +58,13 @@ export default function LeadReviewSheet() {
   if (entry === undefined || match === null) {
     return (
       <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ backgroundColor: theme.background }} contentContainerStyle={styles.content}>
-        <Text variant="heading">This subscription is no longer available</Text>
-        <Text variant="muted">The place may no longer have enough reliable purchases, or it is not a partner.</Text>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia label="OX" />
+            <EmptyTitle>This subscription is no longer available</EmptyTitle>
+            <EmptyDescription>The place may no longer have enough reliable purchases, or it is not a partner.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       </ScrollView>
     );
   }
@@ -67,20 +87,9 @@ export default function LeadReviewSheet() {
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
-      <Hero>
-        <View style={styles.intro}>
-          <Monogram label={initial(partner.displayName)} size={44} inverted />
-          {partner.demo ? (
-            <Text variant="eyebrow" inverted>
-              Fictional partner
-            </Text>
-          ) : null}
-        </View>
-        <Text variant="title" inverted>{`Offers from ${partner.displayName}`}</Text>
-        <Text variant="muted" inverted>
-          {match.reason}
-        </Text>
-      </Hero>
+      <DetailHeader glyph={initial(partner.displayName)} caption={partner.demo ? 'Fictional partner' : undefined} title={`Offers from ${partner.displayName}`}>
+        {match.reason}
+      </DetailHeader>
 
       <Card>
         <CardHeader>
@@ -96,7 +105,7 @@ export default function LeadReviewSheet() {
             accessibilityLabel="The exact text you would share"
             style={styles.summary}
           />
-          <Text variant="muted">No amounts, dates, purchase counts or your identity are included. Edit the text as you like.</Text>
+          <Footnote>No amounts, dates, purchase counts or your identity are included. Edit the text as you like.</Footnote>
         </CardContent>
       </Card>
 
@@ -125,7 +134,7 @@ export default function LeadReviewSheet() {
         </Button>
         {current !== undefined ? (
           <Button
-            variant="outline"
+            variant="secondary"
             onPress={() => {
               haptic.remove();
               unsubscribe(current.id);
@@ -140,8 +149,7 @@ export default function LeadReviewSheet() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing[5], gap: spacing[5] },
-  intro: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
+  content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[8], gap: spacing[5] },
   summary: { minHeight: 96, textAlignVertical: 'top' },
   actions: { gap: spacing[3] },
 });
