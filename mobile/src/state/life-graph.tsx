@@ -6,7 +6,7 @@ import type { AgentMessage } from '@/core/agent';
 import type { IntelligenceEntry } from '@/core/model';
 import type { MapDisplayDecision } from '@/core/privacy';
 import type { MemoryProgress } from '@/data/purchases';
-import type { PlacePin, PlaceVisits } from '@/core/visits';
+import type { KeyPlace, KeyPlaceAnswer, Landmark, PlacePin, PlaceVisits } from '@/core/visits';
 import type { StoredVisit } from '@/data/visits';
 import { IntelligenceRepository } from '@/data/repositories';
 import { loadCoffeeLabSample } from '@/data/sample';
@@ -58,6 +58,12 @@ type Snapshot = {
   placePins: ReadonlyMap<string, PlacePin>;
   /** Whether the home map may show; denied in the sample (docs/places-map-design.md, section 4). */
   mapDecision: MapDisplayDecision;
+  /** Key places, computed on read (docs/key-places-design.md, section 5.3). */
+  keyPlaces: readonly KeyPlace[];
+  /** The landmark each place is linked to, by merchant ID, for its "Near …" line (section 6.1). */
+  landmarkOf: Readonly<Record<string, Landmark>>;
+  /** The "Find key places" switch; off until the person turns it on (section 8). */
+  findKeyPlaces: boolean;
   error: string | null;
 };
 
@@ -99,6 +105,14 @@ type LifeGraph = Snapshot & {
   setMap(on: boolean): void;
   /** "Name nearby shops": on starts looking up new visits; off stops every lookup at once. */
   setPlaceLookup(on: boolean): void;
+  /** Yes, No or Not now for a key place (docs/key-places-design.md, section 6.2). */
+  answerKeyPlace(id: string, answer: KeyPlaceAnswer): void;
+  /** "Forget this": deletes the person's answer for a key place. */
+  forgetKeyPlace(id: string): void;
+  /** "Find key places": on starts landmark lookups; off stops them at once. */
+  setFindKeyPlaces(on: boolean): void;
+  /** "Delete key places": deletes every landmark lookup and every answer. */
+  deleteKeyPlaces(): void;
   /** Re-reads memory, e.g. after visit recording was turned on. */
   reload(): void;
   /** "Not my purchase": deletes one observation in the shown memory; dependent records follow. */
@@ -114,7 +128,7 @@ type LifeGraph = Snapshot & {
 const RECENT_VISITS = 20;
 
 const NO_MAP: MapDisplayDecision = { kind: 'DENY', reason: 'NOT_PERSONAL' };
-const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, recentVisits: [], placeVisits: new Map(), placePins: new Map(), mapDecision: NO_MAP, error: null };
+const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, recentVisits: [], placeVisits: new Map(), placePins: new Map(), mapDecision: NO_MAP, keyPlaces: [], landmarkOf: {}, findKeyPlaces: false, error: null };
 
 /** One memory as read now. Subscriptions are read apart, so one unreadable receipt cannot hide the rest. */
 function read(memory: Memory): Snapshot {
@@ -163,6 +177,9 @@ function read(memory: Memory): Snapshot {
       placeVisits,
       placePins,
       mapDecision,
+      keyPlaces: [],
+      landmarkOf: {},
+      findKeyPlaces: false,
       error: null,
     };
   } catch {
@@ -357,6 +374,11 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
         if (on) void lookupPlaces().then((answered) => answered > 0 && reload(), () => undefined);
         reload();
       },
+      // Stubbed until the key places store lands on this branch.
+      answerKeyPlace: () => reload(),
+      forgetKeyPlace: () => reload(),
+      setFindKeyPlaces: () => reload(),
+      deleteKeyPlaces: () => reload(),
       reload,
       forgetUnread: (id) => {
         try {

@@ -20,6 +20,13 @@ type OxPlacesModule = {
 
 export default requireNativeModule<OxPlacesModule>('OxPlaces');
 
+/**
+ * A key place drawn on the home map as a subtle ring with its name (docs/places-map-design.md,
+ * section 3, key places decision of 6 November 2026): its KeyPlace ID, centre in degrees × 10⁴,
+ * radius in metres and label. Drawn on the device; no request is made for it.
+ */
+export type MapRing = Readonly<{ id: string; latE4: number; lonE4: number; radiusM: number; label: string }>;
+
 /** A place pinned on the home map: its merchant ID, name and position in degrees × 10⁴. */
 export type MapPin = Readonly<{ id: string; title: string; latE4: number; lonE4: number; approximate: boolean }>;
 
@@ -30,6 +37,10 @@ export type PlacesMapProps = ViewProps & {
   /** The card's corner radius; the native view keeps the Apple logo and Legal link clear of it. */
   cornerRadius?: number;
   onPinPress: (event: { nativeEvent: { id: string } }) => void;
+  /** Key places drawn as rings; none when absent. */
+  rings?: readonly MapRing[];
+  /** A ring's label was tapped: its KeyPlace ID. */
+  onRingPress?: (event: { nativeEvent: { id: string } }) => void;
 };
 
 /** The home map (docs/places-map-design.md, section 3). */
