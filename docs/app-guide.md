@@ -11,7 +11,7 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 <img src="screenshots/app/home.png" width="300" alt="Home: the OX briefing card with places, routines and purchases, and the list of places">
 
 - **The OX card** is the briefing. In order of preference it shows:
-  - the latest routine change ("Routine change"), when there is one;
+  - the latest routine change, marked with a plain "Routine change" line above it, when there is one;
   - otherwise OX's summary of your places, written by the on-device model from the same facts as a chat answer and checked the same way;
   - otherwise a fixed one-line introduction, such as "I learn your routines from Apple Pay and tell you when one changes."
 
@@ -32,14 +32,14 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 
 <img src="screenshots/app/place.png" width="300" alt="Place detail for the fictional Coffee Lab: usual gap, days since the last purchase, confidence and why OX thinks so">
 
-- **The header** shows the place's letter in a ring, its kind (such as "Regular customer"), its name and the conclusion in a few words ("Seems you stopped going"), then a card with the usual gap between purchases, days since the last one, and how confident OX is.
+- **The header** shows the place's letter in a ring, its name and the conclusion in a few words ("Seems you stopped going"; in the fictional example, "Fictional example · …"), then a card with the usual gap between purchases, days since the last one, and how confident OX is.
 - **Why OX thinks so** says it in one line ("Based on 8 purchases, about every 7 days.", or "No purchase in 35 days. OX thinks you stopped going."). When the conclusion rests on a purchase not being seen (overdue, lapsed, inactive or a missed purchase), it adds in view that a missing record doesn't prove no purchase.
-- **Details** (a disclosure row under it) opens a few labelled rows in the iPhone's time zone, like iOS Settings: first purchase, last purchase (when it differs), purchases in the last 30 days and in the last 12 months (when it differs). Below them, in plain words: when OX would call the routine overdue or stopped (once one is learned and the line above doesn't already say it), what would make OX more sure ("OX is more sure after a few more purchases here."), and the missing-record caveat when it isn't already in view. Nothing already on screen is repeated, and nothing that doesn't exist yet is listed.
+- **Dates and counts** (a disclosure row under it) opens a few labelled rows in the iPhone's time zone, like iOS Settings: first purchase, last purchase (when it differs), purchases in the last 30 days and in the last 12 months (when it differs). Below them, in plain words: when OX would call the routine overdue or stopped (once one is learned and the line above doesn't already say it), what would make OX more sure ("OX is more sure after a few more purchases here."), and the missing-record caveat when it isn't already in view. Nothing already on screen is repeated, and nothing that doesn't exist yet is listed.
 - **Approximate location** appears while the place's map pin rests on one paid visit: where you paid and that a second paid visit confirms it.
 - **Visits** appears once OX knows where the place is: after two Apple Pay purchases there were made during visits close together. Its line reads like "Seen here 6 times in 30 days · 4 with Apple Pay", then the last 10 visits, each "Paid with Apple Pay" or "No purchase recorded". **Not me** deletes a visit, and the counts follow. Visits never change the routine.
 - **Purchases** lists the purchases behind the conclusion. **Not mine** removes one and recalculates everything derived from it, including any of OX's messages that relied on it.
 - **Offers from …** appears only for a partner in the signed partner catalog (see [Subscribe](#subscribe-to-a-partner)).
-- **Same place as…** ("For a shop named two ways"), a row at the bottom, joins a place that Apple Pay or a bank named in two ways. You pick the other place and confirm; this place's purchases and names move there, OX recalculates it, and later purchases under either name go there too. OX never joins places by itself. Not shown in the fictional example.
+- **Same place as…**, a button at the bottom under "For a shop named two ways.", joins a place that Apple Pay or a bank named in two ways. You pick the other place and confirm; this place's purchases and names move there, OX recalculates it, and later purchases under either name go there too. OX never joins places by itself. Not shown in the fictional example.
 
 ## Chat with OX
 
@@ -80,7 +80,7 @@ From then on, each Apple Pay purchase reaches OX on the iPhone. The card name is
   - **The check before each lookup** is deterministic and audited: at most 50 a day, at least 10 seconds apart, and a place looked up in the last 30 days is not looked up again.
   - **Turning it off** stops every lookup at once.
 - **Map:** On or Off, with one line (map images from Apple for the area on screen; your places' names and visits are never sent) and **Hide the map** / **Show the map**.
-- **Each card leads with its state and one line;** what Apple can see, what OX keeps and how long are under **Details**.
+- **Each card leads with its state and one line;** what Apple can see, what OX keeps and how long are under **What Apple sees, what OX keeps** and **What Apple sees**. When iOS has given only While Using, **Continue** shows the iOS request for Always.
 - **Does not change:** routines, missed-purchase detection or place matching.
 
 The design is in [docs/visits-design.md](visits-design.md) and [docs/place-lookup-design.md](place-lookup-design.md).
@@ -91,7 +91,7 @@ The design is in [docs/visits-design.md](visits-design.md) and [docs/place-looku
 
 It states only what is true of the installed build, one line per fact, with the longer explanation behind a disclosure row (›) in each card:
 
-- **Stays on this iPhone:** your memory (sent to no one), backups (excluded from iCloud and computer backups), conclusions (fixed rules, never a language model) and the fictional example (stored apart).
+- **Stays on this iPhone:** memory (sent to no one), backups (excluded from iCloud and computer backups), conclusions (fixed rules, never a language model) and the fictional example (stored apart).
 - **What goes where:**
   - **Visits:** on or off and how many are recorded, then **Name nearby shops** (one position per visit, and nothing else, to Apple Maps; never when, how long or what you bought) and **Map** (map images from Apple for the area on screen; places pinned on the iPhone), each On or Off. **What Apple sees, what OX keeps** has what Apple can infer, the location permission, the anchor rule and retention.
   - **Purchases:** Apple Pay (merchant and amount, never the card name), the ready-made shortcut (Apple's iCloud link, opened in Shortcuts; OX sends nothing) and bank text messages (read on the iPhone, then removed).

@@ -16,17 +16,15 @@ export function Hero({ style, ...props }: ViewProps) {
 
 /**
  * The top of a detail page or sheet, on the page itself: a large glyph inside a thin grey ring, a
- * small capitalised caption above a large bold title, and a secondary line. The title is the
+ * large bold title, and a secondary line. The title is the
  * screen's heading for VoiceOver (HIG VoiceOver: give each screen a unique, succinct title).
  */
 export function DetailHeader({
   glyph,
-  caption,
   title,
   children,
 }: {
   glyph: string;
-  caption?: string;
   title: string;
   children?: ReactNode;
 }) {
@@ -34,11 +32,6 @@ export function DetailHeader({
     <View style={styles.detail}>
       <GlyphRing label={glyph} />
       <View style={styles.detailText}>
-        {caption !== undefined ? (
-          <Text variant="eyebrow" style={styles.center}>
-            {caption}
-          </Text>
-        ) : null}
         <Text variant="title" accessibilityRole="header" style={styles.center}>
           {title}
         </Text>
@@ -52,14 +45,14 @@ export function DetailHeader({
   );
 }
 
-/** A big bold number over a small capitalised caption; read by VoiceOver as one element. */
+/** A big bold number over a short label; read by VoiceOver as one element. */
 export function Stat({ value, label }: { value: string; label: string }) {
   return (
     <View accessible accessibilityLabel={`${label}: ${value}`} style={styles.stat}>
       <Text variant="stat" numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      <Text variant="eyebrow" numberOfLines={1}>
+      <Text variant="footnote" numberOfLines={1}>
         {label}
       </Text>
     </View>

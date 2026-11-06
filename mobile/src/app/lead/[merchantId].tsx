@@ -87,8 +87,8 @@ function LeadReviewContent() {
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
-      <DetailHeader glyph={initial(partner.displayName)} caption={partner.demo ? 'Fictional partner' : undefined} title={`Offers from ${partner.displayName}`}>
-        {match.reason}
+      <DetailHeader glyph={initial(partner.displayName)} title={`Offers from ${partner.displayName}`}>
+        {partner.demo ? `Fictional partner. ${match.reason}` : match.reason}
       </DetailHeader>
 
       <Card>

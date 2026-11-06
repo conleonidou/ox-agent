@@ -13,7 +13,6 @@ import {
   markLine,
   moreSureLine,
   stateHeadline,
-  typeLabel,
 } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
 import {
@@ -38,7 +37,6 @@ import {
   ItemContent,
   ItemDescription,
   ItemTitle,
-  LinkRow,
   SectionHeader,
   Separator,
   Stat,
@@ -159,8 +157,8 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
   const absence = negative !== null || r.state === 'AT_RISK' || r.state === 'LAPSED' || r.state === 'DORMANT';
   return (
     <View style={styles.sections}>
-      <DetailHeader glyph={initial(entry.merchant.displayName)} caption={sample ? 'Fictional example' : typeLabel(r.relationshipType)} title={entry.merchant.displayName}>
-        {stateHeadline(r.state)}
+      <DetailHeader glyph={initial(entry.merchant.displayName)} title={entry.merchant.displayName}>
+        {sample ? `Fictional example · ${stateHeadline(r.state)}` : stateHeadline(r.state)}
       </DetailHeader>
 
       <Card>
@@ -197,7 +195,7 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
           <Text>{explanationSummary(explainable)}</Text>
           {negative !== null ? <Text>{`Expected around ${localDay(negative.expectedAtMillis)}, none recorded.`}</Text> : null}
           {absence ? <Footnote>{NO_PROOF}</Footnote> : null}
-          <Disclosure hint="Shows the dates and counts behind this">
+          <Disclosure label="Dates and counts">
             <View>
               {facts.map((fact, i) => (
                 <View key={fact.label}>
@@ -292,7 +290,12 @@ function SamePlace({ entry }: { entry: IntelligenceEntry }) {
   return (
     <Card style={styles.footer}>
       <CardContent style={styles.rows}>
-        <LinkRow title="Same place as…" description="For a shop named two ways" onPress={choose} accessibilityHint="Choose the place this is another name for" />
+        <Text variant="muted">For a shop named two ways.</Text>
+        <View style={styles.inline}>
+          <Button size="sm" variant="secondary" onPress={choose} accessibilityHint="Choose the place this is another name for">
+            Same place as…
+          </Button>
+        </View>
       </CardContent>
     </Card>
   );
@@ -394,7 +397,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[8] },
   sections: { gap: spacing[5], paddingBottom: spacing[3] },
   offerText: { flex: 1, gap: spacing[1] },
-  rows: { gap: 0, paddingVertical: 0 },
+  rows: { gap: spacing[3] },
+  inline: { flexDirection: 'row' },
   fact: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[3] },
   factLabel: { flexShrink: 1 },
   footer: { marginTop: spacing[5] },
