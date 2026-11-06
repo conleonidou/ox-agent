@@ -124,7 +124,7 @@ A **Name nearby shops** setting, on by default (P3), sits under it as a list-row
 | # | Decision | Recommendation |
 | --- | --- | --- |
 | P1 | Store each visit's full-precision position, replacing D3 | Yes, as you asked; the E4 fields stay for IDs and anchors |
-| P2 | Send one visit position at a time to Apple Maps to find nearby shops (sections 4.1–4.6) | Yes, with the limits, the separate check and the audit row |
+| P2 | Send one visit position at a time to Apple Maps to find nearby shops (sections 4.1–4.6) | Yes, with the limits, the separate check and the audit row. **Extended** on 6 November 2026 by `docs/key-places-design.md` (K1): a second purpose, landmarks near each anchor |
 | P3 | Look up every new visit automatically, rather than only when you tap a visit | Automatic, with **Name nearby shops** to turn it off; tap-only sends less but you'd have to ask each time |
 | P4 | Name a visit's shop only when an Apple Pay purchase confirms it; otherwise "Near: …" | Yes; it keeps uncertainty (guardrail 7) |
 | P5 | No map display | Yes; a list of names is enough and maps would be another network use. **Replaced** on 6 November 2026 by `docs/places-map-design.md` (G1): home shows an Apple map of anchored places |
