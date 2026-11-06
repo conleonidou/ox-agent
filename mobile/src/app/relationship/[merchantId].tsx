@@ -65,6 +65,29 @@ function seenLine(seen: number, paid: number): string {
   return `Seen here ${times(seen)} in the last 30 days · ${payment}`;
 }
 
+/**
+ * Shown while the place's map pin is approximate: placed at the one visit during which it was paid
+ * for with Apple Pay (docs/places-map-design.md, decision G6). Gone once a second visit confirms it.
+ */
+function ApproximateLocation({ merchantId }: { merchantId: string }) {
+  const { placePins } = useLifeGraph();
+  const pin = placePins.get(merchantId);
+  if (pin === undefined || !pin.approximate || pin.visitArrival === null) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Location</CardTitle>
+        <CardDescription>Approximate</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <CardDescription>
+          {`Pinned on the map where you were on ${visitWhen(pin.visitArrival)}, when you paid here with Apple Pay. OX confirms the location after a second visit like it.`}
+        </CardDescription>
+      </CardContent>
+    </Card>
+  );
+}
+
 /** Shown only once OX knows where the place is: two Apple Pay purchases made during visits there. */
 function Visits({ merchantId }: { merchantId: string }) {
   const router = useRouter();
@@ -204,6 +227,7 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
         </CardFooter>
       </Card>
 
+      <ApproximateLocation merchantId={entry.merchant.id} />
       <Visits merchantId={entry.merchant.id} />
 
       <View style={styles.intro}>

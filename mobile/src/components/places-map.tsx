@@ -14,10 +14,10 @@ import { radius, useTheme } from '@/ui';
 export function PlacesMap({ entries }: { entries: readonly IntelligenceEntry[] }) {
   const theme = useTheme();
   const router = useRouter();
-  const { mapDecision, visitsFor, memoryParams } = useLifeGraph();
+  const { mapDecision, placePins, memoryParams } = useLifeGraph();
   const pins: MapPin[] = entries.flatMap((entry) => {
-    const at = visitsFor(entry.merchant.id);
-    return at === null ? [] : [{ id: entry.merchant.id, title: entry.merchant.displayName, latE4: at.latE4, lonE4: at.lonE4 }];
+    const at = placePins.get(entry.merchant.id);
+    return at === undefined ? [] : [{ id: entry.merchant.id, title: entry.merchant.displayName, latE4: at.latE4, lonE4: at.lonE4, approximate: at.approximate }];
   });
   return (
     <PlacesMapView

@@ -11,9 +11,6 @@ export type PlaceVisit = Readonly<{ id: string; arrival: number; departure: numb
 
 export type PlaceVisits = Readonly<{
   merchantId: string;
-  /** The place's anchor (section 7.3), in degrees × 10⁴; what the home map pins. */
-  latE4: number;
-  lonE4: number;
   /** Newest first. */
   visits: readonly PlaceVisit[];
   seen30d: number;
@@ -60,8 +57,6 @@ export function visitsByPlace(
     const recent = here.filter((v) => v.arrival >= since);
     result.set(anchor.merchantId, {
       merchantId: anchor.merchantId,
-      latE4: anchor.latE4,
-      lonE4: anchor.lonE4,
       visits: here,
       seen30d: recent.length,
       paid30d: recent.filter((v) => v.paid).length,
@@ -70,6 +65,43 @@ export function visitsByPlace(
     });
   }
   return result;
+}
+
+/**
+ * Where the home map pins a place (docs/places-map-design.md, section 3). An anchored place is
+ * pinned at its anchor. A place with exactly one visit during its Apple Pay purchases is pinned at
+ * that visit, marked approximate (owner decision G6). A place whose purchases match visits that
+ * disagree (scattered or ambiguous) is not pinned (guardrail 7).
+ */
+export type PlacePin = Readonly<{
+  merchantId: string;
+  latE4: number;
+  lonE4: number;
+  approximate: boolean;
+  /** For an approximate pin, when the visit began; null for an anchor. */
+  visitArrival: number | null;
+}>;
+
+export function placePins(
+  visits: readonly PlacedVisit[],
+  purchases: readonly PlacePurchase[],
+  policy: Policy = DEFAULT_VISIT_POLICY,
+): ReadonlyMap<string, PlacePin> {
+  const matches = matchPurchases(visits, purchases, policy);
+  const pins = new Map<string, PlacePin>();
+  for (const anchor of placeAnchors(visits, purchases, policy)) {
+    const id = anchor.merchantId;
+    if (anchor.kind === 'anchor') {
+      pins.set(id, { merchantId: id, latE4: anchor.latE4, lonE4: anchor.lonE4, approximate: false, visitArrival: null });
+      continue;
+    }
+    if (anchor.reason !== 'NOT_ENOUGH_PURCHASES') continue;
+    const seen = new Map(purchases.filter((p) => p.merchantId === id).flatMap((p) => (matches.has(p.id) ? [[matches.get(p.id)!.id, matches.get(p.id)!]] : [])));
+    if (seen.size !== 1) continue;
+    const [visit] = [...seen.values()];
+    pins.set(id, { merchantId: id, latE4: visit!.latE4, lonE4: visit!.lonE4, approximate: true, visitArrival: visit!.arrival });
+  }
+  return pins;
 }
 
 /**

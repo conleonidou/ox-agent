@@ -1,22 +1,25 @@
 import ExpoModulesCore
 import MapKit
 
-/** One place to pin: its merchant ID, name and anchor in degrees × 10⁴. */
+/** One place to pin: its merchant ID, name, position in degrees × 10⁴, and whether it is approximate. */
 struct MapPin: Record {
   @Field var id: String = ""
   @Field var title: String = ""
   @Field var latE4: Int = 0
   @Field var lonE4: Int = 0
+  @Field var approximate: Bool = false
 }
 
 private final class PlaceAnnotation: NSObject, MKAnnotation {
   let id: String
   let title: String?
+  let approximate: Bool
   let coordinate: CLLocationCoordinate2D
 
   init(_ pin: MapPin) {
     id = pin.id
     title = pin.title
+    approximate = pin.approximate
     coordinate = CLLocationCoordinate2D(latitude: Double(pin.latE4) / 1e4, longitude: Double(pin.lonE4) / 1e4)
   }
 }
@@ -92,12 +95,14 @@ final class OxPlacesMapView: ExpoView, MKMapViewDelegate {
   func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
     guard let place = annotation as? PlaceAnnotation else { return nil }
     let view = mapView.dequeueReusableAnnotationView(withIdentifier: "place", for: place) as! MKMarkerAnnotationView
-    // Monochrome, as the rest of OX: ink marker, the place's initial in the background colour.
-    view.markerTintColor = .label
+    // Monochrome, as the rest of OX: ink marker, the place's initial in the background colour. An
+    // approximate position (one visit) is grey, so it reads as less certain than an anchor.
+    view.markerTintColor = place.approximate ? .systemGray : .label
     view.glyphTintColor = .systemBackground
     view.glyphText = place.title.flatMap { $0.first.map { String($0).uppercased() } }
     view.titleVisibility = .adaptive
     view.displayPriority = .required
+    view.accessibilityValue = place.approximate ? "Approximate location" : nil
     view.accessibilityHint = "Opens this place"
     return view
   }

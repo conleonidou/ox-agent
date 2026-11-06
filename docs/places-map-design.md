@@ -1,6 +1,6 @@
 # Home map of places: design amendment
 
-Status: **Approved by the owner on 6 November 2026** (decisions G1–G5, all as recommended) and implemented in the PR that adds this document. This amends `docs/place-lookup-design.md` (decision P5, "no map display") and AGENTS.md guardrails 1 and 5. It is the source of truth for the home map; `docs/visits-design.md` and `docs/place-lookup-design.md` stay the source of truth for visits and the shop lookup.
+Status: **Approved by the owner on 6 November 2026** (decisions G1–G5 as recommended; G6 later the same day, replacing G2's two-visit rule) and implemented in the PR that adds this document. This amends `docs/place-lookup-design.md` (decision P5, "no map display") and AGENTS.md guardrails 1 and 5. It is the source of truth for the home map; `docs/visits-design.md` and `docs/place-lookup-design.md` stay the source of truth for visits and the shop lookup.
 
 Written against: `main` at `1d93ac7` (after PR #50).
 
@@ -13,12 +13,17 @@ When asked, the owner chose an Apple street map over a map drawn without the net
 ## 2. What changes
 
 - **Home** shows a map of the places OX knows the position of, with one pin per place. Tapping a pin opens that place.
-- **Below the map**, "Not on the map yet" lists the other places as before, with one line saying why: OX pins a place once the person has paid there with Apple Pay during two visits (the anchor of `docs/visits-design.md`, section 7.3).
+- **Below the map**, "Not on the map yet" lists the other places as before, with one line saying why: OX pins a place once the person has paid there with Apple Pay during a recorded visit.
 - **Without any positioned place**, with the map off, in the fictional example, or when the check denies, home is the list exactly as before.
 
 ## 3. The map
 
-- **Position of a place:** its anchor, the median of the visits during its Apple Pay purchases, in the stored E4 integers (about 10 m). `PlaceVisits` gains `latE4` and `lonE4` (`mobile/src/core/visits/place.ts`). Nothing new is computed or stored; deleting a visit or a purchase moves or removes the pin at the next reload, as the place's visit counts already do (guardrail 8).
+- **Position of a place** (`placePins` in `mobile/src/core/visits/place.ts`), in the stored E4 integers (about 10 m):
+  - **Exact:** a place with an anchor (`docs/visits-design.md`, section 7.3: two Apple Pay purchases during visits close together) is pinned at the anchor.
+  - **Approximate (G6):** a place with exactly one visit during its Apple Pay purchases (several purchases in one visit count once) is pinned at that visit. The pin is grey instead of ink, VoiceOver reads "Approximate location", and the place page shows a **Location · Approximate** card naming the visit's day and time and saying a second visit confirms it.
+  - **None:** no paid visit, or paid visits that disagree (scattered or ambiguous, section 7.3). Conflicting evidence is never turned into a pin (guardrail 7).
+  - The approximate pin uses the same purchase-to-visit match as anchors (section 7.2). It doesn't wait for Apple Maps to name the shop: the bank or Apple Pay name of a place often differs from Apple's ("Zorbas Hod 1"), so that check would rarely pass.
+  - Computed from live observations on every reload and never stored: deleting the purchase or the visit removes or moves the pin (guardrail 8). Pins don't change routines, missed purchases, merchant resolution or the place's visit counts, which still need the anchor.
 - **Native view:** `OxPlacesMapView` in `mobile/modules/ox-places/ios/`, an `MKMapView` with:
   - no points of interest (`pointOfInterestFilter = .excludingAll`), muted emphasis, flat, no traffic;
   - no user location, compass, pitch or rotation; no search, Look Around, directions or geocoding;
@@ -54,7 +59,7 @@ A deterministic check sits beside the RFC Privacy Gate, as the place lookup's do
 
 ## 7. Testing
 
-- Unit tests: the check's allow and every deny reason (`map-display.test.ts`), the once-a-day audit and the fail-closed path (`data/map-display.test.ts`), and the anchor position on `PlaceVisits` (`place.test.ts`).
+- Unit tests: the check's allow and every deny reason (`map-display.test.ts`), the once-a-day audit and the fail-closed path (`data/map-display.test.ts`), and the pin rules: exact, approximate, one visit with two purchases, no paid visit, scattered visits and deletion (`place.test.ts`, `data/visits.test.ts`).
 - Simulator build: the native view compiles in the app.
 - On the iPhone: home shows pins for anchored places, a pin opens its place, and **Hide the map** brings the list back.
 
@@ -63,9 +68,10 @@ A deterministic check sits beside the RFC Privacy Gate, as the place lookup's do
 | # | Decision | Recommendation |
 | --- | --- | --- |
 | G1 | Show an Apple map on home, replacing P5's "no map display" | Yes, as asked |
-| G2 | Pin a place only at its anchor (two Apple Pay purchases during visits), and list the rest under the map | Yes; no position is guessed (guardrail 7) |
+| G2 | Pin a place only at its anchor (two Apple Pay purchases during visits), and list the rest under the map | Yes; no position is guessed (guardrail 7). **Replaced by G6** for the pin; the list under the map stays |
 | G3 | **Show the map** on by default, with a switch in Visit recording | Yes, like Name nearby shops |
 | G4 | No points of interest, search, user location or geocoding on the map | Yes; only tiles are fetched |
 | G5 | Record G1–G4 in AGENTS.md guardrails 1 and 5 as an owner decision, and mark P5 replaced in `docs/place-lookup-design.md` | Yes |
+| G6 | Pin a place approximately after one Apple Pay purchase during a visit, shown grey and marked approximate on its page; replaces G2's two-visit rule for the map only | Yes, so the map isn't empty for weeks; scattered evidence still gets no pin |
 
-**Owner decision, 6 November 2026:** G1 to G5 approved as recommended.
+**Owner decision, 6 November 2026:** G1 to G5 approved as recommended. G6 approved later the same day, after the first install showed no place had two paid visits yet.

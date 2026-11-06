@@ -15,7 +15,7 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 
   Below it are three totals: places, routines and purchases.
 - **Set up OX** (shown until setup is done) lists Apple Pay recording and Visit recording, each marked Set up, Review or Fix.
-- **Places** shows a map of the places OX knows the position of: one pin per place, and a tap on a pin opens it. A place gets a pin once you've paid there with Apple Pay during two visits. The other places are listed under **Not on the map yet**, with where each stands: "Learning · 1 of about 4 purchases" until there is enough evidence, then the routine, such as "About every 7 days". Without any pinned place, or with **Hide the map** in Visit recording, home is the list alone. The map loads map images from Apple for the area on screen; your places are pinned on the iPhone.
+- **Places** shows a map of the places OX knows the position of: one pin per place, and a tap on a pin opens it. A place gets a grey pin once you've paid there with Apple Pay during a recorded visit, marked approximate on its page, and a black pin once a second visit confirms where it is. The other places are listed under **Not on the map yet**, with where each stands: "Learning · 1 of about 4 purchases" until there is enough evidence, then the routine, such as "About every 7 days". Without any pinned place, or with **Hide the map** in Visit recording, home is the list alone. The map loads map images from Apple for the area on screen; your places are pinned on the iPhone.
   - **A place seen for the first time** waits for you to confirm it:
     - **I shop here** starts learning it;
     - **Not mine** deletes its purchases;

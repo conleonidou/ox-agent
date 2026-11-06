@@ -73,12 +73,12 @@ function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
  * knows where the place is, otherwise in the list (docs/places-map-design.md, section 3).
  */
 function usePlaces(): { mapped: IntelligenceEntry[]; listed: IntelligenceEntry[] } {
-  const { entries, mapDecision, visitsFor } = useLifeGraph();
+  const { entries, mapDecision, placePins } = useLifeGraph();
   const sorted = [...entries].sort(
     (a, b) => Number(a.relationship.relationshipType !== 'REGULAR') - Number(b.relationship.relationshipType !== 'REGULAR'),
   );
   if (mapDecision.kind !== 'ALLOW') return { mapped: [], listed: sorted };
-  const mapped = sorted.filter((e) => visitsFor(e.merchant.id) !== null);
+  const mapped = sorted.filter((e) => placePins.has(e.merchant.id));
   return { mapped, listed: sorted.filter((e) => !mapped.includes(e)) };
 }
 
@@ -129,7 +129,7 @@ function Header() {
           <Text variant="heading" accessibilityRole="header">
             Not on the map yet
           </Text>
-          <Text variant="muted">OX pins a place once you’ve paid there with Apple Pay during two visits.</Text>
+          <Text variant="muted">OX pins a place once you’ve paid there with Apple Pay during a recorded visit.</Text>
         </View>
       ) : null}
     </View>

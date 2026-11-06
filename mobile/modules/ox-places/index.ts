@@ -20,8 +20,8 @@ type OxPlacesModule = {
 
 export default requireNativeModule<OxPlacesModule>('OxPlaces');
 
-/** A place pinned on the home map: its merchant ID, name and anchor in degrees × 10⁴. */
-export type MapPin = Readonly<{ id: string; title: string; latE4: number; lonE4: number }>;
+/** A place pinned on the home map: its merchant ID, name and position in degrees × 10⁴. */
+export type MapPin = Readonly<{ id: string; title: string; latE4: number; lonE4: number; approximate: boolean }>;
 
 export type PlacesMapProps = ViewProps & {
   /** The map-display check's decision; anything but ALLOW draws and fetches nothing. */
