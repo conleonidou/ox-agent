@@ -101,6 +101,20 @@ describe('key place questions in the chat', () => {
     expect(thread()).toEqual([]);
   });
 
+  it('puts the question and each exchange at the end of the thread, the reply and acknowledgement at one time', () => {
+    const { sql, sync, chat, result, messages } = setup();
+    // A digest written later than the sample's fixed clock.
+    new AgentConversationRepository(sql, fixedClock(SAMPLE_EVALUATED_AT + 60_000), () => 'digest').append([{ role: 'AGENT', kind: 'DIGEST', text: 'Weekly summary' }]);
+    sync();
+    chat.answer(result().keyPlaces[0]!, 'NOT_NOW');
+    const thread = messages.messages();
+    expect(thread.map((m) => m.kind)).toEqual(['DIGEST', 'QUESTION', 'ANSWER', 'ANSWER']);
+    const [digest, question, reply, ack] = thread.map((m) => m.createdAtMillis);
+    expect(question).toBe(digest! + 1);
+    expect(reply).toBe(question! + 1);
+    expect(ack).toBe(reply);
+  });
+
   it('removes a stale question even without a deletion, when its key place is gone', () => {
     const { sql, messages, chat, store } = setup();
     const clock = fixedClock(SAMPLE_EVALUATED_AT);

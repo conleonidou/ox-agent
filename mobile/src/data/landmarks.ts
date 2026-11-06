@@ -309,12 +309,13 @@ export class KeyPlaceChat {
   sync(result: KeyPlacesResult): void {
     const plan = planKeyPlaceChat(result, this.store.answers(), this.messages.messages());
     this.messages.remove(plan.remove);
-    if (plan.append.length > 0) this.messages.append(plan.append);
+    if (plan.append.length > 0) this.messages.append(plan.append, { atEnd: true });
   }
 
   answer(place: KeyPlace, answer: KeyPlaceAnswer): void {
     const id = this.store.answer(place, answer);
-    this.messages.append(answerMessages(place, answer, id));
+    // The reply and the acknowledgement share one time, after everything else in the thread.
+    this.messages.append(answerMessages(place, answer, id), { atEnd: true });
   }
 
   open(result: KeyPlacesResult): OpenQuestion[] {

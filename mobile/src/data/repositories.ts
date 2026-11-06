@@ -438,10 +438,19 @@ export class AgentConversationRepository {
     return this.sql.all<AgentMessageRow>('SELECT * FROM agent_messages ORDER BY createdAt, rowid').map(toMessage);
   }
 
-  /** Appends atomically; drafts whose topic already exists are skipped. */
-  append(drafts: readonly AgentMessageDraft[]): void {
+  /**
+   * Appends atomically, all at one time; drafts whose topic already exists are skipped. With
+   * `atEnd`, that time is also after the newest message, so the drafts sort last even where earlier
+   * messages carry later times (the sample's fixed clock).
+   */
+  append(drafts: readonly AgentMessageDraft[], options: { atEnd?: boolean } = {}): void {
     drafts.forEach(validateDraft);
-    const now = encodeInstant(this.clock.now());
+    let at = this.clock.now();
+    if (options.atEnd) {
+      const newest = this.sql.get<{ last: string | null }>('SELECT MAX(createdAt) AS last FROM agent_messages')!.last;
+      if (newest !== null) at = Math.max(at, decodeInstant(newest) + 1);
+    }
+    const now = encodeInstant(at);
     this.tx.appendAgentMessages(
       drafts.map((d) => {
         const id = `agent-message:${this.newId()}`;
