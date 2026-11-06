@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActionSheetIOS, Alert as NativeAlert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert as NativeAlert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { localDay, visitStay, visitWhen } from '@/components/visit-time';
 import type { IntelligenceEntry, MerchantEvent } from '@/core/model';
@@ -247,52 +247,23 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * "Same place as…": the person says this place is another one under a different name (a bank or
- * Apple Pay often names one shop two ways). Only the person decides this; OX never merges by itself.
- * This place's purchases and names move to the chosen one, and this page goes away.
+ * "Same place as…" opens a searchable list of the other places (app/same-place/[merchantId].tsx),
+ * where the person picks the one this is another name for. Only the person decides this.
  */
 function SamePlace({ entry }: { entry: IntelligenceEntry }) {
   const router = useRouter();
-  const { entries, mergePlace, memoryParams } = useLifeGraph();
-  const others = entries
-    .filter((e) => e.merchant.id !== entry.merchant.id)
-    .sort((a, b) => a.merchant.displayName.localeCompare(b.merchant.displayName));
-  if (others.length === 0) return null;
-  const name = entry.merchant.displayName;
-  const confirm = (into: IntelligenceEntry) =>
-    NativeAlert.alert(
-      `Is this ${into.merchant.displayName}?`,
-      `Purchases at ${name}, now and later, go to ${into.merchant.displayName}. This can’t be undone.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Same place',
-          onPress: () => {
-            haptic.commit();
-            mergePlace(entry.merchant.id, into.merchant.id);
-            router.replace({ pathname: '/relationship/[merchantId]', params: { merchantId: into.merchant.id, ...memoryParams } });
-          },
-        },
-      ],
-    );
-  const choose = () =>
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: `${name} is the same place as…`,
-        options: [...others.map((e) => e.merchant.displayName), 'Cancel'],
-        cancelButtonIndex: others.length,
-      },
-      (index) => {
-        const into = others[index];
-        if (into !== undefined) confirm(into);
-      },
-    );
+  const { entries, memoryParams } = useLifeGraph();
+  if (!entries.some((e) => e.merchant.id !== entry.merchant.id)) return null;
   return (
     <Card style={styles.footer}>
       <CardContent style={styles.rows}>
         <Text variant="muted">For a shop named two ways.</Text>
         <View style={styles.inline}>
-          <Button size="sm" variant="secondary" onPress={choose} accessibilityHint="Choose the place this is another name for">
+          <Button
+            size="sm"
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/same-place/[merchantId]', params: { merchantId: entry.merchant.id, ...memoryParams } })}
+            accessibilityHint="Opens a list of your other places to choose from">
             Same place as…
           </Button>
         </View>

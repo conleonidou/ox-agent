@@ -18,6 +18,7 @@ import {
   Disclosure,
   SectionHeader,
   Separator,
+  SwitchRow,
   Text,
   spacing,
   useTheme,
@@ -81,7 +82,7 @@ function OnThisIPhone() {
  */
 function Visits() {
   const router = useRouter();
-  const { visitCount } = useLifeGraph();
+  const { visitCount, setPlaceLookup, setMap } = useLifeGraph();
   const { enabled } = OxLocation.status();
   return (
     <Card>
@@ -90,12 +91,16 @@ function Visits() {
         <CardDescription>{`${enabled ? 'On' : 'Off'} · ${visitCount} ${visitCount === 1 ? 'visit' : 'visits'} recorded`}</CardDescription>
       </CardHeader>
       <Rows>
-        <Row title="Name nearby shops" value={OxPlaces.enabled() ? 'On' : 'Off'}>
+        <SwitchRow
+          label="Name nearby shops"
+          value={OxPlaces.enabled()}
+          onValueChange={setPlaceLookup}
+          hint="Sends each new visit position to Apple Maps to name the shops near it">
           Sends one position per visit, and nothing else, to Apple Maps. Never when, how long or what you bought.
-        </Row>
-        <Row title="Map" value={OxPlaces.mapEnabled() ? 'On' : 'Off'}>
+        </SwitchRow>
+        <SwitchRow label="Show the map" value={OxPlaces.mapEnabled()} onValueChange={setMap} hint="Shows your places on an Apple map on home">
           Loads map images from Apple for the area on screen. Your places are pinned on this iPhone.
-        </Row>
+        </SwitchRow>
       </Rows>
       <CardContent>
         <Disclosure label="What Apple sees, what OX keeps">
@@ -198,22 +203,24 @@ function OxNotifications() {
   const { notifications, setNotifications } = useLifeGraph();
   const [busy, setBusy] = useState(false);
   const denied = notifications.authorization === 'denied';
-  const toggle = async () => {
+  const toggle = async (on: boolean) => {
     setBusy(true);
     try {
-      await setNotifications(!notifications.enabled);
+      await setNotifications(on);
     } finally {
       setBusy(false);
     }
   };
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Notifications from OX</CardTitle>
-        <CardDescription>{notifications.enabled ? (denied ? 'On, but blocked in iPhone Settings' : 'On') : 'Off'}</CardDescription>
-      </CardHeader>
       <CardContent>
-        <Text>Posted by this iPhone, never through a push server.</Text>
+        <SwitchRow
+          label="Notifications from OX"
+          value={notifications.enabled}
+          disabled={busy || (denied && !notifications.enabled)}
+          onValueChange={(on) => void toggle(on)}>
+          {denied ? 'Blocked in iPhone Settings. Posted by this iPhone, never through a push server.' : 'Posted by this iPhone, never through a push server.'}
+        </SwitchRow>
         <Disclosure label="When OX writes">
           <Text variant="muted">
             OX writes when a routine changes and once a week, from fixed rules. Its messages are deleted with the purchases they rely on. You can reply from a
@@ -227,17 +234,13 @@ function OxNotifications() {
           </View>
         </Disclosure>
       </CardContent>
-      <CardFooter>
-        {denied && !notifications.enabled ? (
-          <Button variant="secondary" onPress={() => void Linking.openSettings()}>
-            Allow notifications in Settings
+      {denied ? (
+        <CardFooter>
+          <Button variant="secondary" onPress={() => void Linking.openSettings()} accessibilityHint="Opens OX in the Settings app">
+            Open Settings
           </Button>
-        ) : (
-          <Button variant={notifications.enabled ? 'secondary' : 'default'} disabled={busy} onPress={() => void toggle()}>
-            {notifications.enabled ? 'Turn off notifications' : 'Turn on notifications'}
-          </Button>
-        )}
-      </CardFooter>
+        </CardFooter>
+      ) : null}
     </Card>
   );
 }
