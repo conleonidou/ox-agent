@@ -1,6 +1,6 @@
 # Key places: design proposal
 
-Status: **Proposal, awaiting the owner's decisions** (section 11). Nothing here is built. If approved, it amends `docs/place-lookup-design.md` (decision P2 widens to a second purpose) and AGENTS.md guardrails 1 and 5, as P1–P6 did.
+Status: **Approved by the owner on 6 November 2026** (K1–K7, all as recommended). Being built in phases K-1 to K-4 (section 12). It amends `docs/place-lookup-design.md` (decision P2 widens to a second purpose) and AGENTS.md guardrails 1 and 5, as P1–P6 did.
 
 Written against: `main` at `eee26f1` (after PR #65).
 
@@ -162,6 +162,8 @@ Key places and answers are personal memory. They never enter a lead payload or a
 | K5 | The model words the facts, never adds a reason or role (section 7) | Yes |
 | K6 | **Find key places** off until the person turns it on | Yes; shop naming's consent doesn't cover a new purpose (guardrail 10) |
 | K7 | Record K1–K6 in AGENTS.md guardrails 1 and 5 as an owner decision, and note in `docs/place-lookup-design.md` that P2 has a second purpose | Yes |
+
+The owner approved K1–K7 on 6 November 2026, and asked that key places not be shown as the usual card, and that the person can answer without typing anything. Section 6.1 is therefore a starting point; the frontend records the final presentation there.
 
 ## 12. Phases
 
