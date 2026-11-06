@@ -63,7 +63,7 @@ export function Marker({ children }: { children: ReactNode }) {
   return (
     <View style={styles.marker} accessibilityRole="text">
       <View style={[styles.rule, { backgroundColor: theme.border }]} />
-      <Text variant="eyebrow" style={styles.markerText}>
+      <Text variant="footnote" style={styles.markerText}>
         {children}
       </Text>
       <View style={[styles.rule, { backgroundColor: theme.border }]} />

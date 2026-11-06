@@ -7,12 +7,13 @@ import { Text } from './text';
 import { spacing, useTheme } from './theme';
 
 /**
- * Secondary explanation kept one tap away (HIG Disclosure controls): a row with a label and a
+ * Secondary explanation kept one tap away (HIG Disclosure controls): a row with a descriptive label
+ * ("Provide a descriptive label indicating what is disclosed or hidden") and a
  * chevron that turns to point down when open, and the text below it. The text is in the tree only
  * while open, so VoiceOver reads it right after the expanded button. Motion: the chevron turns in
  * 200ms and the text fades in over 180ms, both ease-out; Reduce Motion keeps the fade only.
  */
-export function Disclosure({ label = 'Details', hint, children }: { label?: string; hint?: string; children: ReactNode }) {
+export function Disclosure({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   const theme = useTheme();
   const reduced = useReducedMotion();
   const [open, setOpen] = useState(false);

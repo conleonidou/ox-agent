@@ -66,7 +66,7 @@ function OnThisIPhone() {
         <CardTitle>Stays on this iPhone</CardTitle>
       </CardHeader>
       <Rows>
-        <Row title="Your memory">Purchases, routines and their evidence. Sent to no one, us and merchants included.</Row>
+        <Row title="Memory">Purchases, routines and their evidence. Sent to no one, us and merchants included.</Row>
         <Row title="Backups">Not in iCloud or computer backups, so not restored on a new iPhone.</Row>
         <Row title="Conclusions">Fixed rules, never a language model. Deleting a purchase removes what came from it.</Row>
         <Row title="Fictional example">Coffee Lab is stored apart and never changes your memory.</Row>
@@ -135,7 +135,7 @@ function Sources() {
         <Row title="Bank text messages">Your Message automation passes each one. OX reads it on this iPhone, then removes it.</Row>
       </Rows>
       <CardContent>
-        <Disclosure label="Details">
+        <Disclosure label="When recording starts">
           <Text variant="muted">
             Recording starts only when you set up an automation, and only from then on. A purchase from a bank message is stored at lower confidence than
             Apple Pay.
@@ -214,12 +214,17 @@ function OxNotifications() {
       </CardHeader>
       <CardContent>
         <Text>Posted by this iPhone, never through a push server.</Text>
-        <Disclosure label="Details">
+        <Disclosure label="When OX writes">
           <Text variant="muted">
             OX writes when a routine changes and once a week, from fixed rules. Its messages are deleted with the purchases they rely on. You can reply from a
             notification.
           </Text>
-          <Text variant="muted">To hide message text on the lock screen, set Settings › Notifications › Show Previews to When Unlocked or Never.</Text>
+          <Text variant="muted">To hide message text on the lock screen, set Show Previews to When Unlocked or Never.</Text>
+          <View style={styles.inline}>
+            <Button size="sm" variant="secondary" onPress={() => void Linking.openSettings()} accessibilityHint="Opens OX in the Settings app">
+              Open Settings
+            </Button>
+          </View>
         </Disclosure>
       </CardContent>
       <CardFooter>
@@ -263,4 +268,5 @@ const styles = StyleSheet.create({
   row: { gap: 2, paddingVertical: spacing[3] },
   rowTop: { flexDirection: 'row', alignItems: 'baseline', gap: spacing[3] },
   rowTitle: { flex: 1 },
+  inline: { flexDirection: 'row' },
 });

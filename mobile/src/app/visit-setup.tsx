@@ -85,7 +85,7 @@ function VisitRecording() {
   const naming = OxPlaces.enabled();
   const mapOn = OxPlaces.mapEnabled();
   const [status, setStatus] = useState<VisitStatus>(() => OxLocation.status());
-  // Set by a tap on Turn on or Allow Always: recording starts as soon as iOS reports Always and
+  // Set by a tap on Turn on or Continue: recording starts as soon as iOS reports Always and
   // Precise Location, whenever that is (after a prompt, or back from Settings).
   const wantsOn = useRef(false);
   const refresh = useCallback(() => {
@@ -172,7 +172,11 @@ function VisitRecording() {
         ) : null}
         <CardFooter style={styles.footer}>
           {step === 'start' || step === 'ready' ? <Button onPress={() => void turnOn()}>Turn on visit recording</Button> : null}
-          {step === 'needsAlways' ? <Button onPress={() => void turnOn()}>Allow Always</Button> : null}
+          {step === 'needsAlways' ? (
+            <Button onPress={() => void turnOn()} accessibilityHint="Shows the iOS location request">
+              Continue
+            </Button>
+          ) : null}
           {step === 'needsAlways' || step === 'needsPrecise' || step === 'blocked' ? (
             <Button variant={step === 'needsAlways' ? 'secondary' : 'default'} onPress={openSettings}>
               Open Settings
@@ -193,7 +197,7 @@ function VisitRecording() {
         </CardHeader>
         <CardContent>
           <Text>Sends one position per visit, and nothing else, to Apple Maps. Never when, how long or what you bought.</Text>
-          <Disclosure label="Details">
+          <Disclosure label="What Apple sees, what OX keeps">
             <Text variant="muted">
               Apple can see your iPhone was near that point. OX keeps each position on this iPhone and sends it nowhere else.
             </Text>
@@ -222,7 +226,7 @@ function VisitRecording() {
         </CardHeader>
         <CardContent>
           <Text>Loads map images from Apple for the area on screen. Your places’ names and visits are never sent.</Text>
-          <Disclosure label="Details">
+          <Disclosure label="What Apple sees">
             <Text variant="muted">
               Home shows your places on an Apple map once OX knows where they are. Apple can see roughly which area you’re looking at. Your places are pinned on
               this iPhone.

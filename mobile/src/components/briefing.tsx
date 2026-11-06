@@ -35,7 +35,7 @@ export function Briefing() {
         : 'I learn your routines from Apple Pay and tell you when one changes.';
   return (
     <Hero>
-      {nudge !== undefined ? <Text variant="eyebrow">Routine change</Text> : null}
+      {nudge !== undefined ? <Text variant="muted">Routine change</Text> : null}
       <Text variant="lead">{nudge?.text ?? spoken ?? intro}</Text>
       {entries.length > 0 ? (
         <StatRow style={styles.stats}>

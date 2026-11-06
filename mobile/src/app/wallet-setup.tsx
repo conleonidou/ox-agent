@@ -89,8 +89,8 @@ function WalletSteps() {
       </Card>
       <Card>
         <CardHeader>
-          <Text variant="eyebrow">Optional</Text>
           <CardTitle>Bank text messages</CardTitle>
+          <CardDescription>Optional</CardDescription>
         </CardHeader>
         <CardContent>
           <CardDescription>{MESSAGE_STEPS}</CardDescription>
