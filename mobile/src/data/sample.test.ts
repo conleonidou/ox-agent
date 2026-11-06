@@ -8,6 +8,8 @@ import {
   formatDate,
   formatInterval,
   formatNumber,
+  markLine,
+  moreSureLine,
   recency,
   routineSummary,
   confidenceLabel,
@@ -58,6 +60,15 @@ describe('Coffee Lab sample', () => {
     );
     expect(explanationSummary({ merchantId: entry!.merchant.id, relationship: r, events: [] })).toBe('Not enough purchases yet to see a routine.');
     expect(explanation({ merchantId: entry!.merchant.id, relationship: r, events: [] })).toBe('Not enough active purchases to explain a routine.');
+    const as = (relationship: typeof r) => ({ merchantId: entry!.merchant.id, relationship, events: entry!.events });
+    expect(moreSureLine(as(r))).toBe('A purchase here would show the routine goes on.');
+    expect(markLine(as(r))).toBeNull();
+    expect(markLine(as({ ...r, state: 'AT_RISK' }))).toBe('OX calls it stopped after 21 days without a purchase.');
+    expect(moreSureLine(as({ ...r, state: 'REGULAR' }))).toBe('More purchases on this rhythm make OX more sure.');
+    expect(markLine(as({ ...r, state: 'REGULAR' }))).toMatch(/^OX calls it overdue after \d+(\.\d)? days without a purchase\.$/);
+    expect(moreSureLine(as({ ...r, relationshipType: 'OCCASIONAL' }))).toBe('OX is more sure after a few more purchases here.');
+    expect(markLine(as({ ...r, relationshipType: 'OCCASIONAL' }))).toBeNull();
+    expect(moreSureLine({ merchantId: entry!.merchant.id, relationship: r, events: [] })).toBe('OX is more sure after a few more purchases here.');
     expect(formatDate(r.updatedAtMillis)).toBe('27 Mar 2026, 08:00 UTC');
     expect(dayName(r.features.dominantDayOfWeek!)).toBe('Friday');
     expect(stateSentence(r.state)).toBe('Looks like you stopped going');

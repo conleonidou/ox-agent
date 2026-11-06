@@ -115,6 +115,35 @@ export function explanationSummary(entry: ExplainableRelationship): string {
   }
 }
 
+/** True when explanationSummary states a routine: a regular with a learned interval. */
+function hasRoutine(entry: ExplainableRelationship): RelationshipAnalysis | null {
+  const a = analysisOf(entry);
+  return a !== null && a.expectedIntervalHours !== null && entry.relationship.relationshipType === 'REGULAR' ? a : null;
+}
+
+const GAP_STATES: readonly RelationshipState[] = ['AT_RISK', 'LAPSED', 'DORMANT'];
+
+/** What would make OX more sure, in plain words, on the same branches as explanationSummary. */
+export function moreSureLine(entry: ExplainableRelationship): string | null {
+  if (hasRoutine(entry) === null) return 'OX is more sure after a few more purchases here.';
+  return GAP_STATES.includes(entry.relationship.state)
+    ? 'A purchase here would show the routine goes on.'
+    : 'More purchases on this rhythm make OX more sure.';
+}
+
+/**
+ * The next threshold in plain words, only when explanationSummary doesn't already state it: when
+ * a routine is on time, and when it is overdue but not yet lapsed.
+ */
+export function markLine(entry: ExplainableRelationship): string | null {
+  const a = hasRoutine(entry);
+  if (a === null) return null;
+  const state = entry.relationship.state;
+  if (state === 'AT_RISK') return `OX calls it stopped after ${formatInterval(a.lapseAfterHours)} without a purchase.`;
+  if (GAP_STATES.includes(state)) return null;
+  return `OX calls it overdue after ${formatInterval(a.riskAfterHours)} without a purchase.`;
+}
+
 /**
  * The state in at most five words, for the place subtitle and home rows. stateSentence keeps the
  * longer wording the agent's facts are written in.
