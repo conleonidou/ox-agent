@@ -3,7 +3,6 @@ import { Alert as NativeAlert, AppState, Linking, ScrollView, StyleSheet } from 
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { visitStay, visitWhen } from '@/components/visit-time';
-import { formatDate } from '@/core/presentation';
 import { nearLine } from '@/core/visits';
 import { OxPlaces } from '@/platform/places';
 import { OxLocation, type VisitStatus } from '@/platform/visits';
@@ -27,6 +26,7 @@ import {
   ItemDescription,
   ItemTitle,
   Separator,
+  SwitchRow,
   Text,
   haptic,
   spacing,
@@ -85,7 +85,7 @@ function VisitRecording() {
   const naming = OxPlaces.enabled();
   const mapOn = OxPlaces.mapEnabled();
   const [status, setStatus] = useState<VisitStatus>(() => OxLocation.status());
-  // Set by a tap on Turn on or Continue: recording starts as soon as iOS reports Always and
+  // Set by turning on Record visits or a tap on Continue: recording starts as soon as iOS reports Always and
   // Precise Location, whenever that is (after a prompt, or back from Settings).
   const wantsOn = useRef(false);
   const refresh = useCallback(() => {
@@ -166,12 +166,21 @@ function VisitRecording() {
         {step === 'recording' ? (
           <CardContent>
             <Text variant="muted">
-              {status.lastVisitAt === null ? 'Last visit: none yet' : `Last visit: ${formatDate(status.lastVisitAt)}`}
+              {status.lastVisitAt === null ? 'Last visit: none yet' : `Last visit: ${visitWhen(status.lastVisitAt)}`}
             </Text>
           </CardContent>
         ) : null}
+        {step === 'start' || step === 'ready' || step === 'recording' ? (
+          <CardContent>
+            <SwitchRow
+              label="Record visits"
+              value={step === 'recording'}
+              onValueChange={(on) => (on ? void turnOn() : turnOff())}
+              hint={step === 'start' ? 'Shows the iOS location requests' : undefined}
+            />
+          </CardContent>
+        ) : null}
         <CardFooter style={styles.footer}>
-          {step === 'start' || step === 'ready' ? <Button onPress={() => void turnOn()}>Turn on visit recording</Button> : null}
           {step === 'needsAlways' ? (
             <Button onPress={() => void turnOn()} accessibilityHint="Shows the iOS location request">
               Continue
@@ -182,21 +191,18 @@ function VisitRecording() {
               Open Settings
             </Button>
           ) : null}
-          {step === 'recording' ? (
-            <Button variant="secondary" onPress={turnOff}>
-              Turn off visit recording
-            </Button>
-          ) : null}
         </CardFooter>
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Name nearby shops</CardTitle>
-          <CardDescription>{naming ? 'On' : 'Off'}</CardDescription>
-        </CardHeader>
         <CardContent>
-          <Text>Sends one position per visit, and nothing else, to Apple Maps. Never when, how long or what you bought.</Text>
+          <SwitchRow
+            label="Name nearby shops"
+            value={naming}
+            onValueChange={setPlaceLookup}
+            hint="Sends each new visit position to Apple Maps to name the shops near it">
+            Sends one position per visit, and nothing else, to Apple Maps. Never when, how long or what you bought.
+          </SwitchRow>
           <Disclosure label="What Apple sees, what OX keeps">
             <Text variant="muted">
               Apple can see your iPhone was near that point. OX keeps each position on this iPhone and sends it nowhere else.
@@ -206,26 +212,13 @@ function VisitRecording() {
             </Text>
           </Disclosure>
         </CardContent>
-        <CardFooter>
-          <Button
-            variant="secondary"
-            onPress={() => {
-              haptic.commit();
-              setPlaceLookup(!naming);
-            }}
-            accessibilityHint={naming ? 'Stops sending visit positions to Apple Maps' : 'Sends each new visit position to Apple Maps to name nearby shops'}>
-            {naming ? 'Stop naming shops' : 'Name nearby shops'}
-          </Button>
-        </CardFooter>
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Map</CardTitle>
-          <CardDescription>{mapOn ? 'On' : 'Off'}</CardDescription>
-        </CardHeader>
         <CardContent>
-          <Text>Loads map images from Apple for the area on screen. Your places’ names and visits are never sent.</Text>
+          <SwitchRow label="Show the map" value={mapOn} onValueChange={setMap} hint="Shows your places on an Apple map on home">
+            Loads map images from Apple for the area on screen. Your places’ names and visits are never sent.
+          </SwitchRow>
           <Disclosure label="What Apple sees">
             <Text variant="muted">
               Home shows your places on an Apple map once OX knows where they are. Apple can see roughly which area you’re looking at. Your places are pinned on
@@ -233,17 +226,6 @@ function VisitRecording() {
             </Text>
           </Disclosure>
         </CardContent>
-        <CardFooter>
-          <Button
-            variant="secondary"
-            onPress={() => {
-              haptic.commit();
-              setMap(!mapOn);
-            }}
-            accessibilityHint={mapOn ? 'Shows your places as a list, with no map loaded from Apple' : 'Shows your places on an Apple map on home'}>
-            {mapOn ? 'Hide the map' : 'Show the map'}
-          </Button>
-        </CardFooter>
       </Card>
 
       {visitCount > 0 ? (

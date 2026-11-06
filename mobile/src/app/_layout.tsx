@@ -78,6 +78,7 @@ export default function RootLayout() {
             <Stack.Screen name="wallet-setup" options={{ ...sheet, title: 'Apple Pay recording', sheetAllowedDetents: [0.6, 1] }} />
             <Stack.Screen name="visit-setup" options={{ ...sheet, title: 'Visit recording', sheetAllowedDetents: [0.6, 1] }} />
             <Stack.Screen name="lead/[merchantId]" options={{ ...sheet, title: 'Subscribe', sheetAllowedDetents: [1] }} />
+            <Stack.Screen name="same-place/[merchantId]" options={{ ...sheet, title: 'Same place as…', sheetAllowedDetents: [1] }} />
             {/* Asking OX unfolds from the bottom over home rather than moving to another screen. */}
             <Stack.Screen name="chat" options={{ ...sheet, title: 'OX', sheetAllowedDetents: [1] }} />
           </Stack>

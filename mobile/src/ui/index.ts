@@ -17,5 +17,6 @@ export { Progress } from './progress';
 export { SectionHeader } from './section';
 export { Separator } from './separator';
 export { SwipeAction } from './swipe';
+export { SwitchRow } from './switch-row';
 export { Text } from './text';
 export { dark, darkElevated, Elevated, light, radius, spacing, themeFor, useTheme, type ColorTokens } from './theme';

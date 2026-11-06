@@ -67,13 +67,13 @@ Visits never leave the phone. There are no maps, no place-name lookups and no ne
    - that they never leave the iPhone;
    - that OX never looks up place names or shows maps, so nothing is sent to Apple;
    - that turning it off can delete them.
-3. **Turn on visit recording** requests When In Use. It then requests Always and starts monitoring.
+3. **Turn on visit recording** requests When In Use. It then requests Always and starts monitoring. *(Since 6 November 2026 this is a **Record visits** switch row; with While Using only, a **Continue** button asks for Always. Owner decision, 6 November 2026 ("use switches, per HIG"): on/off settings are list-row switches, label on the left and switch on the right, with their one line under them (HIG Toggles: "Use the switch style only in a list row, where the row gives context").)*
 4. The sheet states the outcome:
    - **On:** "Recording visits", then "Last visit: none yet" (then a date). *(Wording as of 6 November 2026.)*
    - **Needs Always:** a button to open Settings, with the exact steps (Location › Always).
    - **Needs Precise Location:** a button to open Settings (Precise Location on).
    - **Denied or restricted:** a button to open Settings.
-5. **Turn off visit recording** stops monitoring, then offers **Delete all visits** (confirmation: "N visits will be deleted and recording stops. This can't be undone.").
+5. **Turn off visit recording** (turning the **Record visits** switch off, after a confirmation that recorded visits stay) stops monitoring, then offers **Delete all visits** (confirmation: "N visits will be deleted and recording stops. This can't be undone.").
 
 Entry points: a button in the Privacy Center's new Visits section, and an outline button **Visit recording** in Home's footer, beside **Apple Pay recording**.
 
@@ -93,7 +93,7 @@ When there is no anchor, or visits are off, the card is not shown, so the screen
 
 ### 5.3 Privacy Center (`mobile/src/app/privacy.tsx`)
 
-Add a section titled **Visits**. *Superseded wording:* the quote below is the original V-1 text. Since `docs/place-lookup-design.md` (section 7) and `docs/places-map-design.md` (section 5) the card names shops and shows a map, and since 6 November 2026 it reads "On · *N* visits recorded", a **Name nearby shops** row and a **Map** row, each with one line saying what is sent to Apple, and a **What Apple sees, what OX keeps** disclosure with the location permission, the anchor rule and the retention below.
+Add a section titled **Visits**. *Superseded wording:* the quote below is the original V-1 text. Since `docs/place-lookup-design.md` (section 7) and `docs/places-map-design.md` (section 5) the card names shops and shows a map, and since 6 November 2026 it reads "On · *N* visits recorded", a **Name nearby shops** switch row and a **Show the map** switch row, each with one line saying what is sent to Apple, and a **What Apple sees, what OX keeps** disclosure with the location permission, the anchor rule and the retention below.
 
 > Visits are recorded only after you turn on Visit recording and give OX Always and Precise location. iOS tells OX when you stayed somewhere and for how long. OX rounds the position to about 10 metres before saving it, keeps it on this iPhone only, and never sends it anywhere. OX never looks up place names or shows maps, because that would contact Apple's servers. A visit counts for a place only after two Apple Pay purchases there were made during a visit. Visits that match no place are deleted after 30 days, and every visit after a year. "Delete all visits" removes them all at once.
 

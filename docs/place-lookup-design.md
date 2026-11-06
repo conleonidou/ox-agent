@@ -105,13 +105,13 @@ Replace the visit sheet's "What OX never does" card and the Privacy Center's Vis
 
 > OX keeps the position iOS reports for each visit on this iPhone. To name the shops nearby, OX sends that one position, and nothing else, to Apple Maps. Apple can see your iPhone was near that point; it doesn't learn when, for how long or what you bought. OX never sends a position anywhere else. Visits are deleted after a year, or whenever you choose.
 
-Since 6 November 2026 both shorten it. The visit sheet's **Name nearby shops** card and the Privacy Center's **Name nearby shops** row show On or Off and one visible line:
+Since 6 November 2026 both shorten it. The visit sheet's **Name nearby shops** card and the Privacy Center's **Name nearby shops** row show a switch and one visible line:
 
 > Sends one position per visit, and nothing else, to Apple Maps. Never when, how long or what you bought.
 
 The rest sits one tap away: under **Details** on the visit sheet ("Apple can see your iPhone was near that point. OX keeps each position on this iPhone and sends it nowhere else." and the retention), and under **What Apple sees, what OX keeps** in the Privacy Center.
 
-A **Name nearby shops** setting, on by default (P3), sits under it, shown as On or Off with a **Stop naming shops** / **Name nearby shops** button, the app's usual on/off control. Turning it off stops all lookups at once; candidates already stored stay until their visit is deleted.
+A **Name nearby shops** setting, on by default (P3), sits under it as a list-row switch. Owner decision, 6 November 2026 ("use switches, per HIG"): on/off settings are list-row switches, label on the left and switch on the right, with their one line under them (HIG Toggles: "Use the switch style only in a list row, where the row gives context"). This replaces the earlier **Stop naming shops** / **Name nearby shops** button. Turning it off stops all lookups at once; candidates already stored stay until their visit is deleted.
 
 ## 8. Testing
 

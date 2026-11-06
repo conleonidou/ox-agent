@@ -6,7 +6,7 @@ import { KeyboardStickyView, useKeyboardState } from 'react-native-keyboard-cont
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MAX_QUESTION, type AgentMessage } from '@/core/agent';
-import { formatDate } from '@/core/presentation';
+import { localDay } from '@/components/visit-time';
 import { useLifeGraph } from '@/state/life-graph';
 import {
   Bubble,
@@ -34,8 +34,8 @@ import {
 
 const LABELS: Partial<Record<AgentMessage['kind'], string>> = { NUDGE: 'Routine change', DIGEST: 'Weekly summary' };
 
-/** "1 Nov 2026" from "1 Nov 2026, 08:43 UTC". */
-const dayOf = (millis: number) => formatDate(millis).split(',')[0]!;
+/** The day of a message in the iPhone's time zone, e.g. "1 Nov 2026". */
+const dayOf = (millis: number) => localDay(millis);
 
 type Row = { kind: 'day'; id: string; label: string } | { kind: 'message'; id: string; message: AgentMessage };
 

@@ -48,16 +48,16 @@ A deterministic check sits beside the RFC Privacy Gate, as the place lookup's do
 
 ## 5. Disclosure and the switch
 
-- **Visit recording** gets a **Map** card: "On/Off", one visible line, a **Details** disclosure, and **Hide the map** / **Show the map**.
+- **Visit recording** gets a **Map** card: a **Show the map** switch row, one visible line under it, and a **What Apple sees** disclosure. Owner decision, 6 November 2026 ("use switches, per HIG"): on/off settings are list-row switches, label on the left and switch on the right, with their one line under them (HIG Toggles: "Use the switch style only in a list row, where the row gives context"). This replaces the earlier **Hide the map** / **Show the map** button.
   > Loads map images from Apple for the area on screen. Your places' names and visits are never sent.
 
-  Under **Details**:
+  Under **What Apple sees**:
   > Home shows your places on an Apple map once OX knows where they are. Apple can see roughly which area you're looking at. Your places are pinned on this iPhone.
 - **The Privacy Center**'s Visits card has a **Map** row, On or Off, with one line:
   > Loads map images from Apple for the area on screen. Your places are pinned on this iPhone.
 
   What Apple can see (roughly which area the map shows) and that names and visits are never sent sit under its **What Apple sees, what OX keeps** disclosure.
-- The switch is on by default (G3) and stored like **Name nearby shops** (`ox.places.map.off` in `UserDefaults`).
+- The switch is on by default (G3), shown as a list-row switch in Visit recording and in the Privacy Center's Visits card, and stored like **Name nearby shops** (`ox.places.map.off` in `UserDefaults`).
 
 ## 6. Scan
 
@@ -67,7 +67,7 @@ A deterministic check sits beside the RFC Privacy Gate, as the place lookup's do
 
 - Unit tests: the check's allow and every deny reason (`map-display.test.ts`), the once-a-day audit and the fail-closed path (`data/map-display.test.ts`), and the pin rules: exact, approximate, one visit with two purchases, no paid visit, scattered visits and deletion (`place.test.ts`, `data/visits.test.ts`).
 - Simulator build: the native view compiles in the app.
-- On the iPhone: home shows pins for anchored places, a pin opens its place, and **Hide the map** brings the list back.
+- On the iPhone: home shows pins for anchored places, a pin opens its place, and turning **Show the map** off brings the list back.
 
 ## 8. Decisions for the owner
 
