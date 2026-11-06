@@ -91,16 +91,16 @@ const unresolved = (reason: WalletReason): WalletResult => ({ kind: 'unresolved'
 export function describeWalletReason(reason: WalletReason): string {
   switch (reason) {
     case 'INVALID_TIMESTAMP':
-      return 'Its time could not be read';
+      return "Time couldn't be read";
     case 'INPUT_TOO_LONG':
-      return 'The details were too long';
+      return 'Details too long';
     case 'AMBIGUOUS_MERCHANT':
-      return 'The place name was missing or unclear';
+      return 'Place name missing or unclear';
     case 'UNSUPPORTED_CURRENCY':
-      return 'The amount had no currency OX knows (€, £, EUR, GBP or USD)';
+      return 'Unknown currency (OX reads €, £, EUR, GBP, USD)';
     case 'INVALID_AMOUNT':
-      return 'The amount was not a plain price';
+      return "Amount wasn't a plain price";
     case 'NOT_A_PURCHASE':
-      return 'It looked like a refund or a card check, not a purchase';
+      return 'Looked like a refund or card check';
   }
 }

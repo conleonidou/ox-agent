@@ -63,31 +63,79 @@ export function analysisOf(entry: ExplainableRelationship): RelationshipAnalysis
 /** Days from the last observed purchase to the evaluation, e.g. "35 days". */
 export function recency(relationship: MerchantRelationship): string {
   const days = Math.floor((relationship.updatedAtMillis - relationship.lastSeenAtMillis) / 86_400_000);
-  return days <= 0 ? 'less than a day' : days === 1 ? '1 day' : `${days} days`;
+  return days <= 0 ? 'under a day' : days === 1 ? '1 day' : `${days} days`;
 }
 
+const purchases = (n: number) => `${n} ${n === 1 ? 'purchase' : 'purchases'}`;
+
+/** The full reasoning ("Show details"): evidence, last gap, learned interval and the rule that applied. */
 export function explanation(entry: ExplainableRelationship): string {
   const a = analysisOf(entry);
-  if (a === null) return 'There is not enough active evidence to explain a routine.';
+  if (a === null) return 'Not enough active purchases to explain a routine.';
   const r = entry.relationship;
-  const n = r.observationIds.length;
-  const base = `${n} supporting ${n === 1 ? 'observation' : 'observations'}. Last observed purchase ${recency(r)} before this evaluation.`;
-  if (a.expectedIntervalHours === null) return `${base} A regular purchase pattern has not been established.`;
+  const base = `${purchases(r.observationIds.length)}, the last ${recency(r)} before this check.`;
+  if (a.expectedIntervalHours === null) return `${base} No usual gap yet.`;
   let rule: string;
   switch (r.state) {
     case 'AT_RISK':
-      rule = `The gap has reached the at-risk threshold of ${formatInterval(a.riskAfterHours)}.`;
+      rule = `At-risk mark of ${formatInterval(a.riskAfterHours)} reached.`;
       break;
     case 'LAPSED':
-      rule = `The gap has reached the lapse threshold of ${formatInterval(a.lapseAfterHours)}.`;
+      rule = `Lapse mark of ${formatInterval(a.lapseAfterHours)} reached.`;
       break;
     case 'DORMANT':
-      rule = 'The gap has exceeded the lapse threshold plus 180 days.';
+      rule = 'More than 180 days past the lapse mark.';
       break;
     default:
-      rule = `The latest purchase is within the at-risk threshold of ${formatInterval(a.riskAfterHours)}.`;
+      rule = `Within the at-risk mark of ${formatInterval(a.riskAfterHours)}.`;
   }
-  return `${base} The learned interval is ${formatInterval(a.expectedIntervalHours)}. ${rule}`;
+  return `${base} Usual gap ${formatInterval(a.expectedIntervalHours)}. ${rule}`;
+}
+
+/**
+ * One short line (at most 12 words) above "Show details". A rhythm is stated only for a regular
+ * with a learned interval, the same rule the agent uses before it speaks of a routine (guardrail 7).
+ */
+export function explanationSummary(entry: ExplainableRelationship): string {
+  const a = analysisOf(entry);
+  if (a === null) return 'Not enough purchases yet to see a routine.';
+  const r = entry.relationship;
+  const soFar = `${purchases(r.observationIds.length)} so far.`;
+  if (a.expectedIntervalHours === null) return `${soFar} No usual gap yet.`;
+  if (r.relationshipType !== 'REGULAR') return `${soFar} No steady routine yet.`;
+  switch (r.state) {
+    case 'AT_RISK':
+      return `Gap is past the at-risk mark of ${formatInterval(a.riskAfterHours)}.`;
+    case 'LAPSED':
+      return `Gap is past the lapse mark of ${formatInterval(a.lapseAfterHours)}.`;
+    case 'DORMANT':
+      return 'Gap is far past the lapse mark.';
+    default:
+      return `Based on ${purchases(r.observationIds.length)}, about every ${formatInterval(a.expectedIntervalHours)}.`;
+  }
+}
+
+/**
+ * The state in at most five words, for the place subtitle and home rows. stateSentence keeps the
+ * longer wording the agent's facts are written in.
+ */
+export function stateHeadline(state: RelationshipState): string {
+  switch (state) {
+    case 'NEW':
+      return 'Just started';
+    case 'OCCASIONAL':
+      return 'Now and then';
+    case 'REGULAR':
+      return 'On your usual rhythm';
+    case 'AT_RISK':
+      return 'Next purchase looks overdue';
+    case 'LAPSED':
+      return 'Seems you stopped going';
+    case 'RETURNED':
+      return 'Back after a break';
+    case 'DORMANT':
+      return 'Inactive for a long time';
+  }
 }
 
 /** What a relationship state means in everyday words (headline of a timeline card). */
