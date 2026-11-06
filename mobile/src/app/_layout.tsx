@@ -73,7 +73,15 @@ export default function RootLayout() {
                 headerBackTitle: (route.params as { memory?: string } | undefined)?.memory === 'sample' ? 'Example' : 'Home',
               })}
             />
-            <Stack.Screen name="privacy" options={{ title: 'Privacy', headerBackTitle: 'Home' }} />
+            <Stack.Screen
+              name="key-place/[id]"
+              options={({ route }) => ({
+                title: '',
+                headerLargeTitle: false,
+                headerBackTitle: (route.params as { memory?: string } | undefined)?.memory === 'sample' ? 'Example' : 'Back',
+              })}
+            />
+            <Stack.Screen name="privacy"options={{ title: 'Privacy', headerBackTitle: 'Home' }} />
             <Stack.Screen name="model-check" options={{ title: 'Model check', headerBackTitle: 'Home' }} />
             <Stack.Screen name="wallet-setup" options={{ ...sheet, title: 'Apple Pay recording', sheetAllowedDetents: [0.6, 1] }} />
             <Stack.Screen name="visit-setup" options={{ ...sheet, title: 'Visit recording', sheetAllowedDetents: [0.6, 1] }} />

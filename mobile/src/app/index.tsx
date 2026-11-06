@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Briefing } from '@/components/briefing';
 import { NewPlacesCard, UnreadPurchasesCard } from '@/components/memory-progress';
+import { OxOrb, ORB_SIZE } from '@/components/ox-orb';
 import { PlacesMap } from '@/components/places-map';
 import { SetupCard } from '@/components/setup-card';
 import { LEAD_MIN_PURCHASES_365D } from '@/core/leads';
@@ -24,7 +25,6 @@ import {
   EmptyMedia,
   EmptyTitle,
   Footnote,
-  GlassSurface,
   LinkRow,
   Monogram,
   PressableScale,
@@ -186,32 +186,20 @@ function Footer() {
 }
 
 /**
- * Always at the bottom of home, floating over the places: one tap opens the conversation with the
- * keyboard up. A Liquid Glass capsule where iOS has it, so the content scrolls visibly beneath (HIG
- * Materials: Liquid Glass for controls floating above content).
+ * OX itself, as one round control floating at the bottom of home, thumb-reachable above the home
+ * indicator: a tap opens the conversation, with the keyboard up unless OX is waiting for a reply.
+ * Its dot says OX has a question; the chat shows the question at the bottom.
  */
-function AskBar() {
-  const theme = useTheme();
+function AskOrb() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { memoryParams } = useLifeGraph();
+  const { memoryParams, openQuestions } = useLifeGraph();
   return (
     <View pointerEvents="box-none" style={[styles.dock, { bottom: Math.max(insets.bottom, spacing[3]) }]}>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel="Ask OX"
-        accessibilityHint="Opens the conversation"
-        onPress={() => router.push({ pathname: '/chat', params: { focus: '1', ...memoryParams } })}>
-        <GlassSurface interactive style={styles.ask}>
-          <Monogram label="OX" size={32} filled />
-          <Text variant="muted" style={styles.askText} numberOfLines={1}>
-            Ask OX about a place
-          </Text>
-          <View style={[styles.send, { backgroundColor: theme.primary }]}>
-            <Text style={[styles.arrow, { color: theme.primaryForeground }]}>↑</Text>
-          </View>
-        </GlassSurface>
-      </PressableScale>
+      <OxOrb
+        questions={openQuestions.length}
+        onPress={() => router.push({ pathname: '/chat', params: { ...(openQuestions.length > 0 ? {} : { focus: '1' }), ...memoryParams } })}
+      />
     </View>
   );
 }
@@ -226,7 +214,7 @@ export function Places() {
     <>
       <FlashList
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: ASK_HEIGHT + insets.bottom + spacing[8] }}
+        contentContainerStyle={{ paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: ORB_SIZE + insets.bottom + spacing[8] }}
         data={listed}
         keyExtractor={(entry) => entry.merchant.id}
         ListHeaderComponent={Header}
@@ -234,7 +222,7 @@ export function Places() {
         ItemSeparatorComponent={Gap}
         renderItem={({ item }) => <PlaceCard entry={item} />}
       />
-      <AskBar />
+      <AskOrb />
     </>
   );
 }
@@ -247,7 +235,6 @@ function Gap() {
   return <View style={styles.gap} />;
 }
 
-const ASK_HEIGHT = 56;
 const styles = StyleSheet.create({
   header: { gap: spacing[5], paddingBottom: spacing[3] },
   start: { alignSelf: 'flex-start' },
@@ -257,17 +244,6 @@ const styles = StyleSheet.create({
   gap: { height: spacing[3] },
   footer: { marginTop: spacing[6], paddingVertical: spacing[1] },
   rows: { gap: 0 },
-  dock: { position: 'absolute', left: spacing[5], right: spacing[5] },
-  ask: {
-    minHeight: ASK_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    borderRadius: ASK_HEIGHT / 2,
-    paddingLeft: spacing[3],
-    paddingRight: spacing[2],
-  },
-  askText: { flex: 1, fontSize: 17 },
-  send: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  arrow: { fontSize: 20, lineHeight: 22, fontWeight: '700' },
+  // Centred, as Siri sits: one target for either thumb.
+  dock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
 });

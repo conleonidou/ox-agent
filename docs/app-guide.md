@@ -17,7 +17,7 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 
   Below it are three totals: places, routines and purchases.
 - **Set up OX** (shown until setup is done) lists Apple Pay recording and Visit recording, each marked Set up, Review or Fix.
-- **Places** shows a map of the places OX knows the position of: one pin per place, and a tap on a pin opens it. A place gets a grey pin once you've paid there with Apple Pay during a recorded visit, marked approximate on its page, and a black pin once a second visit confirms where it is. The other places are listed under **Not on the map yet**, with where each stands: "Learning · 1 of about 4 purchases" until there is enough evidence, then the routine, such as "About every 7 days". Without any pinned place, or with **Show the map** turned off in Visit recording, home is the list alone. The map loads map images from Apple for the area on screen; your places are pinned on the iPhone.
+- **Places** shows a map of the places OX knows the position of: one pin per place, and a tap on a pin opens it. A place gets a grey pin once you've paid there with Apple Pay during a recorded visit, marked approximate on its page, and a black pin once a second visit confirms where it is. The other places are listed under **Not on the map yet**, with where each stands: "Learning · 1 of about 4 purchases" until there is enough evidence, then the routine, such as "About every 7 days". A key place shows as a soft ring around its landmark with its places' pins inside, while OX asks about it and after a Yes; a tap on the ring's name opens it. Without any pinned place, or with **Show the map** turned off in Visit recording, home is the list alone. The map loads map images from Apple for the area on screen; your places are pinned on the iPhone.
   - **A place seen for the first time** waits for you to confirm it:
     - **I shop here** starts learning it;
     - **Not mine** deletes its purchases;
@@ -25,14 +25,14 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
   - Tap a place to open its detail page.
 - **Before any place appears,** home says "No places yet · Places appear after a few purchases." and offers **Explore a fictional example**.
 - **At the end of home,** rows open Apple Pay recording, Visit recording and the fictional example.
-- **Ask OX about a place**, the glass bar floating at the bottom, opens the chat.
+- **The OX orb**, a round glass OX control floating at the bottom centre, opens the chat. It has a soft glow, grey in light mode and white in dark, that breathes slowly at rest and brightens when pressed; with Reduce Motion it holds still. While OX has a question for you, Apple's red notification badge with the number of questions sits on its top-trailing edge, and VoiceOver reads "Ask OX, OX has a question". The badge is the one colour in the app outside black, white and grey (owner decision, 6 November 2026).
 - **The hand button** at the top right opens the Privacy Center.
 
 ## A place
 
 <img src="screenshots/app/place.png" width="300" alt="Place detail for the fictional Coffee Lab: usual gap, days since the last purchase, confidence and why OX thinks so">
 
-- **The header** shows the place's letter in a ring, its name and the conclusion in a few words ("Seems you stopped going"; in the fictional example, "Fictional example · …"), then a card with the usual gap between purchases, days since the last one, and how confident OX is.
+- **The header** shows the place's letter in a ring, its name and the conclusion in a few words ("Seems you stopped going"; in the fictional example, "Fictional example · …"). For a place near a landmark, a quiet line follows, "Near University of Cyprus" (", a place you spend time" after a Yes); when the landmark is a key place, the line ends in › and opens it. Then a card with the usual gap between purchases, days since the last one, and how confident OX is.
 - **Why OX thinks so** says it in one line ("Based on 8 purchases, about every 7 days.", or "No purchase in 35 days. OX thinks you stopped going."). When the conclusion rests on a purchase not being seen (overdue, lapsed, inactive or a missed purchase), it adds in view that a missing record doesn't prove no purchase.
 - **Dates and counts** (a disclosure row under it) opens a few labelled rows in the iPhone's time zone, like iOS Settings: first purchase, last purchase (when it differs), purchases in the last 30 days and in the last 12 months (when it differs). Below them, in plain words: when OX would call the routine overdue or stopped (once one is learned and the line above doesn't already say it), what would make OX more sure ("OX is more sure after a few more purchases here."), and the missing-record caveat when it isn't already in view. Nothing already on screen is repeated, and nothing that doesn't exist yet is listed.
 - **Approximate location** appears while the place's map pin rests on one paid visit: where you paid and that a second paid visit confirms it.
@@ -40,6 +40,15 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 - **Purchases** lists the purchases behind the conclusion. **Not mine** removes one and recalculates everything derived from it, including any of OX's messages that relied on it.
 - **Offers from …** appears only for a partner in the signed partner catalog (see [Subscribe](#subscribe-to-a-partner)).
 - **Same place as…**, a button at the bottom under "For a shop named two ways.", joins a place that Apple Pay or a bank named in two ways. It opens a sheet listing your other places, each with its letter and name, with a search field at the top. You pick the other place and confirm; this place's purchases and names move there, OX recalculates it, and later purchases under either name go there too. OX never joins places by itself. Not shown in the fictional example.
+
+## Key places
+
+A key place is a university, airport, stadium or convention centre that several of your places, or one place you buy at often, are near (`docs/key-places-design.md`). OX finds them only with **Find key places** on.
+
+- **The page** shows the landmark's letter in a ring and its name, then what you said ("A place you spend time", "You said you don't spend time here") or, unanswered, "Near 2 of your places · 14 purchases".
+- **OX asks in the chat:** "You often buy near University of Cyprus. Do you spend time there?" You reply with one tap on "Yes, I do", "No" or "Not now", waiting on your side of the conversation; your reply becomes your message and OX acknowledges it. Nothing is typed, and the answer is recorded by fixed rules, never the model. While the question is open, the page shows "OX asked about this in the chat ›".
+- **The places near it** are listed, each opening its own page.
+- **Forget this** deletes your answer, its messages in the chat, and anything derived from it. OX asks again in the chat only after your next purchase at one of its places.
 
 ## Chat with OX
 
@@ -50,7 +59,7 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 - **Places still being learned:** OX answers about them in its own words too, from what it has so far ("still learning, 2 purchases recorded so far"). It may not say how often you go there or call it a routine until the fixed rules have learned one.
 - **How it's checked:** every number and place name must appear in those facts, links and addresses are refused, and a reply that claims a routine for a place still being learned is refused. If a reply fails, OX uses its standard answer, such as "I don't have enough reliable evidence about this place yet." Without the model, OX always answers with fixed sentences.
 - **Answers are deleted with their evidence:** each answer is tied to the purchases it relied on.
-- **Suggestions above the field** send a question about one of your places.
+- **Suggestions above the field** send a question about one of your places. While OX waits for your reply to its own question, its suggested replies show instead, and the chat opens without the keyboard.
 - **The ↑ button** beside the field sends your message.
 
 ## Apple Pay recording
@@ -80,6 +89,7 @@ From then on, each Apple Pay purchase reaches OX on the iPhone. The card name is
   - **The check before each lookup** is deterministic and audited: at most 50 a day, at least 10 seconds apart, and a place looked up in the last 30 days is not looked up again.
   - **Turning it off** stops every lookup at once.
 - **Show the map** (a switch): one line under it (map images from Apple for the area on screen; your places' names and visits are never sent).
+- **Find key places** (a switch, off until you turn it on): "Sends each place's rounded position, once, to Apple Maps to find a university, airport, stadium or convention centre nearby. Never when, how long or what you bought." **Delete key places**, shown once it is on or OX has found one, deletes every landmark found and every answer, after asking.
 - **Record visits** (a switch) turns recording on or off; turning it off asks first and keeps recorded visits. With While Using only, **Continue** asks iOS for Always, and **Open Settings** fixes a blocked or imprecise permission.
 - **Each card leads with its state and one line;** what Apple can see, what OX keeps and how long are under **What Apple sees, what OX keeps** and **What Apple sees**. When iOS has given only While Using, **Continue** shows the iOS request for Always.
 - **Does not change:** routines, missed-purchase detection or place matching.
@@ -94,7 +104,7 @@ It states only what is true of the installed build, one line per fact, with the 
 
 - **Stays on this iPhone:** memory (sent to no one), backups (excluded from iCloud and computer backups), conclusions (fixed rules, never a language model) and the fictional example (stored apart).
 - **What goes where:**
-  - **Visits:** on or off and how many are recorded, then **Name nearby shops** (one position per visit, and nothing else, to Apple Maps; never when, how long or what you bought) and **Show the map** (map images from Apple for the area on screen; places pinned on the iPhone), each a switch. **What Apple sees, what OX keeps** has what Apple can infer, the location permission, the anchor rule and retention.
+  - **Visits:** on or off and how many are recorded, then **Name nearby shops** (one position per visit, and nothing else, to Apple Maps; never when, how long or what you bought), **Show the map** (map images from Apple for the area on screen; places pinned on the iPhone) and **Find key places** (each place's rounded position, once, to Apple Maps to find a university, airport, stadium or convention centre nearby; never when, how long or what you bought; off until you turn it on), each a switch. **Delete key places** deletes every landmark found and every answer, after asking. **What Apple sees, what OX keeps** has what Apple can infer, the location permission, the anchor rule and retention.
   - **Purchases:** Apple Pay (merchant and amount, never the card name), the ready-made shortcut (Apple's iCloud link, opened in Shortcuts; OX sends nothing) and bank text messages (read on the iPhone, then removed).
   - **Partner offers:** nothing is sent; any future delivery asks you to approve the exact text.
 - **OX:** whether OX's own words are on (or why not), with how answers are checked behind a disclosure, and **Notifications from OX**: posted by the iPhone itself, never through a push server, as a switch row; when iOS blocks them, the line says so and **Open Settings** appears.

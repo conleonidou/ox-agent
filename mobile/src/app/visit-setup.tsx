@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert as NativeAlert, AppState, Linking, ScrollView, StyleSheet } from 'react-native';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
+import { FindKeyPlaces } from '@/components/find-key-places';
 import { visitStay, visitWhen } from '@/components/visit-time';
 import { nearLine } from '@/core/visits';
 import { OxPlaces } from '@/platform/places';
@@ -211,6 +212,12 @@ function VisitRecording() {
               A visit near none of your places and made during no purchase is deleted after 30 days, every visit after a year, or whenever you choose.
             </Text>
           </Disclosure>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardContent>
+          <FindKeyPlaces />
         </CardContent>
       </Card>
 

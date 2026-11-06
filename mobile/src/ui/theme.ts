@@ -1,5 +1,5 @@
 import { createContext, createElement, useContext, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { PlatformColor, useColorScheme } from 'react-native';
 
 /**
  * Semantic color tokens, following shadcn/ui's neutral theme (OKLCH chroma 0).
@@ -102,6 +102,13 @@ export const darkElevated: Partial<ColorTokens> = {
 export const radius = { sm: 6, md: 8, lg: 10, xl: 14, '2xl': 20, card: 26, full: 999 } as const;
 
 export const spacing = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 8: 32 } as const;
+
+/**
+ * The one colour outside the monochrome palette (owner decision, 6 November 2026): the notification
+ * badge on the OX orb is Apple's own badge, system red with white text, as on an app icon. Nothing
+ * else uses it. It is not a ColorToken, so theme.test.ts still holds every token to a pure grey.
+ */
+export const BADGE_COLORS = { background: PlatformColor('systemRed'), foreground: '#FFFFFF' } as const;
 
 /** Inside a sheet, surfaces use the elevated set. Set once by the sheet's screen (see `Elevated`). */
 export const ElevationContext = createContext(false);
