@@ -27,6 +27,8 @@ export type PlacesMapProps = ViewProps & {
   /** The map-display check's decision; anything but ALLOW draws and fetches nothing. */
   decision: { kind: string; reason: string };
   pins: readonly MapPin[];
+  /** The card's corner radius; the native view keeps the Apple logo and Legal link clear of it. */
+  cornerRadius?: number;
   onPinPress: (event: { nativeEvent: { id: string } }) => void;
 };
 

@@ -57,6 +57,9 @@ public class OxPlacesModule: Module {
       Prop("pins") { (view: OxPlacesMapView, pins: [MapPin]) in
         view.setPins(pins)
       }
+      Prop("cornerRadius") { (view: OxPlacesMapView, radius: Double) in
+        view.setCornerRadius(radius)
+      }
     }
 
     AsyncFunction("nearbyShops") { (decision: [String: String], lat: Double, lon: Double, radiusM: Int, promise: Promise) in
