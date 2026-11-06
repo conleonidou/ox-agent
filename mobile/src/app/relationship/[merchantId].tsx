@@ -1,5 +1,4 @@
 import { FlashList } from '@shopify/flash-list';
-import { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActionSheetIOS, Alert as NativeAlert, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -9,14 +8,15 @@ import {
   analysisOf,
   dayName,
   explanation,
+  explanationSummary,
   formatAmount,
   formatConfidence,
   formatDate,
   formatInterval,
   formatNumber,
   recency,
+  stateHeadline,
   stateLabel,
-  stateSentence,
   typeLabel,
 } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
@@ -29,6 +29,7 @@ import {
   CardHeader,
   CardTitle,
   DetailHeader,
+  Disclosure,
   Empty,
   EmptyContent,
   EmptyDescription,
@@ -41,6 +42,7 @@ import {
   ItemContent,
   ItemDescription,
   ItemTitle,
+  LinkRow,
   SectionHeader,
   Separator,
   Stat,
@@ -54,19 +56,20 @@ import {
 } from '@/ui';
 
 const DAY = 86_400_000;
+const NO_PROOF = 'A missing record doesn’t prove no purchase.';
 /** How many visits a place lists (docs/visits-design.md, section 5.2). */
 const PLACE_VISITS = 10;
 
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 
 /**
- * "Seen here 6 times in the last 30 days · paid with Apple Pay on 4". Counts only; a visit without
- * a purchase is "no purchase recorded", never proof that nothing was bought.
+ * "Seen here 6 times in 30 days · 4 with Apple Pay". Counts only; a visit without a purchase is
+ * "no purchase recorded", never proof that nothing was bought (docs/visits-design.md 5.4).
  */
 function seenLine(seen: number, paid: number): string {
-  if (seen === 0) return 'Not seen here in the last 30 days';
-  const payment = paid === 0 ? 'no Apple Pay purchase recorded' : paid === seen ? 'paid with Apple Pay each time' : `paid with Apple Pay on ${paid}`;
-  return `Seen here ${times(seen)} in the last 30 days · ${payment}`;
+  if (seen === 0) return 'Not seen here in 30 days';
+  const payment = paid === 0 ? 'no purchase recorded' : paid === seen ? 'paid with Apple Pay each time' : `${paid} with Apple Pay`;
+  return `Seen here ${times(seen)} in 30 days · ${payment}`;
 }
 
 /**
@@ -80,14 +83,9 @@ function ApproximateLocation({ merchantId }: { merchantId: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Location</CardTitle>
-        <CardDescription>Approximate</CardDescription>
+        <CardTitle>Approximate location</CardTitle>
+        <CardDescription>{`Where you paid with Apple Pay on ${visitWhen(pin.visitArrival)}. A second paid visit confirms it.`}</CardDescription>
       </CardHeader>
-      <CardContent>
-        <CardDescription>
-          {`Pinned on the map where you were on ${visitWhen(pin.visitArrival)}, when you paid here with Apple Pay. OX confirms the location after a second visit like it.`}
-        </CardDescription>
-      </CardContent>
     </Card>
   );
 }
@@ -99,7 +97,7 @@ function Visits({ merchantId }: { merchantId: string }) {
   const place = visitsFor(merchantId);
   if (place === null || place.visits.length === 0) return null;
   const confirmNotMe = (id: string) =>
-    NativeAlert.alert('Remove this visit?', 'It is deleted from your memory, and the counts for this place are recalculated. This cannot be undone.', [
+    NativeAlert.alert('Remove this visit?', 'The counts for this place are recalculated. This can’t be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -144,13 +142,12 @@ function Visits({ merchantId }: { merchantId: string }) {
 
 /**
  * A place, read top to bottom: what OX concluded (a headline card with its numbers),
- * the partner offer if any, why it thinks so, and the purchases behind it (each removable).
- * Statistics are behind "Show details".
+ * the partner offer if any, why it thinks so in one line, and the purchases behind it (each
+ * removable). The full reasoning and statistics are behind Details.
  */
 function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean }) {
   const router = useRouter();
   const { leadMatch, subscriptions, memoryParams } = useLifeGraph();
-  const [details, setDetails] = useState(false);
   const r = entry.relationship;
   const f = r.features;
   const explainable = { merchantId: entry.merchant.id, relationship: r, events: entry.events };
@@ -160,10 +157,12 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
   const subscribed = offer !== null && subscriptions.some((c) => c.merchantId === entry.merchant.id && c.recipientId === offer.partner.id);
   const interval = analysis?.expectedIntervalHours ?? null;
   const since = Math.max(0, Math.floor((r.updatedAtMillis - r.lastSeenAtMillis) / DAY));
+  // The caveat sits in view whenever the conclusion rests on a purchase not being seen (guardrail 7).
+  const absence = negative !== null || r.state === 'AT_RISK' || r.state === 'LAPSED' || r.state === 'DORMANT';
   return (
     <View style={styles.sections}>
       <DetailHeader glyph={initial(entry.merchant.displayName)} caption={sample ? 'Fictional example' : typeLabel(r.relationshipType)} title={entry.merchant.displayName}>
-        {stateSentence(r.state)}
+        {stateHeadline(r.state)}
       </DetailHeader>
 
       <Card>
@@ -180,7 +179,7 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
         <Card>
           <CardHeader>
             <CardTitle>{subscribed ? 'Subscribed to offers' : `Offers from ${offer.partner.displayName}`}</CardTitle>
-            <CardDescription>{subscribed ? 'On this iPhone only. Nothing has been sent.' : 'You review the exact text first. Nothing is sent.'}</CardDescription>
+            <CardDescription>{subscribed ? 'Saved on this iPhone. Nothing sent.' : 'You review the exact text. Nothing is sent.'}</CardDescription>
           </CardHeader>
           <CardFooter>
             <Button
@@ -197,33 +196,27 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
           <CardTitle>Why OX thinks so</CardTitle>
         </CardHeader>
         <CardContent>
-          <Text>{explanation(explainable)}</Text>
-          {negative !== null ? <Text>{`A purchase expected around ${formatDate(negative.expectedAtMillis)} was not observed.`}</Text> : null}
-          <Footnote>A missing record doesn’t prove you made no purchase.</Footnote>
-          {details ? (
-            <View style={styles.details}>
-              <Text variant="muted">{`${typeLabel(r.relationshipType)} · ${stateLabel(r.state)} · evaluated ${formatDate(r.updatedAtMillis)}`}</Text>
-              <Text variant="muted">{`Purchases · 30 days: ${f.eventCount30d} · 90 days: ${f.eventCount90d} · 365 days: ${f.eventCount365d}`}</Text>
-              <Text variant="muted">{`Usual interval: ${formatInterval(analysis?.expectedIntervalHours ?? null)}`}</Text>
-              <Text variant="muted">{`Median gap: ${formatInterval(f.medianIntervalHours)} · deviation ${formatInterval(f.intervalMadHours)}`}</Text>
-              <Text variant="muted">{`Gap variance: ${analysis?.intervalVarianceHoursSquared != null ? `${formatNumber(analysis.intervalVarianceHoursSquared)} hours²` : 'Not established'}`}</Text>
-              <Text variant="muted">{`Most frequent day: ${f.dominantDayOfWeek !== null ? dayName(f.dominantDayOfWeek) : 'No dominant day'} (UTC)`}</Text>
-              <Text variant="muted">{`Regularity ${formatConfidence(f.regularityScore)} · confidence is a heuristic, not a probability`}</Text>
-              <Text variant="muted">{`First ${formatDate(r.firstSeenAtMillis)} · last ${formatDate(r.lastSeenAtMillis)} · gap ${recency(r)}`}</Text>
-            </View>
-          ) : null}
+          <Text>{explanationSummary(explainable)}</Text>
+          {negative !== null ? <Text>{`Expected around ${formatDate(negative.expectedAtMillis)}, none recorded.`}</Text> : null}
+          {absence ? <Footnote>{NO_PROOF}</Footnote> : null}
+          <Disclosure hint="Shows the rules and numbers behind this">
+            <Text variant="muted">{explanation(explainable)}</Text>
+            <Text variant="muted">{`${typeLabel(r.relationshipType)} · ${stateLabel(r.state)} · checked ${formatDate(r.updatedAtMillis)}`}</Text>
+            <Text variant="muted">{`Purchases: ${f.eventCount30d} in 30 days · ${f.eventCount90d} in 90 · ${f.eventCount365d} in 365`}</Text>
+            <Text variant="muted">{`Median gap ${formatInterval(f.medianIntervalHours)} · deviation ${formatInterval(f.intervalMadHours)}`}</Text>
+            <Text variant="muted">{`Gap variance: ${analysis?.intervalVarianceHoursSquared != null ? `${formatNumber(analysis.intervalVarianceHoursSquared)} hours²` : 'not established'}`}</Text>
+            <Text variant="muted">{`Most frequent day: ${f.dominantDayOfWeek !== null ? dayName(f.dominantDayOfWeek) : 'none'} (UTC)`}</Text>
+            <Text variant="muted">{`Regularity ${formatConfidence(f.regularityScore)}. Confidence is a heuristic, not a probability.`}</Text>
+            <Text variant="muted">{`First ${formatDate(r.firstSeenAtMillis)} · last ${formatDate(r.lastSeenAtMillis)} · gap ${recency(r)}`}</Text>
+            {absence ? null : <Text variant="muted">{NO_PROOF}</Text>}
+          </Disclosure>
         </CardContent>
-        <CardFooter>
-          <Button size="sm" variant="secondary" onPress={() => setDetails((d) => !d)} accessibilityState={{ expanded: details }}>
-            {details ? 'Hide details' : 'Show details'}
-          </Button>
-        </CardFooter>
       </Card>
 
       <ApproximateLocation merchantId={entry.merchant.id} />
       <Visits merchantId={entry.merchant.id} />
 
-      <SectionHeader title="Purchases" description="Remove any that isn’t yours and OX recalculates." />
+      <SectionHeader title="Purchases" />
     </View>
   );
 }
@@ -244,7 +237,7 @@ function SamePlace({ entry }: { entry: IntelligenceEntry }) {
   const confirm = (into: IntelligenceEntry) =>
     NativeAlert.alert(
       `Is this ${into.merchant.displayName}?`,
-      `The purchases at ${name} move to ${into.merchant.displayName}, and OX recalculates it. Later purchases under either name go there too. This cannot be undone.`,
+      `Purchases at ${name}, now and later, go to ${into.merchant.displayName}. This can’t be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -271,15 +264,9 @@ function SamePlace({ entry }: { entry: IntelligenceEntry }) {
     );
   return (
     <Card style={styles.footer}>
-      <CardHeader>
-        <CardTitle>Another name for a place?</CardTitle>
-        <CardDescription>Apple Pay or your bank can name one shop in two ways. Join them so OX learns one routine.</CardDescription>
-      </CardHeader>
-      <CardFooter>
-        <Button size="sm" variant="secondary" onPress={choose}>
-          Same place as…
-        </Button>
-      </CardFooter>
+      <CardContent style={styles.rows}>
+        <LinkRow title="Same place as…" description="For a shop named two ways" onPress={choose} accessibilityHint="Choose the place this is another name for" />
+      </CardContent>
     </Card>
   );
 }
@@ -292,7 +279,7 @@ function Evidence({ entry, event, first, last }: { entry: IntelligenceEntry; eve
   const confirmRemoval = (observationId: string) =>
     NativeAlert.alert(
       'Remove this purchase?',
-      'It is deleted from your memory, with everything derived from it. The routine is recalculated without it. This cannot be undone.',
+      'Everything derived from it is recalculated. This can’t be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -342,9 +329,9 @@ export default function RelationshipDetail() {
         <Empty>
           <EmptyHeader>
             <EmptyMedia label="OX" />
-            <EmptyTitle>This routine is no longer in your memory</EmptyTitle>
+            <EmptyTitle>No longer in your memory</EmptyTitle>
             <EmptyDescription>
-              {error ?? 'Its supporting purchases may have been removed. Go back to see what OX knows now.'}
+              {error ?? 'Its purchases may have been removed.'}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
@@ -380,7 +367,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[8] },
   sections: { gap: spacing[5], paddingBottom: spacing[3] },
   offerText: { flex: 1, gap: spacing[1] },
-  details: { gap: spacing[1] },
+  rows: { gap: 0, paddingVertical: 0 },
   footer: { marginTop: spacing[5] },
   purchase: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[3] },
   group: { paddingHorizontal: spacing[5] },

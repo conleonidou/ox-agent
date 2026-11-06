@@ -105,6 +105,10 @@ Replace the visit sheet's "What OX never does" card and the Privacy Center's Vis
 
 > OX keeps the position iOS reports for each visit on this iPhone. To name the shops nearby, OX sends that one position, and nothing else, to Apple Maps. Apple can see your iPhone was near that point; it doesn't learn when, for how long or what you bought. OX never sends a position anywhere else. Visits are deleted after a year, or whenever you choose.
 
+The Privacy Center's Visits card shortens it (6 November 2026) to a **Name nearby shops** row, On or Off, with one visible line, and the rest under its **What Apple sees, what OX keeps** disclosure:
+
+> Sends one position per visit, and nothing else, to Apple Maps. Never when, how long or what you bought.
+
 A **Name nearby shops** setting, on by default (P3), sits under it, shown as On or Off with a **Stop naming shops** / **Name nearby shops** button, the app's usual on/off control. Turning it off stops all lookups at once; candidates already stored stay until their visit is deleted.
 
 ## 8. Testing

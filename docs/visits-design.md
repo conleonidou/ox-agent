@@ -93,7 +93,7 @@ When there is no anchor, or visits are off, the card is not shown, so the screen
 
 ### 5.3 Privacy Center (`mobile/src/app/privacy.tsx`)
 
-Add a section titled **Visits**:
+Add a section titled **Visits**. *Superseded wording:* the quote below is the original V-1 text. Since `docs/place-lookup-design.md` (section 7) and `docs/places-map-design.md` (section 5) the card names shops and shows a map, and since 6 November 2026 it reads "On · *N* visits recorded", a **Name nearby shops** row and a **Map** row, each with one line saying what is sent to Apple, and a **What Apple sees, what OX keeps** disclosure with the location permission, the anchor rule and the retention below.
 
 > Visits are recorded only after you turn on Visit recording and give OX Always and Precise location. iOS tells OX when you stayed somewhere and for how long. OX rounds the position to about 10 metres before saving it, keeps it on this iPhone only, and never sends it anywhere. OX never looks up place names or shows maps, because that would contact Apple's servers. A visit counts for a place only after two Apple Pay purchases there were made during a visit. Visits that match no place are deleted after 30 days, and every visit after a year. "Delete all visits" removes them all at once.
 

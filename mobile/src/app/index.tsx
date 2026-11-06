@@ -9,7 +9,7 @@ import { PlacesMap } from '@/components/places-map';
 import { SetupCard } from '@/components/setup-card';
 import { LEAD_MIN_PURCHASES_365D } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
-import { formatInterval, stateSentence } from '@/core/presentation';
+import { formatInterval, stateHeadline } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
 import {
   Button,
@@ -44,7 +44,7 @@ function placeLine(entry: IntelligenceEntry): string {
     return `Learning · ${Math.min(entry.events.length, LEAD_MIN_PURCHASES_365D)} of about ${LEAD_MIN_PURCHASES_365D} purchases`;
   }
   const rhythm = r.features.medianIntervalHours === null ? null : `about every ${formatInterval(r.features.medianIntervalHours)}`;
-  return rhythm === null ? stateSentence(r.state) : `${stateSentence(r.state)} · ${rhythm}`;
+  return rhythm === null ? stateHeadline(r.state) : `${stateHeadline(r.state)} · ${rhythm}`;
 }
 
 /**
@@ -142,7 +142,7 @@ function Header() {
           <EmptyHeader>
             <EmptyMedia label="OX" />
             <EmptyTitle>No places yet</EmptyTitle>
-            <EmptyDescription>Your places appear here after a few purchases. To see what OX does with them first, explore the fictional example.</EmptyDescription>
+            <EmptyDescription>Places appear after a few purchases.</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button onPress={() => router.push('/example')}>Explore a fictional example</Button>
@@ -155,7 +155,7 @@ function Header() {
       {error === null && mapped.length > 0 ? <PlacesMap entries={mapped} /> : null}
 
       {error === null && mapped.length > 0 && listed.length > 0 ? (
-        <SectionHeader title="Not on the map yet" description="OX pins a place once you’ve paid there with Apple Pay during a recorded visit." />
+        <SectionHeader title="Not on the map yet" description="Pinned after an Apple Pay purchase during a visit." />
       ) : null}
     </View>
   );
