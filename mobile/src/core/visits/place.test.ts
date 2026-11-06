@@ -1,5 +1,5 @@
 import type { PlacedVisit, PlacePurchase } from './anchor';
-import { placeAnchors, unmatchedVisits, visitsByPlace } from './place';
+import { placeAnchors, placePins, unmatchedVisits, visitsByPlace } from './place';
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -69,5 +69,40 @@ describe('unmatchedVisits', () => {
   it('keeps an old visit near an anchor even without a purchase', () => {
     const old = visit('old', NOW - 90 * DAY, 3);
     expect(unmatchedVisits([...visits, old], placeAnchors([...visits, old], purchases), [], NOW)).toEqual([]);
+  });
+});
+
+describe('placePins', () => {
+  it('pins an anchored place exactly at its anchor', () => {
+    expect(placePins(visits, purchases).get('coffee')).toEqual({ merchantId: 'coffee', latE4: LAT + 1, lonE4: LON, approximate: false, visitArrival: null });
+  });
+
+  it('pins a place with one paid visit approximately, at that visit', () => {
+    expect(placePins(visits, purchases.slice(1)).get('coffee')).toEqual({
+      merchantId: 'coffee',
+      latE4: LAT + 2,
+      lonE4: LON,
+      approximate: true,
+      visitArrival: NOW - 10 * DAY,
+    });
+  });
+
+  it('counts two purchases in one visit as one approximate pin', () => {
+    const pin = placePins(visits, [buy('p1', NOW - 10 * DAY + MIN), buy('p2', NOW - 10 * DAY + 5 * MIN)]).get('coffee');
+    expect(pin).toMatchObject({ approximate: true, latE4: LAT + 2 });
+  });
+
+  it('does not pin a place without a paid visit', () => {
+    expect(placePins(visits, [buy('p9', NOW - 5 * DAY)]).has('coffee')).toBe(false);
+  });
+
+  it('does not pin a place whose paid visits disagree', () => {
+    // Two paid visits 3 km apart: scattered, so neither an anchor nor an approximate pin.
+    const far = [visit('v1', NOW - 40 * DAY), visit('v2', NOW - 10 * DAY, 300)];
+    expect(placePins(far, purchases).has('coffee')).toBe(false);
+  });
+
+  it('removes the pin when its purchase is deleted', () => {
+    expect(placePins(visits, []).size).toBe(0);
   });
 });

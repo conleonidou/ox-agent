@@ -36,9 +36,15 @@ FORBIDDEN_CODE = {
     # Every MapKit API (search, reverse geocoding, maps, snapshots) loads data from Apple's servers.
     "MapKit import": re.compile(r"\bimport\s+MapKit\b"),
 }
-# The one reviewed MapKit use (owner decision, 2 November 2026): the shop lookup near a visit, behind
-# its own deterministic check (docs/place-lookup-design.md, section 4.6). Allowed in this file only.
-ALLOWED_CODE = {"MapKit import": {"mobile/modules/ox-places/ios/OxPlacesModule.swift"}}
+# The two reviewed MapKit uses, each behind its own deterministic check and allowed in these files
+# only: the shop lookup near a visit (owner decision, 2 November 2026; docs/place-lookup-design.md,
+# section 4.6) and the home map (owner decision, 6 November 2026; docs/places-map-design.md).
+ALLOWED_CODE = {
+    "MapKit import": {
+        "mobile/modules/ox-places/ios/OxPlacesModule.swift",
+        "mobile/modules/ox-places/ios/OxPlacesMapView.swift",
+    }
+}
 # Hugging Face's tokenizer is allowed, its downloader is not (owner decision M4, 3 November 2026;
 # docs/ox-model-design.md, section 5.3): the OX model loads only from the app bundle.
 FORBIDDEN_SWIFT = {

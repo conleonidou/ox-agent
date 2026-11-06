@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Briefing } from '@/components/briefing';
 import { NewPlacesCard, UnreadPurchasesCard } from '@/components/memory-progress';
+import { PlacesMap } from '@/components/places-map';
 import { SetupCard } from '@/components/setup-card';
 import { LEAD_MIN_PURCHASES_365D } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
@@ -68,12 +69,27 @@ function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
 }
 
 /**
- * Home: what OX says now over what it knows, anything that needs a yes or no, then the places
- * (routines first, then places still being learned). Asking OX is always one tap away at the bottom.
+ * The places, routines first, split by where they show: on the map when the map may show and OX
+ * knows where the place is, otherwise in the list (docs/places-map-design.md, section 3).
+ */
+function usePlaces(): { mapped: IntelligenceEntry[]; listed: IntelligenceEntry[] } {
+  const { entries, mapDecision, placePins } = useLifeGraph();
+  const sorted = [...entries].sort(
+    (a, b) => Number(a.relationship.relationshipType !== 'REGULAR') - Number(b.relationship.relationshipType !== 'REGULAR'),
+  );
+  if (mapDecision.kind !== 'ALLOW') return { mapped: [], listed: sorted };
+  const mapped = sorted.filter((e) => placePins.has(e.merchant.id));
+  return { mapped, listed: sorted.filter((e) => !mapped.includes(e)) };
+}
+
+/**
+ * Home: what OX says now over what it knows, anything that needs a yes or no, then the places: the
+ * map of the ones OX can place, and a list of the rest. Asking OX is always one tap away at the bottom.
  */
 function Header() {
   const router = useRouter();
   const { mode, entries, progress, error, retry } = useLifeGraph();
+  const { mapped, listed } = usePlaces();
   const nothingYet = entries.length === 0 && (progress === null || progress.purchases === 0);
   return (
     <View style={styles.header}>
@@ -104,6 +120,17 @@ function Header() {
         <Text variant="title" accessibilityRole="header">
           Places
         </Text>
+      ) : null}
+
+      {error === null && mapped.length > 0 ? <PlacesMap entries={mapped} /> : null}
+
+      {error === null && mapped.length > 0 && listed.length > 0 ? (
+        <View style={styles.message}>
+          <Text variant="heading" accessibilityRole="header">
+            Not on the map yet
+          </Text>
+          <Text variant="muted">OX pins a place once you’ve paid there with Apple Pay during a recorded visit.</Text>
+        </View>
       ) : null}
     </View>
   );
@@ -160,10 +187,7 @@ function AskBar() {
 /** The places screen for whichever memory encloses it: home (personal) or the fictional example. */
 export function Places() {
   const insets = useSafeAreaInsets();
-  const { entries } = useLifeGraph();
-  const places = [...entries].sort(
-    (a, b) => Number(a.relationship.relationshipType !== 'REGULAR') - Number(b.relationship.relationshipType !== 'REGULAR'),
-  );
+  const { listed } = usePlaces();
   return (
     // The list is the screen's first view, so the native large title collapses as it scrolls instead
     // of staying put while the cards slide under it.
@@ -171,7 +195,7 @@ export function Places() {
       <FlashList
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: spacing[5], paddingBottom: ASK_HEIGHT + insets.bottom + spacing[6] }}
-        data={places}
+        data={listed}
         keyExtractor={(entry) => entry.merchant.id}
         ListHeaderComponent={Header}
         ListFooterComponent={Footer}

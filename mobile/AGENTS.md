@@ -5,7 +5,7 @@ The repository guardrails in `../AGENTS.md` apply first. The plan is `../docs/io
 ## Non-negotiables
 
 - **`src/core` is pure TypeScript.** No React, Expo, storage, platform or network imports. Time and IDs are injected. ESLint enforces this.
-- **No networking.** No `fetch`, `XMLHttpRequest`, `WebSocket` or HTTP client libraries. `scripts/check_mobile.py` enforces this. The one reviewed exception is `modules/ox-places`, the only code allowed to import MapKit, which asks Apple Maps for the shops near a visit after its own deterministic check (`../docs/place-lookup-design.md`).
+- **No networking.** No `fetch`, `XMLHttpRequest`, `WebSocket` or HTTP client libraries. `scripts/check_mobile.py` enforces this. The one reviewed exception is `modules/ox-places`, the only code allowed to import MapKit, which asks Apple Maps for the shops near a visit after its own deterministic check (`../docs/place-lookup-design.md`) and draws the home map of places, whose tiles load only after the `MAP_DISPLAY` check allows it (`../docs/places-map-design.md`).
 - **No server-supplied code.** Expo/EAS **over-the-air updates stay disabled** (`updates.enabled: false`), and `expo-updates` must not be added.
 - **No analytics, crash reporting, ads or remote config SDKs.**
 - **Native code** only as Swift Expo modules in `modules/`, for platform capabilities.

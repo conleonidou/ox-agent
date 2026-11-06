@@ -196,6 +196,17 @@ describe('VisitStore', () => {
       expect(store.atPlaces().has(id)).toBe(false);
     });
 
+    it('pins a place approximately after one Apple Pay purchase during a visit, until it is deleted', () => {
+      const { sql, store } = setup();
+      store.record(visit(NOW - 9 * DAY));
+      store.record(visit(NOW - 2 * DAY, { latE4: 351_705 }));
+      const id = coffee(sql, [9]);
+      expect(store.pins().get(id)).toMatchObject({ approximate: true, visitArrival: NOW - 9 * DAY });
+      expect(store.atPlaces().has(id)).toBe(false);
+      new ObservationRepository(sql, fixedClock(NOW)).delete('wallet:c-0');
+      expect(store.pins().size).toBe(0);
+    });
+
     it('deletes old visits near no place and made during no purchase', () => {
       const { sql, store } = setup();
       store.record(visit(NOW - 40 * DAY));

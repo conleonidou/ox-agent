@@ -4,8 +4,9 @@ import { AppState } from 'react-native';
 
 import type { AgentMessage } from '@/core/agent';
 import type { IntelligenceEntry } from '@/core/model';
+import type { MapDisplayDecision } from '@/core/privacy';
 import type { MemoryProgress } from '@/data/purchases';
-import type { PlaceVisits } from '@/core/visits';
+import type { PlacePin, PlaceVisits } from '@/core/visits';
 import type { StoredVisit } from '@/data/visits';
 import { IntelligenceRepository } from '@/data/repositories';
 import { loadCoffeeLabSample } from '@/data/sample';
@@ -27,6 +28,7 @@ import {
   leadMatchFor,
   leads,
   lookupPlaces,
+  mapDisplay,
   recorder,
   store,
   unreadPurchases,
@@ -52,6 +54,10 @@ type Snapshot = {
   recentVisits: StoredVisit[];
   /** The visits at each place with a known location, by merchant ID; personal memory only. */
   placeVisits: ReadonlyMap<string, PlaceVisits>;
+  /** Where the home map pins each place, by merchant ID; personal memory only. */
+  placePins: ReadonlyMap<string, PlacePin>;
+  /** Whether the home map may show; denied in the sample (docs/places-map-design.md, section 4). */
+  mapDecision: MapDisplayDecision;
   error: string | null;
 };
 
@@ -87,6 +93,8 @@ type LifeGraph = Snapshot & {
   visitsFor(merchantId: string): PlaceVisits | null;
   /** Deletes one stored visit. */
   deleteVisit(id: string): void;
+  /** "Show the map": off removes the home map, and with it every map-tile request. */
+  setMap(on: boolean): void;
   /** "Name nearby shops": on starts looking up new visits; off stops every lookup at once. */
   setPlaceLookup(on: boolean): void;
   /** Re-reads memory, e.g. after visit recording was turned on. */
@@ -103,7 +111,8 @@ type LifeGraph = Snapshot & {
 /** How many visits the visit sheet lists (docs/place-lookup-design.md, section 6). */
 const RECENT_VISITS = 20;
 
-const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, recentVisits: [], placeVisits: new Map(), error: null };
+const NO_MAP: MapDisplayDecision = { kind: 'DENY', reason: 'NOT_PERSONAL' };
+const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, recentVisits: [], placeVisits: new Map(), placePins: new Map(), mapDecision: NO_MAP, error: null };
 
 /** One memory as read now. Subscriptions are read apart, so one unreadable receipt cannot hide the rest. */
 function read(memory: Memory): Snapshot {
@@ -124,14 +133,22 @@ function read(memory: Memory): Snapshot {
     let visitCount = 0;
     let recentVisits: StoredVisit[] = [];
     let placeVisits: ReadonlyMap<string, PlaceVisits> = new Map();
+    let placePins: ReadonlyMap<string, PlacePin> = new Map();
     try {
       if (memory === 'personal') {
         visitCount = visits().count();
         recentVisits = visits().recent(RECENT_VISITS);
         placeVisits = visits().atPlaces();
+        placePins = visits().pins();
       }
     } catch {
       // Shown as no visits; the next reload reads again.
+    }
+    let mapDecision = NO_MAP;
+    try {
+      if (memory === 'personal') mapDecision = mapDisplay(placePins.size);
+    } catch {
+      mapDecision = { kind: 'DENY', reason: 'AUDIT_UNAVAILABLE' };
     }
     return {
       entries: new IntelligenceRepository(store(memory)).snapshot(),
@@ -142,6 +159,8 @@ function read(memory: Memory): Snapshot {
       visitCount,
       recentVisits,
       placeVisits,
+      placePins,
+      mapDecision,
       error: null,
     };
   } catch {
@@ -326,6 +345,10 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
         } finally {
           reload();
         }
+      },
+      setMap: (on) => {
+        OxPlaces.setMapEnabled(on);
+        reload();
       },
       setPlaceLookup: (on) => {
         OxPlaces.setEnabled(on);

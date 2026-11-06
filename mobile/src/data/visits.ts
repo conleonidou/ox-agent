@@ -6,6 +6,7 @@ import {
   parseCandidates,
   PURCHASE_GRACE_MS,
   placeAnchors,
+  placePins,
   placesObservation,
   unmatchedVisits,
   validateVisit,
@@ -13,6 +14,7 @@ import {
   visitObservation,
   type PlaceCandidate,
   type PlacedVisit,
+  type PlacePin,
   type PlacePurchase,
   type PlacesResult,
   type PlaceVisits,
@@ -206,6 +208,11 @@ export class VisitStore {
   /** The visits at each place that has an anchor, by merchant ID, as of now. */
   atPlaces(): ReadonlyMap<string, PlaceVisits> {
     return visitsByPlace(this.placedVisits(), this.placePurchases(), this.clock.now());
+  }
+
+  /** Where the home map pins each place, by merchant ID (docs/places-map-design.md, section 3). */
+  pins(): ReadonlyMap<string, PlacePin> {
+    return placePins(this.placedVisits(), this.placePurchases());
   }
 
   /**
