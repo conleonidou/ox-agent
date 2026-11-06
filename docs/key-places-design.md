@@ -122,7 +122,7 @@ The question is deliberately neutral. It doesn't ask "Do you study or work there
 - **No:** a `KEY_PLACE_DECLINED` observation. That key place is never asked about again, and the "Near …" lines stay.
 - **Not now:** a `KEY_PLACE_HIDDEN` observation, which works like `PLACE_HIDDEN` for new places: OX asks again only after a purchase at a linked place newer than the dismissal.
 
-Each answer is an observation, so it can be deleted like any other. A key place's page shows the answer with **Forget this**. Deleting the answer deletes the fact, and nothing derived from it remains (guardrail 8). If the key place later disappears because its places lose their anchors, the confirmation stays but shows no places. The person can delete it.
+Each answer is an observation, so it can be deleted like any other. A key place's page shows the answer with **Forget this**. Deleting the answer deletes the fact, and nothing derived from it remains (guardrail 8). Forgetting then behaves like **Not now**, so OX doesn't ask again straight away: in one step it deletes the `KEY_PLACE_CONFIRMED` or `KEY_PLACE_DECLINED` observation and records a `KEY_PLACE_HIDDEN` from that moment, and OX asks again only after a purchase at a linked place newer than the forgetting. The dismissal is not a fact about the person, and **Delete key places** deletes it too. If the key place later disappears because its places lose their anchors, the confirmation stays but shows no places. The person can delete it.
 
 ## 7. The model's part
 

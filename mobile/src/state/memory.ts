@@ -203,6 +203,12 @@ export function answerKeyPlace(memory: Memory, id: string, answer: KeyPlaceAnswe
   if (place !== undefined) landmarks(memory).answer(place, answer);
 }
 
+/** "Forget this" for a key place that exists now: deletes its answer and asks again only after a newer purchase. */
+export function forgetKeyPlace(memory: Memory, id: string): void {
+  const place = keyPlacesOf(memory).keyPlaces.find((k) => k.id === id);
+  if (place !== undefined) landmarks(memory).forget(place);
+}
+
 let landmarkLookup: LandmarkLookupRunner | null = null;
 
 /**

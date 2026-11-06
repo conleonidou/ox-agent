@@ -24,6 +24,7 @@ import {
   dailyCheck,
   deleteAllVisits,
   deleteObservation,
+  forgetKeyPlace,
   forgetUnread,
   handleNativeWork,
   keyPlacesOf,
@@ -111,7 +112,7 @@ type LifeGraph = Snapshot & {
   setPlaceLookup(on: boolean): void;
   /** Yes, No or Not now for a key place (docs/key-places-design.md, section 6.2). */
   answerKeyPlace(id: string, answer: KeyPlaceAnswer): void;
-  /** "Forget this": deletes the person's answer for a key place. */
+  /** "Forget this": deletes the person's answer; OX asks again only after a newer purchase at a linked place. */
   forgetKeyPlace(id: string): void;
   /** "Find key places": on starts landmark lookups; off stops them at once. */
   setFindKeyPlaces(on: boolean): void;
@@ -396,7 +397,7 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
       },
       forgetKeyPlace: (id) => {
         try {
-          landmarks(memory).forget(id);
+          forgetKeyPlace(memory, id);
         } finally {
           reload();
         }

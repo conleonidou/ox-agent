@@ -200,7 +200,7 @@ describe('key places in personal memory', () => {
     expect(live(sql, 'KEY_PLACE_CONFIRMED')).toBe(0);
   });
 
-  it('stores Yes, No and Not now as answers, and forgets them', () => {
+  it('stores Yes, No and Not now as answers', () => {
     const { sql, store, read } = setup();
     const kp = () => read().keyPlaces[0]!;
     store.answer(kp(), 'NOT_NOW');
@@ -211,8 +211,25 @@ describe('key places in personal memory', () => {
     store.answer(kp(), 'NO');
     expect(kp()).toMatchObject({ answer: 'NO', ask: false });
     expect(live(sql, 'KEY_PLACE_CONFIRMED') + live(sql, 'KEY_PLACE_DECLINED')).toBe(1);
-    expect(store.forget(kp().id)).toBe(1);
-    expect(kp()).toMatchObject({ answer: null, ask: true });
+  });
+
+  it('forgets an answer like Not now: no fact remains, and OX asks again only after a newer purchase', () => {
+    const { sql, read } = setup();
+    // Forgotten two hours before NOW, so a purchase an hour before NOW is newer than the forgetting.
+    const store = new LandmarkStore(sql, fixedClock(NOW - 2 * HOUR));
+    store.answer(read().keyPlaces[0]!, 'YES');
+    expect(store.forget(read().keyPlaces[0]!)).toBe(1);
+    expect(read().keyPlaces[0]).toMatchObject({ answer: null, ask: false });
+    expect(live(sql, 'KEY_PLACE_CONFIRMED') + live(sql, 'KEY_PLACE_DECLINED')).toBe(0);
+    expect(live(sql, 'KEY_PLACE_HIDDEN')).toBe(1);
+    const p = validateWalletPurchase({ merchant: 'Zorbas', amount: '€3.00', receivedAtMillis: NOW - HOUR });
+    if (p.kind !== 'purchase') throw new Error(p.reason);
+    new PurchaseRecorder(sql, fixedClock(NOW)).recordWallet('Zorbas-new', p.value);
+    expect(read().keyPlaces[0]).toMatchObject({ answer: null, ask: true });
+    // Delete key places removes the dismissal Forget this left, with the lookups.
+    expect(store.deleteKeyPlaces()).toBe(3);
+    expect(live(sql, 'KEY_PLACE_HIDDEN')).toBe(0);
+    expect(read().keyPlaces).toEqual([]);
   });
 
   it('asks again after Not now once a linked place has a newer purchase', () => {

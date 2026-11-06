@@ -160,21 +160,31 @@ export class LandmarkStore {
       this.answers()
         .filter((a) => a.keyPlaceId === place.id && (answer !== 'NOT_NOW' || a.answer === 'NOT_NOW'))
         .forEach((a) => observations.delete(a.observationId));
-      // A deleted answer keeps its ID, so the next free sequence number makes this one new.
-      let sequence = 0;
-      while (this.sql.get('SELECT 1 FROM observations WHERE id = ?', answerObservation(place, answer, this.clock.now(), sequence).id) !== undefined) sequence++;
-      observations.ingest(answerObservation(place, answer, this.clock.now(), sequence));
+      this.ingestAnswer(place, answer);
     });
   }
 
-  /** "Forget this": deletes every answer about a key place, so nothing about it remains. */
-  forget(keyPlaceId: string): number {
+  /**
+   * "Forget this": deletes every answer about a key place, so no fact about the person remains, and
+   * at the same time records a Not now from this moment, so OX asks again only after a purchase at a
+   * linked place newer than the forgetting (docs/key-places-design.md, section 6.2).
+   */
+  forget(place: KeyPlace): number {
     return this.sql.atomic(() => {
       const observations = new ObservationRepository(this.sql, this.clock);
-      const own = this.answers().filter((a) => a.keyPlaceId === keyPlaceId);
+      const own = this.answers().filter((a) => a.keyPlaceId === place.id);
       own.forEach((a) => observations.delete(a.observationId));
+      this.ingestAnswer(place, 'NOT_NOW', Math.max(place.lastPurchaseMillis, this.clock.now()));
       return own.length;
     });
+  }
+
+  private ingestAnswer(place: KeyPlace, answer: KeyPlaceAnswer, untilMillis?: number): void {
+    const now = this.clock.now();
+    // A deleted answer keeps its ID, so the next free sequence number makes this one new.
+    let sequence = 0;
+    while (this.sql.get('SELECT 1 FROM observations WHERE id = ?', answerObservation(place, answer, now, sequence, untilMillis).id) !== undefined) sequence++;
+    new ObservationRepository(this.sql, this.clock).ingest(answerObservation(place, answer, now, sequence, untilMillis));
   }
 
   private deleteWhere(condition: string): number {
