@@ -16,6 +16,8 @@ public class OxPlacesModule: Module {
   /** The person's "Show the map" switch; on unless turned off (docs/places-map-design.md, section 5). */
   static var mapEnabled: Bool { !UserDefaults.standard.bool(forKey: mapOffKey) }
   private static let maxResults = 5
+  /** More than shops: one campus can return several departments (docs/key-places-design.md, section 4.3). */
+  private static let maxLandmarks = 10
   private static let maxName = 120
   /** Fixed in code; never configurable and never chosen by a model (section 4.3). */
   private static let categories: [MKPointOfInterestCategory] = [
@@ -131,7 +133,7 @@ public class OxPlacesModule: Module {
             ]
           )
         }
-        promise.resolve(found.sorted { $0.distance < $1.distance }.prefix(Self.maxResults).map(\.value))
+        promise.resolve(found.sorted { $0.distance < $1.distance }.prefix(Self.maxLandmarks).map(\.value))
       }
     }
 
