@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { useLifeGraph } from '@/state/life-graph';
 import { briefing } from '@/state/memory';
-import { Hero, Monogram, Stat, StatRow, Text, spacing } from '@/ui';
+import { Hero, Stat, StatRow, Text, spacing } from '@/ui';
 
 /**
  * OX speaks first: its latest routine change, else its briefing over what its memory holds, in its
@@ -35,10 +35,7 @@ export function Briefing() {
         : 'I learn your routines from Apple Pay and tell you when one changes.';
   return (
     <Hero>
-      <View style={styles.who}>
-        <Monogram label="OX" size={32} filled />
-        {nudge !== undefined ? <Text variant="eyebrow">Routine change</Text> : null}
-      </View>
+      {nudge !== undefined ? <Text variant="eyebrow">Routine change</Text> : null}
       <Text variant="lead">{nudge?.text ?? spoken ?? intro}</Text>
       {entries.length > 0 ? (
         <StatRow style={styles.stats}>
@@ -52,6 +49,5 @@ export function Briefing() {
 }
 
 const styles = StyleSheet.create({
-  who: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   stats: { paddingTop: spacing[1] },
 });
