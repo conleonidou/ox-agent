@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 
+import { FindKeyPlaces } from '@/components/find-key-places';
 import { modelAvailability, type ModelAvailability } from '@/platform/model';
 import { OxPlaces } from '@/platform/places';
 import { OxLocation } from '@/platform/visits';
@@ -101,6 +102,7 @@ function Visits() {
         <SwitchRow label="Show the map" value={OxPlaces.mapEnabled()} onValueChange={setMap} hint="Shows your places on an Apple map on home">
           Loads map images from Apple for the area on screen. Your places are pinned on this iPhone.
         </SwitchRow>
+        <FindKeyPlaces />
       </Rows>
       <CardContent>
         <Disclosure label="What Apple sees, what OX keeps">

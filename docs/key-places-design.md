@@ -111,8 +111,14 @@ The same landmark (same name, category and E4 point) can be returned for several
 
 ### 6.1 What OX shows
 
-- **On a place's page**, for any linked place: one line under its name, "Near University of Cyprus". This states a fact about the place, not about the person.
-- **On home**, for a key place the person hasn't answered: one card, "You often buy near University of Cyprus. Do you spend time there?", with **Yes**, **No** and **Not now**.
+As built in phase K-3. The owner asked for something other than the usual card, answered without typing. So OX asks in its own voice, and the key place appears as a place on the map.
+
+- **OX asks in its headline.** On home, for a key place due to be asked, the question replaces OX's briefing line in the headline card (`mobile/src/components/briefing.tsx`): "You often buy near University of Cyprus. Do you spend time there?" It takes precedence over a routine change, which returns once the question is answered. One quiet line under it names what the question rests on ("Zorbas Hod 1 and Coffee Lab", or for one place "Coffee Lab · 8 purchases"). Right under that are three equal capsules: **Yes** and **No** in the same grey, so neither reads as the expected answer, and **Not now** as a lighter outline. One question at a time.
+- **One tap answers.** Each answer gives one haptic (light impact for Yes, selection for No and Not now). The answers fade out in 150 ms, the card closes over them in 220 ms (strong ease-out, on the UI thread), and OX's thanks fade in where the question was: "Thanks. I'll remember University of Cyprus as a place you spend time.", "Thanks. I won't ask about University of Cyprus again." or "All right. I'll ask another time." With Reduce Motion, only the fades remain. The thanks stay until home is next shown.
+- **On the map,** a key place is a soft ring around its landmark, sized to hold its places' pins (their farthest pin plus 80 m, at least 150 m), with the landmark's name. Drawn while OX asks about it and after a Yes, never after a No. Tapping the name opens the key place's page. The map's VoiceOver label names the key places it shows.
+- **On a place's page,** for any linked place: one quiet line under its name, "Near University of Cyprus" (", a place you spend time" after a Yes). It states a fact about the place, not about the person. When the landmark is a key place, the line ends in › and opens it, which is also the way there without the map or with VoiceOver.
+- **The key place's page** (`/key-place/[id]`): the landmark's letter in a ring and its name, then the answer ("A place you spend time", "You said you don't spend time here") or, unanswered, "Near 2 of your places · 14 purchases" with "Do you spend time there?" and **Yes** / **No**. Then its places, each opening its own page, and, once answered, **Forget this**.
+- **Settings:** **Find key places** is a list-row switch with the line of section 8, in the visit sheet and in the Privacy Center's Visits section. **Delete key places** appears under it once the switch is on or a key place exists, and asks before deleting.
 
 The question is deliberately neutral. It doesn't ask "Do you study or work there?". The person may have any reason, and the reason is theirs to keep.
 

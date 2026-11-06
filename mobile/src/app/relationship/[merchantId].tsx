@@ -37,6 +37,7 @@ import {
   ItemContent,
   ItemDescription,
   ItemTitle,
+  PressableScale,
   SectionHeader,
   Separator,
   Stat,
@@ -81,6 +82,43 @@ function ApproximateLocation({ merchantId }: { merchantId: string }) {
         <CardDescription>{`Where you paid with Apple Pay on ${visitWhen(pin.visitArrival)}. A second paid visit confirms it.`}</CardDescription>
       </CardHeader>
     </Card>
+  );
+}
+
+/**
+ * "Near University of Cyprus", quietly under the place's name: a fact about the place, never about the
+ * person (docs/key-places-design.md, section 6.1). When the landmark is one of the person's key
+ * places, the line opens it; otherwise it is plain text.
+ */
+function NearLine({ merchantId }: { merchantId: string }) {
+  const router = useRouter();
+  const { landmarkOf, keyPlaces, memoryParams } = useLifeGraph();
+  const landmark = landmarkOf[merchantId];
+  if (landmark === undefined) return null;
+  const keyPlace = keyPlaces.find((k) => k.places.some((p) => p.merchantId === merchantId));
+  const line = keyPlace?.answer === 'YES' ? `Near ${landmark.name}, a place you spend time` : `Near ${landmark.name}`;
+  if (keyPlace === undefined) {
+    return (
+      <Text variant="muted" style={styles.near}>
+        {line}
+      </Text>
+    );
+  }
+  return (
+    <PressableScale
+      style={styles.nearLink}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={line}
+      accessibilityHint={`Opens ${landmark.name}`}
+      onPress={() => router.push({ pathname: '/key-place/[id]', params: { id: keyPlace.id, ...memoryParams } })}>
+      <Text variant="muted" style={styles.near}>
+        {line}
+      </Text>
+      <Text variant="muted" style={styles.nearChevron} importantForAccessibility="no" accessibilityElementsHidden>
+        ›
+      </Text>
+    </PressableScale>
   );
 }
 
@@ -157,9 +195,12 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
   const absence = negative !== null || r.state === 'AT_RISK' || r.state === 'LAPSED' || r.state === 'DORMANT';
   return (
     <View style={styles.sections}>
-      <DetailHeader glyph={initial(entry.merchant.displayName)} title={entry.merchant.displayName}>
-        {sample ? `Fictional example · ${stateHeadline(r.state)}` : stateHeadline(r.state)}
-      </DetailHeader>
+      <View style={styles.title}>
+        <DetailHeader glyph={initial(entry.merchant.displayName)} title={entry.merchant.displayName}>
+          {sample ? `Fictional example · ${stateHeadline(r.state)}` : stateHeadline(r.state)}
+        </DetailHeader>
+        <NearLine merchantId={entry.merchant.id} />
+      </View>
 
       <Card>
         <CardContent>
@@ -367,6 +408,11 @@ export default function RelationshipDetail() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing[5], paddingTop: spacing[2], paddingBottom: spacing[8] },
   sections: { gap: spacing[5], paddingBottom: spacing[3] },
+  title: { gap: spacing[1], alignItems: 'center' },
+  near: { textAlign: 'center' },
+  // A 44 pt row around the one line, centred under the name.
+  nearLink: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[1], paddingHorizontal: spacing[3] },
+  nearChevron: { fontSize: 18, lineHeight: 20 },
   offerText: { flex: 1, gap: spacing[1] },
   rows: { gap: spacing[3] },
   inline: { flexDirection: 'row' },
