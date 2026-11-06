@@ -21,8 +21,9 @@ import {
   type Position,
   type StoredKeyPlaceAnswer,
 } from '../core/visits';
+import { answerMessages, openQuestions, planKeyPlaceChat, type OpenQuestion } from '../core/visits/key-place-chat';
 import { decodeInstant, decodePayload, encodeInstant } from './codec';
-import { ObservationRepository, SqlEgressAuditLog } from './repositories';
+import { AgentConversationRepository, ObservationRepository, SqlEgressAuditLog } from './repositories';
 import type { Sql } from './sql';
 
 /**
@@ -151,30 +152,43 @@ export class LandmarkStore {
   }
 
   /**
-   * Stores Yes, No or Not now for a key place. Yes and No replace every earlier answer about it; Not
-   * now replaces an earlier Not now, as a new dismissal (docs/key-places-design.md, section 6.2).
+   * Stores Yes, No or Not now for a key place and returns the answer's observation ID. Yes and No
+   * replace an earlier Yes or No; each Not now is kept as its own dismissal, so the chat keeps its
+   * exchange (docs/key-places-design.md, section 6.2).
    */
-  answer(place: KeyPlace, answer: KeyPlaceAnswer): void {
-    this.sql.atomic(() => {
+  answer(place: KeyPlace, answer: KeyPlaceAnswer): string {
+    return this.sql.atomic(() => {
       const observations = new ObservationRepository(this.sql, this.clock);
-      this.answers()
-        .filter((a) => a.keyPlaceId === place.id && (answer !== 'NOT_NOW' || a.answer === 'NOT_NOW'))
-        .forEach((a) => observations.delete(a.observationId));
-      // A deleted answer keeps its ID, so the next free sequence number makes this one new.
-      let sequence = 0;
-      while (this.sql.get('SELECT 1 FROM observations WHERE id = ?', answerObservation(place, answer, this.clock.now(), sequence).id) !== undefined) sequence++;
-      observations.ingest(answerObservation(place, answer, this.clock.now(), sequence));
+      if (answer !== 'NOT_NOW') {
+        this.answers()
+          .filter((a) => a.keyPlaceId === place.id && a.answer !== 'NOT_NOW')
+          .forEach((a) => observations.delete(a.observationId));
+      }
+      return this.ingestAnswer(place, answer);
     });
   }
 
-  /** "Forget this": deletes every answer about a key place, so nothing about it remains. */
-  forget(keyPlaceId: string): number {
+  /**
+   * "Forget this": deletes every answer about a key place, so no fact about the person remains, and
+   * at the same time records a Not now from this moment, so OX asks again only after a purchase at a
+   * linked place newer than the forgetting (docs/key-places-design.md, section 6.2).
+   */
+  forget(place: KeyPlace): number {
     return this.sql.atomic(() => {
       const observations = new ObservationRepository(this.sql, this.clock);
-      const own = this.answers().filter((a) => a.keyPlaceId === keyPlaceId);
+      const own = this.answers().filter((a) => a.keyPlaceId === place.id);
       own.forEach((a) => observations.delete(a.observationId));
+      this.ingestAnswer(place, 'NOT_NOW', Math.max(place.lastPurchaseMillis, this.clock.now()));
       return own.length;
     });
+  }
+
+  private ingestAnswer(place: KeyPlace, answer: KeyPlaceAnswer, untilMillis?: number): string {
+    const now = this.clock.now();
+    // A deleted answer keeps its ID, so the next free sequence number makes this one new.
+    let sequence = 0;
+    while (this.sql.get('SELECT 1 FROM observations WHERE id = ?', answerObservation(place, answer, now, sequence, untilMillis).id) !== undefined) sequence++;
+    return new ObservationRepository(this.sql, this.clock).ingest(answerObservation(place, answer, now, sequence, untilMillis));
   }
 
   private deleteWhere(condition: string): number {
@@ -278,5 +292,33 @@ export class LandmarkLookupRunner {
       this.running = false;
     }
     return answered;
+  }
+}
+
+/**
+ * Keeps the chat in step with the key places (docs/key-places-design.md, section 6.1): appends each
+ * due question once per round, removes key place messages with nothing behind them, and records the
+ * person's one-tap answer with OX's fixed acknowledgement. Deterministic; no model is involved.
+ */
+export class KeyPlaceChat {
+  constructor(
+    private readonly store: LandmarkStore,
+    private readonly messages: AgentConversationRepository,
+  ) {}
+
+  sync(result: KeyPlacesResult): void {
+    const plan = planKeyPlaceChat(result, this.store.answers(), this.messages.messages());
+    this.messages.remove(plan.remove);
+    if (plan.append.length > 0) this.messages.append(plan.append, { atEnd: true });
+  }
+
+  answer(place: KeyPlace, answer: KeyPlaceAnswer): void {
+    const id = this.store.answer(place, answer);
+    // The reply and the acknowledgement share one time, after everything else in the thread.
+    this.messages.append(answerMessages(place, answer, id), { atEnd: true });
+  }
+
+  open(result: KeyPlacesResult): OpenQuestion[] {
+    return openQuestions(result, this.store.answers(), this.messages.messages());
   }
 }

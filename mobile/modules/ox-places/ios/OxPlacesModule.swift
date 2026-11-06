@@ -23,9 +23,12 @@ public class OxPlacesModule: Module {
   ]
 
   /** Fixed in code; never configurable and never chosen by a model (docs/key-places-design.md, 4.2). */
-  private static let landmarkCategories: [MKPointOfInterestCategory: String] = [
-    .university: "university", .airport: "airport", .stadium: "stadium", .conventionCenter: "conventionCenter",
-  ]
+  /// `.conventionCenter` exists only from iOS 18; on older systems the other three are looked up.
+  private static let landmarkCategories: [MKPointOfInterestCategory: String] = {
+    var categories: [MKPointOfInterestCategory: String] = [.university: "university", .airport: "airport", .stadium: "stadium"]
+    if #available(iOS 18.0, *) { categories[.conventionCenter] = "conventionCenter" }
+    return categories
+  }()
   private static let landmarkRadiusM: CLLocationDistance = 1_500
 
   public func definition() -> ModuleDefinition {

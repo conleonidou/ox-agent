@@ -250,9 +250,16 @@ export const KEY_PLACE_SOURCES = Object.values(SOURCE);
  * purchase at a linked place, after which OX may ask again. `sequence` (how many answers the store
  * ever held) keeps IDs unique when the clock is fixed, as in the fictional example.
  */
-export function answerObservation(place: KeyPlace, answer: KeyPlaceAnswer, now: number, sequence = 0): ObservationCandidate {
+export function answerObservation(
+  place: KeyPlace,
+  answer: KeyPlaceAnswer,
+  now: number,
+  sequence = 0,
+  /** For Not now: ask again only after a purchase newer than this; the newest linked purchase by default. */
+  untilMillis: number = place.lastPurchaseMillis,
+): ObservationCandidate {
   const { landmark } = place;
-  const until: Record<string, string> = answer === 'NOT_NOW' ? { until: String(place.lastPurchaseMillis) } : {};
+  const until: Record<string, string> = answer === 'NOT_NOW' ? { until: String(untilMillis) } : {};
   return {
     id: nameUuid(`key-place-answer:${place.id}:${answer}:${now}:${sequence}`),
     source: SOURCE[answer],

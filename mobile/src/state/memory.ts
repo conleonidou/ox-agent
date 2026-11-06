@@ -21,8 +21,8 @@ import { partnersFor } from '@/data/partners';
 import { PurchaseRecorder } from '@/data/purchases';
 import { MapDisplayCheck } from '@/data/map-display';
 import { PlaceLookupAudit, PlaceLookupRunner } from '@/data/place-lookup';
-import { LandmarkLookupAudit, LandmarkLookupRunner, LandmarkStore, readKeyPlaces } from '@/data/landmarks';
-import type { KeyPlaceAnswer, KeyPlacesResult } from '@/core/visits';
+import { KeyPlaceChat, LandmarkLookupAudit, LandmarkLookupRunner, LandmarkStore, readKeyPlaces } from '@/data/landmarks';
+import type { KeyPlaceAnswer, KeyPlacesResult, OpenQuestion } from '@/core/visits';
 import { VisitStore } from '@/data/visits';
 import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from '@/data/repositories';
 import { SAMPLE_EVALUATED_AT, sampleKeyPlaces } from '@/data/sample';
@@ -224,7 +224,25 @@ export function keyPlacesOf(memory: Memory, entries = new IntelligenceRepository
 /** Yes, No or Not now for a key place that exists now; anything else is ignored. */
 export function answerKeyPlace(memory: Memory, id: string, answer: KeyPlaceAnswer): void {
   const place = keyPlacesOf(memory).keyPlaces.find((k) => k.id === id);
-  if (place !== undefined) landmarks(memory).answer(place, answer);
+  if (place !== undefined) keyPlaceChat(memory).answer(place, answer);
+}
+
+const keyPlaceChat = (memory: Memory) => new KeyPlaceChat(landmarks(memory), agent(memory).messages);
+
+/**
+ * Puts each due key place question in the chat once and removes key place messages with nothing
+ * behind them; returns the questions still waiting for an answer (docs/key-places-design.md, 6.1).
+ */
+export function syncKeyPlaceChat(memory: Memory, result: KeyPlacesResult = keyPlacesOf(memory)): OpenQuestion[] {
+  const chat = keyPlaceChat(memory);
+  chat.sync(result);
+  return chat.open(result);
+}
+
+/** "Forget this" for a key place that exists now: deletes its answer and asks again only after a newer purchase. */
+export function forgetKeyPlace(memory: Memory, id: string): void {
+  const place = keyPlacesOf(memory).keyPlaces.find((k) => k.id === id);
+  if (place !== undefined) landmarks(memory).forget(place);
 }
 
 let landmarkLookup: LandmarkLookupRunner | null = null;
