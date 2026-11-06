@@ -48,7 +48,7 @@ public class OxModelModule: Module {
 
     /// Releases the OX model from memory, so the next call measures a cold load.
     AsyncFunction("release") { () async in
-      if #available(iOS 27.0, *) {
+      if #available(iOS 27.0, *), Self.availability(.ox) == "available" {
         await MLXLanguageModel.evictAll()
       }
     }
@@ -62,7 +62,7 @@ public class OxModelModule: Module {
         }
         #endif
       case .ox:
-        if #available(iOS 27.0, *) {
+        if #available(iOS 27.0, *), Self.availability(.ox) == "available" {
           return try await OxModelRuntime.shared.respond(instructions: instructions, prompt: prompt)
         }
       }
@@ -78,7 +78,7 @@ public class OxModelModule: Module {
         }
         #endif
       case .ox:
-        if #available(iOS 27.0, *) {
+        if #available(iOS 27.0, *), Self.availability(.ox) == "available" {
           return try await OxModelRuntime.shared.proposePurchase(instructions: instructions, message: message)
         }
       }
@@ -97,7 +97,13 @@ public class OxModelModule: Module {
       return "unsupported"
     case .ox:
       guard #available(iOS 27.0, *) else { return "unsupported" }
+      #if targetEnvironment(simulator)
+      // MLX needs a Metal GPU, which the Simulator doesn't give it: loading the model aborts the app
+      // in MLX's C++ (no Metal device). Report it so OX falls back as on any ineligible device.
+      return "deviceNotEligible"
+      #else
       return OxModelRuntime.weightsFolder == nil ? "modelMissing" : "available"
+      #endif
     }
   }
 
