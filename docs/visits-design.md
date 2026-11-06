@@ -69,11 +69,11 @@ Visits never leave the phone. There are no maps, no place-name lookups and no ne
    - that turning it off can delete them.
 3. **Turn on visit recording** requests When In Use. It then requests Always and starts monitoring.
 4. The sheet states the outcome:
-   - **On:** "Recording visits. Last visit received: never" (then a date).
+   - **On:** "Recording visits", then "Last visit: none yet" (then a date). *(Wording as of 6 November 2026.)*
    - **Needs Always:** a button to open Settings, with the exact steps (Location › Always).
    - **Needs Precise Location:** a button to open Settings (Precise Location on).
    - **Denied or restricted:** a button to open Settings.
-5. **Turn off visit recording** stops monitoring, then offers **Delete all visits** (confirmation: "N visits will be deleted from your memory. This cannot be undone.").
+5. **Turn off visit recording** stops monitoring, then offers **Delete all visits** (confirmation: "N visits will be deleted and recording stops. This can't be undone.").
 
 Entry points: a button in the Privacy Center's new Visits section, and an outline button **Visit recording** in Home's footer, beside **Apple Pay recording**.
 

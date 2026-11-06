@@ -13,7 +13,7 @@ OX learns your purchase routines from Apple Pay, and optionally from your bank's
 - **The OX card** is the briefing. In order of preference it shows:
   - the latest routine change ("Routine change"), when there is one;
   - otherwise OX's summary of your places, written by the on-device model from the same facts as a chat answer and checked the same way;
-  - otherwise a fixed introduction.
+  - otherwise a fixed one-line introduction, such as "I learn your routines from Apple Pay and tell you when one changes."
 
   Below it are three totals: places, routines and purchases.
 - **Set up OX** (shown until setup is done) lists Apple Pay recording and Visit recording, each marked Set up, Review or Fix.
@@ -79,6 +79,8 @@ From then on, each Apple Pay purchase reaches OX on the iPhone. The card name is
 - **Name nearby shops** (on by default): OX sends each new visit's position, and nothing else, to Apple Maps to find the shops nearby. Apple can see the iPhone was near that point, but not when, for how long or what was bought.
   - **The check before each lookup** is deterministic and audited: at most 50 a day, at least 10 seconds apart, and a place looked up in the last 30 days is not looked up again.
   - **Turning it off** stops every lookup at once.
+- **Map:** On or Off, with one line (map images from Apple for the area on screen; your places' names and visits are never sent) and **Hide the map** / **Show the map**.
+- **Each card leads with its state and one line;** what Apple can see, what OX keeps and how long are under **Details**.
 - **Does not change:** routines, missed-purchase detection or place matching.
 
 The design is in [docs/visits-design.md](visits-design.md) and [docs/place-lookup-design.md](place-lookup-design.md).
@@ -108,7 +110,7 @@ Coffee Lab is a fictional café with eight purchases and a routine that lapsed. 
 
 - **Who appears:** only places in the signed partner catalog.
 - **What you see:** the exact text you would share, which you can edit. It contains no amounts, dates, purchase counts or identity.
-- **What subscribing does:** records your choice, encrypted, on the iPhone. **Nothing is sent:** no merchant delivery is connected, and any future delivery will ask you again for the exact text ([docs/lead-delivery-plan.md](lead-delivery-plan.md)).
+- **What subscribing does:** saves your choice, encrypted, on the iPhone. **Nothing is sent:** delivery isn't connected, and any future delivery asks you again for the exact text ([docs/lead-delivery-plan.md](lead-delivery-plan.md)).
 
 ## Where to go next
 
