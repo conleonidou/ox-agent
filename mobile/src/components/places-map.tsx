@@ -24,6 +24,7 @@ export function PlacesMap({ entries }: { entries: readonly IntelligenceEntry[] }
       style={[styles.map, { backgroundColor: theme.card }]}
       decision={mapDecision}
       pins={pins}
+      cornerRadius={radius.card}
       accessibilityLabel={`Map of ${pins.length} ${pins.length === 1 ? 'place' : 'places'}`}
       onPinPress={({ nativeEvent }) => router.push({ pathname: '/relationship/[merchantId]', params: { merchantId: nativeEvent.id, ...memoryParams } })}
     />

@@ -36,10 +36,30 @@ final class OxPlacesMapView: ExpoView, MKMapViewDelegate {
   private var map: MKMapView?
   private var pins: [MapPin] = []
   private var allowed = false
+  private var cornerRadius: CGFloat = 0
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
     clipsToBounds = true
+  }
+
+  /** The card's corner radius as drawn by JavaScript (`radius.card` in places-map.tsx). */
+  func setCornerRadius(_ radius: Double) {
+    cornerRadius = CGFloat(max(0, radius))
+    if let map { applyAttributionMargins(map) }
+  }
+
+  /**
+   MapKit places the Apple Maps logo (bottom leading) and the Legal link (bottom trailing) inside the
+   map's layout margins. HIG Maps: 7 pt at the sides and 10 pt above and below. The card's rounded
+   corners would clip them, so the side margins also clear the corner: past `cornerRadius` from the
+   side the bottom edge is straight (a continuous corner bends a little further, but by well under a
+   point at that distance), and the 10 pt above the bottom keeps the attribution clear of it.
+   */
+  private func applyAttributionMargins(_ map: MKMapView) {
+    map.insetsLayoutMarginsFromSafeArea = false
+    let side = cornerRadius + 7
+    map.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: side, bottom: 10, trailing: side)
   }
 
   func setDecision(_ decision: [String: String]) {
@@ -86,6 +106,7 @@ final class OxPlacesMapView: ExpoView, MKMapViewDelegate {
     map.isRotateEnabled = false
     map.showsCompass = false
     map.delegate = self
+    applyAttributionMargins(map)
     map.register(MKMarkerAnnotationView.self, forAnnotationViewWithReuseIdentifier: "place")
     addSubview(map)
     self.map = map
