@@ -12,9 +12,11 @@ import { partnersFor } from '@/data/partners';
 import { PurchaseRecorder } from '@/data/purchases';
 import { MapDisplayCheck } from '@/data/map-display';
 import { PlaceLookupAudit, PlaceLookupRunner } from '@/data/place-lookup';
+import { LandmarkLookupAudit, LandmarkLookupRunner, LandmarkStore, readKeyPlaces } from '@/data/landmarks';
+import type { KeyPlaceAnswer, KeyPlacesResult } from '@/core/visits';
 import { VisitStore } from '@/data/visits';
 import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from '@/data/repositories';
-import { SAMPLE_EVALUATED_AT } from '@/data/sample';
+import { SAMPLE_EVALUATED_AT, sampleKeyPlaces } from '@/data/sample';
 import type { Sql } from '@/data/sql';
 import { notificationPoster, OxNotifications, type Memory } from '@/platform/notifications';
 import { verifiedCatalog } from '@/platform/catalog';
@@ -120,6 +122,7 @@ export async function dailyCheck(): Promise<void> {
   await ingestMessages();
   new HabitRecomputation(store('personal'), systemClock).recomputeAll();
   visits().pruneUnmatched();
+  landmarks('personal').prune(anchorCells());
   reconcileLeads('personal', new IntelligenceRepository(store('personal')).snapshot());
   const { conversation, notifications } = agent('personal');
   conversation.refresh();
@@ -171,10 +174,53 @@ export function mapDisplay(pins: number): MapDisplayDecision {
   return new MapDisplayCheck(store('personal'), systemClock, newId).decide({ personal: true, mapOn: OxPlaces.mapEnabled(), pins });
 }
 
-/** "Delete all visits": stops recording, empties the inbox and deletes every stored visit. */
+/** "Delete all visits": stops recording, empties the inbox and deletes every stored visit and landmark lookup. */
 export function deleteAllVisits(): number {
   OxLocation.stop();
-  return visits().deleteAll();
+  const n = visits().deleteAll();
+  landmarks('personal').deleteLandmarks();
+  return n;
+}
+
+/** Landmark lookups and key place answers in one memory (docs/key-places-design.md). */
+export const landmarks = (memory: Memory) => new LandmarkStore(store(memory), clockFor(memory));
+
+/** The anchor cells of personal memory now. */
+const anchorCells = () => visits().anchors().flatMap((a) => (a.kind === 'anchor' ? [{ latE4: a.latE4, lonE4: a.lonE4 }] : []));
+
+/**
+ * Key places as of now, computed from live observations. Personal memory uses its anchors and the
+ * landmarks looked up for them; the sample uses its one fixed fictional landmark and never looks up.
+ */
+export function keyPlacesOf(memory: Memory, entries = new IntelligenceRepository(store(memory)).snapshot()): KeyPlacesResult {
+  if (memory === 'sample') return sampleKeyPlaces(landmarks('sample'), entries);
+  return readKeyPlaces(landmarks('personal'), visits().anchors(), entries);
+}
+
+/** Yes, No or Not now for a key place that exists now; anything else is ignored. */
+export function answerKeyPlace(memory: Memory, id: string, answer: KeyPlaceAnswer): void {
+  const place = keyPlacesOf(memory).keyPlaces.find((k) => k.id === id);
+  if (place !== undefined) landmarks(memory).answer(place, answer);
+}
+
+let landmarkLookup: LandmarkLookupRunner | null = null;
+
+/**
+ * Finds the landmarks near each anchor through Apple Maps (docs/key-places-design.md, section 4).
+ * Personal memory only; runs after the daily check without blocking it; resolves with how many
+ * cells got an answer.
+ */
+export function lookupLandmarks(): Promise<number> {
+  landmarkLookup ??= new LandmarkLookupRunner(
+    landmarks('personal'),
+    new LandmarkLookupAudit(store('personal'), systemClock, newId),
+    systemClock,
+    () => ({ recording: OxLocation.status().enabled, keyPlacesOn: OxPlaces.landmarksEnabled() }),
+    anchorCells,
+    (decision, latE4, lonE4) => OxPlaces.nearbyLandmarks(decision, latE4, lonE4),
+    (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  );
+  return landmarkLookup.run();
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   validateVisit,
   visitsByPlace,
   visitObservation,
+  type PlaceAnchor,
   type PlaceCandidate,
   type PlacedVisit,
   type PlacePin,
@@ -208,6 +209,11 @@ export class VisitStore {
   /** The visits at each place that has an anchor, by merchant ID, as of now. */
   atPlaces(): ReadonlyMap<string, PlaceVisits> {
     return visitsByPlace(this.placedVisits(), this.placePurchases(), this.clock.now());
+  }
+
+  /** Every place's anchor or why it has none, as of now (docs/visits-design.md, section 7.3). */
+  anchors(): PlaceAnchor[] {
+    return placeAnchors(this.placedVisits(), this.placePurchases());
   }
 
   /** Where the home map pins each place, by merchant ID (docs/places-map-design.md, section 3). */

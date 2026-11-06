@@ -4,6 +4,9 @@ import type { ViewProps } from 'react-native';
 /** One shop near a visit, as Apple Maps returned it; validated by validateCandidates before use. */
 export type NearbyShop = Readonly<{ name: string; category: string; distanceM: number }>;
 
+/** One landmark near an anchor, as Apple Maps returned it; validated by validateLandmarks before use. */
+export type NearbyLandmark = Readonly<{ name: string; category: string; latE4: number; lonE4: number }>;
+
 type OxPlacesModule = {
   /** The "Name nearby shops" switch; on unless turned off. */
   enabled(): boolean;
@@ -16,6 +19,15 @@ type OxPlacesModule = {
    * place-lookup check's ALLOW, and when Apple Maps does not answer.
    */
   nearbyShops(decision: { kind: string; reason: string }, lat: number, lon: number, radiusM: number): Promise<NearbyShop[]>;
+  /** The "Find key places" switch; off until the person turns it on (docs/key-places-design.md, section 8). */
+  landmarksEnabled(): boolean;
+  setLandmarksEnabled(on: boolean): void;
+  /**
+   * Asks Apple Maps for universities, airports, stadiums and convention centres within 1,500 m of one
+   * anchor (degrees × 10⁴). Rejects unless `decision` is the landmark-lookup check's ALLOW and the
+   * switch is on, and when Apple Maps does not answer. At most 5, nearest first.
+   */
+  nearbyLandmarks(decision: { kind: string; reason: string }, latE4: number, lonE4: number): Promise<NearbyLandmark[]>;
 };
 
 export default requireNativeModule<OxPlacesModule>('OxPlaces');
