@@ -1,4 +1,13 @@
-import { AgentConversation, AgentNotifications, composeBriefing, factPlaces, factsFor, MESSAGE_INSTRUCTIONS } from '@/core/agent';
+import {
+  AgentConversation,
+  AgentNotifications,
+  composeBriefing,
+  factPlaces,
+  factsFor,
+  MESSAGE_INSTRUCTIONS,
+  NO_KEY_PLACES,
+  type KeyPlaceFacts,
+} from '@/core/agent';
 import { matchLead, type LeadMatch } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
 import { DeterministicPrivacyGate, type MapDisplayDecision } from '@/core/privacy';
@@ -85,7 +94,9 @@ export function agent(memory: Memory): Agent {
     const sample = memory === 'sample';
     const clock = clockFor(memory);
     const messages = new AgentConversationRepository(sql, clock, newId);
-    const conversation = new AgentConversation(messages, new IntelligenceRepository(sql), clock, sample, deviceModel);
+    const repo = new IntelligenceRepository(sql);
+    const source = { snapshot: () => repo.snapshot(), keyPlaces: () => keyPlaceFacts(memory) };
+    const conversation = new AgentConversation(messages, source, clock, sample, deviceModel);
     const enabledSince = () => {
       const since = OxNotifications.enabledSince();
       return since === null ? null : sample ? 0 : since;
@@ -99,14 +110,27 @@ export function agent(memory: Memory): Agent {
 /** The latest briefing per memory and its facts, so re-renders and reloads don't ask the model again. */
 const briefings = new Map<Memory, { facts: string; text: Promise<string | null> }>();
 
+/**
+ * The key places for OX's facts (docs/key-places-design.md, section 7). A read error leaves them out:
+ * OX then answers without key place lines, never with wrong ones.
+ */
+function keyPlaceFacts(memory: Memory, entries?: IntelligenceEntry[]): KeyPlaceFacts {
+  try {
+    return keyPlacesOf(memory, entries);
+  } catch {
+    return NO_KEY_PLACES;
+  }
+}
+
 /** OX's briefing over `entries` in its own words, or null to show the deterministic text. */
 export function briefing(memory: Memory, entries: readonly IntelligenceEntry[]): Promise<string | null> {
   const now = clockFor(memory).now();
   const sample = memory === 'sample';
-  const facts = factsFor(factPlaces(entries), now, sample);
+  const keyPlaces = keyPlaceFacts(memory, [...entries]);
+  const facts = factsFor(factPlaces(entries), now, sample, keyPlaces);
   const cached = briefings.get(memory);
   if (cached?.facts === facts) return cached.text;
-  const text = composeBriefing(deviceModel, entries, now, sample);
+  const text = composeBriefing(deviceModel, entries, now, sample, keyPlaces);
   briefings.set(memory, { facts, text });
   return text;
 }
