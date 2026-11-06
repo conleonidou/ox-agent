@@ -2,7 +2,7 @@ import { trimKotlin, type IntelligenceEntry } from '../model';
 import type { Clock } from '../time';
 import { answer, MAX_QUESTION, plan, proactive } from './composer';
 import type { AgentMessage, AgentMessageDraft, AgentMessageKind } from './message';
-import { factPlaces, factsFor, instructionsFor, validateAnswer, type OxModel } from './ox';
+import { factPlaces, factsFor, instructionsFor, validateAnswer, type KeyPlaceFacts, type OxModel } from './ox';
 
 /** The stored conversation (implemented by data/AgentConversationRepository). */
 export interface ConversationStore {
@@ -20,6 +20,8 @@ export interface ConversationStore {
 
 export interface IntelligenceSource {
   snapshot(): IntelligenceEntry[];
+  /** The key places and landmark links for OX's facts (docs/key-places-design.md); none when absent. */
+  keyPlaces?(): KeyPlaceFacts;
 }
 
 /**
@@ -65,7 +67,7 @@ export class AgentConversation {
     const fallback = p.kind === 'reply' ? p.draft : answer(p.entry, this.clock.now(), null);
     const weak = p.kind === 'reply' && (p.draft.merchantId ?? null) !== null ? known.find((e) => e.merchant.id === p.draft.merchantId) : undefined;
     const given = p.kind === 'about' ? [p.entry] : weak !== undefined ? [weak] : factPlaces(known);
-    const facts = factsFor(given, this.clock.now(), this.sample);
+    const facts = factsFor(given, this.clock.now(), this.sample, this.intelligence.keyPlaces?.());
     let reply: string | null = null;
     try {
       reply = await this.model.respond(instructionsFor(facts), text);

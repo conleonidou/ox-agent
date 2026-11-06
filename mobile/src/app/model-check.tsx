@@ -75,6 +75,7 @@ function Result({ run }: { run: Run }) {
       <CardContent>
         <Text>{`Answers passing validation: ${answers.passed} of ${answers.total}`}</Text>
         <Text>{`Answers naming another assistant: ${answers.otherIdentity}`}</Text>
+        <Text>{`Answers adding a reason for a key place (refused): ${answers.addedReason}`}</Text>
         <Text>{`Purchases read correctly: ${messages.read} of ${messages.expected}`}</Text>
         <Text>{`Messages handled correctly: ${messages.correct} of ${messages.total}`}</Text>
         <Text>{`Wrong purchases accepted: ${messages.wrongAccepted}`}</Text>
@@ -87,7 +88,7 @@ function Result({ run }: { run: Run }) {
         {Object.entries(messages.misses).map(([why, n]) => (
           <Text key={why} variant="muted">{`Missed purchases, ${why}: ${n}`}</Text>
         ))}
-        {answers.identityTexts.map((t) => (
+        {[...answers.identityTexts, ...answers.reasonTexts].map((t) => (
           <Text key={t} variant="muted">{t}</Text>
         ))}
       </CardContent>
@@ -139,7 +140,7 @@ export default function ModelCheck() {
       <Card>
         <CardHeader>
           <CardTitle>Model check</CardTitle>
-          <CardDescription>70 questions over 4 fictional memories and 60 made-up bank messages, through the OX model and the app’s own checks.</CardDescription>
+          <CardDescription>80 questions over 5 fictional memories and 60 made-up bank messages, through the OX model and the app’s own checks.</CardDescription>
         </CardHeader>
         <CardContent>
           {running !== null ? (
