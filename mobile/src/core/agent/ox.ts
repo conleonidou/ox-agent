@@ -215,12 +215,13 @@ export function claimsUnlearnedRoutine(text: string, given: readonly Intelligenc
 }
 
 /**
- * Words that give a reason for being somewhere, or a role there: "you study there", "a student",
- * "staff", "for work", "your flight", "a match". The key place facts give none, so an answer that
- * uses one has made it up.
+ * Words that give the person a role at a place or an affiliation with it: "a student", "you study
+ * there", "staff", "your lectures", "you work at", "you live". The key place facts give none, so an
+ * answer that uses one has made it up. Ordinary words ("after work", "a quick trip") are not here:
+ * they don't tie the person to a key place, and refusing them would refuse ordinary answers.
  */
 const REASON =
-  /\b(?:students?|stud(?:y|ies|ying|ied)|undergrad\w*|postgrad\w*|staff|employ\w*|work(?:s|ing|ed|place)?|jobs?|career|colleagues?|class(?:es|mates?)?|lectures?|lecturers?|professors?|teach(?:es|ing|ers?)?|faculty|courses?|degrees?|exams?|research(?:ers?)?|commut\w*|flights?|fly(?:ing)?|flew|travel\w*|trips?|holidays?|vacations?|matches|games?|fans?|supporters?|concerts?|conferences?|meetings?|business)\b|\byou\s+(?:live|stay)\b/gi;
+  /\b(?:students?|stud(?:y|ies|ying|ied)|staff|employees?|employed|professors?|lecturers?|teach(?:es|ing|ers?)?|class(?:es|mates?)?|lectures?|degrees?|exams?)\b|\byou(?:'re|\s+are)?\s+(?:\w+\s+)?work(?:s|ing)?\s+(?:at|there)\b|\byou\s+(?:\w+\s+)?(?:live|stay)\b/gi;
 
 /**
  * True when the facts mention a key place and the answer gives a reason or role (REASON) that the

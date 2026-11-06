@@ -345,6 +345,8 @@ describe('key places in the facts', () => {
       'You study at University of Cyprus, so you buy at Zorbas Hod 1.',
       'As a student, you often grab food at Zorbas Hod 1.',
       'You probably work at the university.',
+      "You're working there, I think.",
+      'You live near University of Cyprus.',
       'Zorbas Hod 1 is near where your classes are.',
       'You are staff at University of Cyprus.',
       'You buy at Zorbas Hod 1 before your lectures.',
@@ -357,6 +359,10 @@ describe('key places in the facts', () => {
       'Zorbas Hod 1 is near University of Cyprus, a place you said you spend time.',
       "I don't know why you go there. I only know it's near University of Cyprus.",
       'Coffee Lab and Zorbas Hod 1 are both near University of Cyprus.',
+      // Ordinary words that tie the person to no key place.
+      'You usually stop at Coffee Lab after work.',
+      'Zorbas Hod 1 is a quick trip from University of Cyprus.',
+      'Coffee Lab is near University of Cyprus, handy before a flight or a match.',
     ])('accepts "%s"', (text) => {
       expect(addsReason(text, facts, [zorbas, lab])).toBe(false);
       expect(check(text)).not.toBeNull();
