@@ -3,7 +3,6 @@ import { Alert as NativeAlert, AppState, Linking, ScrollView, StyleSheet } from 
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { visitStay, visitWhen } from '@/components/visit-time';
-import { formatDate } from '@/core/presentation';
 import { nearLine } from '@/core/visits';
 import { OxPlaces } from '@/platform/places';
 import { OxLocation, type VisitStatus } from '@/platform/visits';
@@ -167,7 +166,7 @@ function VisitRecording() {
         {step === 'recording' ? (
           <CardContent>
             <Text variant="muted">
-              {status.lastVisitAt === null ? 'Last visit: none yet' : `Last visit: ${formatDate(status.lastVisitAt)}`}
+              {status.lastVisitAt === null ? 'Last visit: none yet' : `Last visit: ${visitWhen(status.lastVisitAt)}`}
             </Text>
           </CardContent>
         ) : null}

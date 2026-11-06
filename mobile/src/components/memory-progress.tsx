@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { Alert as NativeAlert, StyleSheet } from 'react-native';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
-import { formatDate } from '@/core/presentation';
+import { visitWhen } from '@/components/visit-time';
 import { useLifeGraph } from '@/state/life-graph';
 import {
   Button,
@@ -88,7 +88,7 @@ export function NewPlacesCard() {
                     if (e.nativeEvent.actionName === 'dismiss') hidePlace(place.normalizedName);
                   }}>
                   <ItemTitle>{place.displayName}</ItemTitle>
-                  <ItemDescription>{`${plural(place.purchases, 'purchase')} · last ${formatDate(place.lastSeenMillis)}`}</ItemDescription>
+                  <ItemDescription>{`${plural(place.purchases, 'purchase')} · last ${visitWhen(place.lastSeenMillis)}`}</ItemDescription>
                 </ItemContent>
                 <ItemActions>
                   <Button
@@ -138,7 +138,7 @@ export function UnreadPurchasesCard() {
             <Item>
               <ItemContent>
                 <ItemTitle>{`${p.merchant.trim() || 'No place name'} · ${p.amount.trim() || 'no amount'}`}</ItemTitle>
-                <ItemDescription>{`${p.reason} · ${formatDate(p.receivedAt)}`}</ItemDescription>
+                <ItemDescription>{`${p.reason} · ${visitWhen(p.receivedAt)}`}</ItemDescription>
               </ItemContent>
               <ItemActions>
                 <Button
@@ -178,7 +178,7 @@ export function LearningCard() {
     <Card>
       <CardHeader>
         <CardTitle>Building your memory</CardTitle>
-        <CardDescription>{`${plural(purchases, 'Apple Pay purchase')} recorded · last ${formatDate(lastPurchaseMillis!)}`}</CardDescription>
+        <CardDescription>{`${plural(purchases, 'Apple Pay purchase')} recorded · last ${visitWhen(lastPurchaseMillis!)}`}</CardDescription>
       </CardHeader>
       {learning.length > 0 ? (
         <CardContent style={styles.learning}>
