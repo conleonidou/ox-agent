@@ -94,9 +94,24 @@ export function requireConfidence(value: number): void {
  * automation) and `BANK_MESSAGE` (a bank text message read by OX's on-device model and validated) are
  * iOS-only, a deliberate divergence from the Kotlin enum; the stored column is text. So is `VISIT`, a
  * completed iOS visit (docs/visits-design.md), and `VISIT_PLACES`, the shops Apple Maps found near one
- * (docs/place-lookup-design.md).
+ * (docs/place-lookup-design.md). `PLACE_LANDMARKS` are the landmarks Apple Maps found near a place's
+ * anchor, and `KEY_PLACE_CONFIRMED`, `KEY_PLACE_DECLINED` and `KEY_PLACE_HIDDEN` the person's answers
+ * about a key place (docs/key-places-design.md).
  */
-export const SIGNAL_SOURCES = ['SYNTHETIC', 'TRANSACTION_NOTIFICATION', 'USER_CONFIRMED', 'WALLET_SHORTCUT', 'BANK_MESSAGE', 'VISIT', 'VISIT_PLACES', 'PLACE_HIDDEN'] as const;
+export const SIGNAL_SOURCES = [
+  'SYNTHETIC',
+  'TRANSACTION_NOTIFICATION',
+  'USER_CONFIRMED',
+  'WALLET_SHORTCUT',
+  'BANK_MESSAGE',
+  'VISIT',
+  'VISIT_PLACES',
+  'PLACE_HIDDEN',
+  'PLACE_LANDMARKS',
+  'KEY_PLACE_CONFIRMED',
+  'KEY_PLACE_DECLINED',
+  'KEY_PLACE_HIDDEN',
+] as const;
 export type SignalSource = (typeof SIGNAL_SOURCES)[number];
 
 export const SENSITIVITIES = ['PUBLIC', 'PERSONAL', 'SENSITIVE'] as const;

@@ -1,5 +1,8 @@
 import { loadCatalog, resolveMerchant } from '../core/merchants';
+import type { IntelligenceEntry } from '../core/model';
 import { fixedClock } from '../core/time';
+import { keyPlaces, type KeyPlacesResult, type Landmark } from '../core/visits';
+import { placeSummaries, type LandmarkStore } from './landmarks';
 import { HabitRecomputation, MerchantEventRepository, MerchantRepository, ObservationRepository } from './repositories';
 import type { Sql } from './sql';
 
@@ -68,4 +71,23 @@ export function loadCoffeeLabSample(sql: Sql): void {
     }
     new HabitRecomputation(sql, clock).recomputeAll();
   });
+}
+
+/**
+ * The sample's fictional key place (docs/key-places-design.md): a made-up university near Coffee
+ * Lab, so the key place screens can be reviewed where no visit or lookup exists. Nothing is looked
+ * up for it, ever; it is fixed here. Coffee Lab's eight purchases make it a key place by the
+ * six-purchase rule; deleting purchases below that removes it, as in personal memory.
+ */
+export const SAMPLE_LANDMARK: Landmark = { name: 'Ledra Hill University', category: 'university', latE4: 351_712, lonE4: 333_640 };
+/** Where the sample places Coffee Lab: about 200 m from the campus point. */
+const SAMPLE_ANCHOR = { latE4: 351_730, lonE4: 333_640 };
+
+/** The sample's key places: the fixed fictional landmark, its live purchases and its stored answers. */
+export function sampleKeyPlaces(store: LandmarkStore, entries: readonly IntelligenceEntry[]): KeyPlacesResult {
+  const coffee = CATALOG.merchants[0]!;
+  const anchored = entries
+    .filter((e) => e.merchant.id === coffee.id)
+    .map((e) => ({ merchantId: e.merchant.id, ...SAMPLE_ANCHOR, landmarks: [SAMPLE_LANDMARK], observationIds: [] }));
+  return keyPlaces(anchored, placeSummaries(entries), store.answers());
 }

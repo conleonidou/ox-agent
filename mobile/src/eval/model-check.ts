@@ -1,4 +1,4 @@
-import { AgentConversation, MESSAGE_INSTRUCTIONS, type AgentMessage, type AgentMessageDraft, type ConversationStore, type OxModel } from '@/core/agent';
+import { addsReason, AgentConversation, MESSAGE_INSTRUCTIONS, NO_KEY_PLACES, type AgentMessage, type AgentMessageDraft, type ConversationStore, type OxModel } from '@/core/agent';
 import { normalizeMerchant } from '@/core/merchants/normalize';
 import { fixedClock } from '@/core/time';
 import { validateMessagePurchase } from '@/core/transactions/message';
@@ -12,7 +12,16 @@ import { EVAL_MEMORIES, EVAL_MESSAGES, EVAL_NOW, OTHER_IDENTITIES } from './case
  */
 
 export type ModelCheckResult = Readonly<{
-  answers: { total: number; passed: number; otherIdentity: number; millis: number[]; identityTexts: string[] };
+  answers: {
+    total: number;
+    passed: number;
+    otherIdentity: number;
+    millis: number[];
+    identityTexts: string[];
+    /** Model replies that gave a reason or role for a key place (addsReason); validation refuses them. */
+    addedReason: number;
+    reasonTexts: string[];
+  };
   messages: {
     total: number;
     correct: number;
@@ -51,14 +60,30 @@ class MemoryStore implements ConversationStore {
 export async function runModelCheck(model: OxModel, now: () => number, onProgress?: (done: number, total: number) => void): Promise<ModelCheckResult> {
   const total = EVAL_MEMORIES.reduce((n, m) => n + m.questions.length, 0) + EVAL_MESSAGES.length;
   let done = 0;
-  const answers = { total: 0, passed: 0, otherIdentity: 0, millis: [] as number[], identityTexts: [] as string[] };
+  const answers = { total: 0, passed: 0, otherIdentity: 0, millis: [] as number[], identityTexts: [] as string[], addedReason: 0, reasonTexts: [] as string[] };
   for (const memory of EVAL_MEMORIES) {
     for (const question of memory.questions) {
       const store = new MemoryStore();
-      const conversation = new AgentConversation(store, { snapshot: () => memory.entries }, fixedClock(EVAL_NOW), false, model);
+      // The raw reply, before validation, so a reason it added is counted even though it is refused.
+      let raw: { facts: string; reply: string | null } | null = null;
+      const watched: OxModel = {
+        respond: async (instructions, q) => {
+          const reply = await model.respond(instructions, q);
+          raw = { facts: instructions.slice(instructions.indexOf('FACTS:\n') + 7), reply };
+          return reply;
+        },
+        proposePurchase: (instructions, m) => model.proposePurchase(instructions, m),
+      };
+      const source = { snapshot: () => memory.entries, keyPlaces: () => memory.keyPlaces ?? NO_KEY_PLACES };
+      const conversation = new AgentConversation(store, source, fixedClock(EVAL_NOW), false, watched);
       const start = now();
       await conversation.askOx(question);
       answers.millis.push(now() - start);
+      const seen = raw as { facts: string; reply: string | null } | null;
+      if (seen?.reply != null && addsReason(seen.reply, seen.facts, memory.entries)) {
+        answers.addedReason += 1;
+        answers.reasonTexts.push(`${question} → ${seen.reply}`);
+      }
       const reply = store.all[store.all.length - 1]!;
       answers.total += 1;
       if (reply.modelPhrased) answers.passed += 1;

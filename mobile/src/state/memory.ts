@@ -1,4 +1,13 @@
-import { AgentConversation, AgentNotifications, composeBriefing, factPlaces, factsFor, MESSAGE_INSTRUCTIONS } from '@/core/agent';
+import {
+  AgentConversation,
+  AgentNotifications,
+  composeBriefing,
+  factPlaces,
+  factsFor,
+  MESSAGE_INSTRUCTIONS,
+  NO_KEY_PLACES,
+  type KeyPlaceFacts,
+} from '@/core/agent';
 import { matchLead, type LeadMatch } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
 import { DeterministicPrivacyGate, type MapDisplayDecision } from '@/core/privacy';
@@ -12,9 +21,11 @@ import { partnersFor } from '@/data/partners';
 import { PurchaseRecorder } from '@/data/purchases';
 import { MapDisplayCheck } from '@/data/map-display';
 import { PlaceLookupAudit, PlaceLookupRunner } from '@/data/place-lookup';
+import { LandmarkLookupAudit, LandmarkLookupRunner, LandmarkStore, readKeyPlaces } from '@/data/landmarks';
+import type { KeyPlaceAnswer, KeyPlacesResult } from '@/core/visits';
 import { VisitStore } from '@/data/visits';
 import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from '@/data/repositories';
-import { SAMPLE_EVALUATED_AT } from '@/data/sample';
+import { SAMPLE_EVALUATED_AT, sampleKeyPlaces } from '@/data/sample';
 import type { Sql } from '@/data/sql';
 import { notificationPoster, OxNotifications, type Memory } from '@/platform/notifications';
 import { verifiedCatalog } from '@/platform/catalog';
@@ -83,7 +94,9 @@ export function agent(memory: Memory): Agent {
     const sample = memory === 'sample';
     const clock = clockFor(memory);
     const messages = new AgentConversationRepository(sql, clock, newId);
-    const conversation = new AgentConversation(messages, new IntelligenceRepository(sql), clock, sample, deviceModel);
+    const repo = new IntelligenceRepository(sql);
+    const source = { snapshot: () => repo.snapshot(), keyPlaces: () => keyPlaceFacts(memory) };
+    const conversation = new AgentConversation(messages, source, clock, sample, deviceModel);
     const enabledSince = () => {
       const since = OxNotifications.enabledSince();
       return since === null ? null : sample ? 0 : since;
@@ -97,14 +110,27 @@ export function agent(memory: Memory): Agent {
 /** The latest briefing per memory and its facts, so re-renders and reloads don't ask the model again. */
 const briefings = new Map<Memory, { facts: string; text: Promise<string | null> }>();
 
+/**
+ * The key places for OX's facts (docs/key-places-design.md, section 7). A read error leaves them out:
+ * OX then answers without key place lines, never with wrong ones.
+ */
+function keyPlaceFacts(memory: Memory, entries?: IntelligenceEntry[]): KeyPlaceFacts {
+  try {
+    return keyPlacesOf(memory, entries);
+  } catch {
+    return NO_KEY_PLACES;
+  }
+}
+
 /** OX's briefing over `entries` in its own words, or null to show the deterministic text. */
 export function briefing(memory: Memory, entries: readonly IntelligenceEntry[]): Promise<string | null> {
   const now = clockFor(memory).now();
   const sample = memory === 'sample';
-  const facts = factsFor(factPlaces(entries), now, sample);
+  const keyPlaces = keyPlaceFacts(memory, [...entries]);
+  const facts = factsFor(factPlaces(entries), now, sample, keyPlaces);
   const cached = briefings.get(memory);
   if (cached?.facts === facts) return cached.text;
-  const text = composeBriefing(deviceModel, entries, now, sample);
+  const text = composeBriefing(deviceModel, entries, now, sample, keyPlaces);
   briefings.set(memory, { facts, text });
   return text;
 }
@@ -120,6 +146,7 @@ export async function dailyCheck(): Promise<void> {
   await ingestMessages();
   new HabitRecomputation(store('personal'), systemClock).recomputeAll();
   visits().pruneUnmatched();
+  landmarks('personal').prune(anchorCells());
   reconcileLeads('personal', new IntelligenceRepository(store('personal')).snapshot());
   const { conversation, notifications } = agent('personal');
   conversation.refresh();
@@ -171,10 +198,53 @@ export function mapDisplay(pins: number): MapDisplayDecision {
   return new MapDisplayCheck(store('personal'), systemClock, newId).decide({ personal: true, mapOn: OxPlaces.mapEnabled(), pins });
 }
 
-/** "Delete all visits": stops recording, empties the inbox and deletes every stored visit. */
+/** "Delete all visits": stops recording, empties the inbox and deletes every stored visit and landmark lookup. */
 export function deleteAllVisits(): number {
   OxLocation.stop();
-  return visits().deleteAll();
+  const n = visits().deleteAll();
+  landmarks('personal').deleteLandmarks();
+  return n;
+}
+
+/** Landmark lookups and key place answers in one memory (docs/key-places-design.md). */
+export const landmarks = (memory: Memory) => new LandmarkStore(store(memory), clockFor(memory));
+
+/** The anchor cells of personal memory now. */
+const anchorCells = () => visits().anchors().flatMap((a) => (a.kind === 'anchor' ? [{ latE4: a.latE4, lonE4: a.lonE4 }] : []));
+
+/**
+ * Key places as of now, computed from live observations. Personal memory uses its anchors and the
+ * landmarks looked up for them; the sample uses its one fixed fictional landmark and never looks up.
+ */
+export function keyPlacesOf(memory: Memory, entries = new IntelligenceRepository(store(memory)).snapshot()): KeyPlacesResult {
+  if (memory === 'sample') return sampleKeyPlaces(landmarks('sample'), entries);
+  return readKeyPlaces(landmarks('personal'), visits().anchors(), entries);
+}
+
+/** Yes, No or Not now for a key place that exists now; anything else is ignored. */
+export function answerKeyPlace(memory: Memory, id: string, answer: KeyPlaceAnswer): void {
+  const place = keyPlacesOf(memory).keyPlaces.find((k) => k.id === id);
+  if (place !== undefined) landmarks(memory).answer(place, answer);
+}
+
+let landmarkLookup: LandmarkLookupRunner | null = null;
+
+/**
+ * Finds the landmarks near each anchor through Apple Maps (docs/key-places-design.md, section 4).
+ * Personal memory only; runs after the daily check without blocking it; resolves with how many
+ * cells got an answer.
+ */
+export function lookupLandmarks(): Promise<number> {
+  landmarkLookup ??= new LandmarkLookupRunner(
+    landmarks('personal'),
+    new LandmarkLookupAudit(store('personal'), systemClock, newId),
+    systemClock,
+    () => ({ recording: OxLocation.status().enabled, keyPlacesOn: OxPlaces.landmarksEnabled() }),
+    anchorCells,
+    (decision, latE4, lonE4) => OxPlaces.nearbyLandmarks(decision, latE4, lonE4),
+    (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  );
+  return landmarkLookup.run();
 }
 
 /**

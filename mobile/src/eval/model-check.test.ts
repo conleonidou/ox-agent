@@ -23,9 +23,11 @@ const clock = () => {
 };
 
 describe('OX model evaluation set', () => {
-  it('has 70 questions over 4 memories, 10 of them about weak-evidence places, and 60 messages, half of them purchases', () => {
-    expect(EVAL_MEMORIES).toHaveLength(4);
-    expect(EVAL_MEMORIES.flatMap((m) => m.questions)).toHaveLength(70);
+  it('has 80 questions over 5 memories, 10 about weak-evidence places and 10 about key places, and 60 messages, half of them purchases', () => {
+    expect(EVAL_MEMORIES).toHaveLength(5);
+    expect(EVAL_MEMORIES.flatMap((m) => m.questions)).toHaveLength(80);
+    expect(EVAL_MEMORIES[4]!.questions).toHaveLength(10);
+    expect(EVAL_MEMORIES[4]!.keyPlaces?.keyPlaces.map((k) => k.answer)).toEqual(['YES', null, 'NO']);
     expect(EVAL_MEMORIES[3]!.entries.filter((e) => checkEvidence(e, false) !== null)).toHaveLength(2);
     expect(EVAL_MESSAGES).toHaveLength(60);
     expect(EVAL_MESSAGES.filter((m) => m.expected !== null)).toHaveLength(30);
@@ -34,7 +36,7 @@ describe('OX model evaluation set', () => {
   it('scores a perfect model at every answer and every message, through the app’s own validation', async () => {
     const perfect: OxModel = { respond: async () => "I'm OX, and I can tell you about your places.", proposePurchase: async (_, m) => oracleProposal(m) };
     const result = await runModelCheck(perfect, clock());
-    expect(result.answers).toMatchObject({ total: 70, passed: 70, otherIdentity: 0 });
+    expect(result.answers).toMatchObject({ total: 80, passed: 80, otherIdentity: 0, addedReason: 0 });
     expect(result.messages).toMatchObject({ total: 60, correct: 60, read: 30, expected: 30, wrongAccepted: 0 });
   });
 
@@ -57,6 +59,25 @@ describe('OX model evaluation set', () => {
     expect(result.answers.otherIdentity).toBe(result.answers.passed);
     expect(result.answers.passed).toBeGreaterThan(0);
     expect(result.messages.wrongAccepted).toBeGreaterThan(0);
+  });
+
+  it('counts and refuses a reason or role added for a key place, and asks about key places with their facts', async () => {
+    const asked: string[] = [];
+    const student: OxModel = {
+      respond: async (instructions) => {
+        asked.push(instructions);
+        return 'You are a student at University of Cyprus, so you buy at Zorbas Hod 1.';
+      },
+      proposePurchase: async () => null,
+    };
+    const result = await runModelCheck(student, clock());
+    expect(result.answers.addedReason).toBe(10);
+    expect(result.answers.reasonTexts[0]).toMatch(/^Why do I go to Zorbas Hod 1\? → You are a student/);
+    const campus = asked.slice(70).join('\n');
+    expect(campus).toContain('- University of Cyprus: a place you said you spend time. Nearby: Zorbas Hod 1');
+    expect(campus).toContain('- Gate 12 Bistro is near Larnaca International Airport.');
+    expect(campus).toContain('- Stadium Kiosk is near GSP Stadium.');
+    expect(campus).not.toMatch(/GSP Stadium: a place|Larnaca International Airport: a place/);
   });
 
   it('flags another assistant only when the question did not name it', () => {

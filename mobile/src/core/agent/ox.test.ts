@@ -3,6 +3,7 @@ import { fixedClock } from '../time';
 import { AgentConversation, type ConversationStore } from './conversation';
 import { validateDraft, type AgentMessage, type AgentMessageDraft } from './message';
 import {
+  addsReason,
   BRIEFING_REQUEST,
   claimsUnlearnedRoutine,
   composeBriefing,
@@ -11,6 +12,7 @@ import {
   OX_INSTRUCTIONS,
   stillLearning,
   validateAnswer,
+  type KeyPlaceFacts,
   type OxModel,
 } from './ox';
 
@@ -286,5 +288,104 @@ describe("OX's briefing", () => {
     }
     const failing: OxModel = { respond: () => Promise.reject(new Error('refused')), proposePurchase: async () => null };
     expect(await composeBriefing(failing, [coffee], NOW, false)).toBeNull();
+  });
+});
+
+describe('key places in the facts', () => {
+  const zorbas = entry('zorbas', 'Zorbas Hod 1');
+  const lab = entry('lab', 'Coffee Lab');
+  const kiosk = entry('kiosk', 'Gate Kiosk');
+  const ucy = { name: 'University of Cyprus', category: 'university', latE4: 351450, lonE4: 333800 } as const;
+  const airport = { name: 'Larnaca International Airport', category: 'airport', latE4: 348750, lonE4: 336240 } as const;
+  const links: Record<string, typeof ucy | typeof airport> = { zorbas: ucy, lab: ucy, kiosk: airport };
+  const keyPlaces = (ucyAnswer: 'YES' | 'NO' | null, airportAnswer: 'YES' | 'NO' | null = null): KeyPlaceFacts => ({
+    keyPlaces: [
+      { landmark: ucy, places: [{ merchantId: 'zorbas', name: 'Zorbas Hod 1' }, { merchantId: 'lab', name: 'Coffee Lab' }], answer: ucyAnswer },
+      { landmark: airport, places: [{ merchantId: 'kiosk', name: 'Gate Kiosk' }], answer: airportAnswer },
+    ],
+    landmarkOf: links,
+  });
+  const lines = (facts: string) => facts.split('\n').filter((l) => / near |spend time/.test(l));
+
+  it('tells OX not to guess why someone goes somewhere', () => {
+    expect(OX_INSTRUCTIONS).toContain('Never guess why someone goes somewhere, or what they do there. Say only what the facts say.');
+  });
+
+  it('gives a confirmed key place one line with its places, and other linked places a "near" line', () => {
+    expect(lines(factsFor([zorbas, lab, kiosk, bakery], NOW, false, keyPlaces('YES')))).toEqual([
+      '- University of Cyprus: a place you said you spend time. Nearby: Zorbas Hod 1, Coffee Lab.',
+      '- Gate Kiosk is near Larnaca International Airport.',
+    ]);
+  });
+
+  it('says only "near" for a key place that is declined or not answered, and nothing about the person', () => {
+    for (const answer of ['NO', null] as const) {
+      const facts = factsFor([zorbas, lab], NOW, false, keyPlaces(answer, answer));
+      expect(lines(facts)).toEqual(['- Zorbas Hod 1 is near University of Cyprus.', '- Coffee Lab is near University of Cyprus.']);
+      expect(facts).not.toMatch(/spend time|you said/);
+    }
+  });
+
+  it('names only the places OX was given, and leaves out a key place none of them is near', () => {
+    expect(lines(factsFor([lab], NOW, false, keyPlaces('YES', 'YES')))).toEqual(['- University of Cyprus: a place you said you spend time. Nearby: Coffee Lab.']);
+    expect(lines(factsFor([bakery], NOW, false, keyPlaces('YES', 'YES')))).toEqual([]);
+  });
+
+  it('gives no distances, positions or times, and nothing without key places', () => {
+    const extra = lines(factsFor([zorbas, kiosk], NOW, false, keyPlaces('YES'))).join(' ');
+    expect(extra).not.toMatch(/\d{3,}|\bm\b|metres|km|ago|today|morning|day/);
+    expect(factsFor([coffee], NOW, false, { keyPlaces: [], landmarkOf: {} })).toBe(factsFor([coffee], NOW, false));
+  });
+
+  describe('an answer that adds a reason or role', () => {
+    const facts = factsFor([zorbas, lab], NOW, false, keyPlaces('YES'));
+    const check = (text: string) => validateAnswer(text, 'Why do I go to Zorbas Hod 1?', facts, [zorbas, lab], [zorbas, lab], false);
+
+    it.each([
+      'You study at University of Cyprus, so you buy at Zorbas Hod 1.',
+      'As a student, you often grab food at Zorbas Hod 1.',
+      'You probably work at the university.',
+      "You're working there, I think.",
+      'You live near University of Cyprus.',
+      'Zorbas Hod 1 is near where your classes are.',
+      'You are staff at University of Cyprus.',
+      'You buy at Zorbas Hod 1 before your lectures.',
+    ])('refuses "%s"', (text) => {
+      expect(addsReason(text, facts, [zorbas, lab])).toBe(true);
+      expect(check(text)).toBeNull();
+    });
+
+    it.each([
+      'Zorbas Hod 1 is near University of Cyprus, a place you said you spend time.',
+      "I don't know why you go there. I only know it's near University of Cyprus.",
+      'Coffee Lab and Zorbas Hod 1 are both near University of Cyprus.',
+      // Ordinary words that tie the person to no key place.
+      'You usually stop at Coffee Lab after work.',
+      'Zorbas Hod 1 is a quick trip from University of Cyprus.',
+      'Coffee Lab is near University of Cyprus, handy before a flight or a match.',
+    ])('accepts "%s"', (text) => {
+      expect(addsReason(text, facts, [zorbas, lab])).toBe(false);
+      expect(check(text)).not.toBeNull();
+    });
+
+    it('reads place names as names, and checks only when the facts mention a key place', () => {
+      const cafe = entry('biz', 'Business Cafe');
+      const bizFacts = factsFor([cafe], NOW, false, { keyPlaces: [], landmarkOf: { biz: ucy } });
+      expect(addsReason('Business Cafe is near University of Cyprus.', bizFacts, [cafe])).toBe(false);
+      expect(addsReason('You study near Coffee Lab.', factsFor([coffee], NOW, false), [coffee])).toBe(false);
+    });
+  });
+
+  it('reaches the model through AgentConversation and the briefing', async () => {
+    const store = new Store();
+    const { m, calls } = model('Zorbas Hod 1 is near University of Cyprus.');
+    await new AgentConversation(store, { snapshot: () => [zorbas, lab], keyPlaces: () => keyPlaces(null) }, fixedClock(NOW), false, m).askOx('Why do I go to Zorbas Hod 1?');
+    expect(calls[0]!.instructions).toContain('- Zorbas Hod 1 is near University of Cyprus.');
+    expect(calls[0]!.instructions).not.toContain('Coffee Lab is near');
+    expect(store.all[1]).toMatchObject({ text: 'Zorbas Hod 1 is near University of Cyprus.', modelPhrased: true, merchantId: 'zorbas' });
+
+    const student = model('You are a student at University of Cyprus.');
+    expect(await composeBriefing(student.m, [zorbas, lab], NOW, false, keyPlaces('YES'))).toBeNull();
+    expect(student.calls[0]!.instructions).toContain('University of Cyprus: a place you said you spend time. Nearby: Zorbas Hod 1, Coffee Lab.');
   });
 });

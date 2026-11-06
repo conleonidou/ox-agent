@@ -30,6 +30,7 @@ When asked, the owner chose an Apple street map over a map drawn without the net
   - monochrome markers: ink colour with the place's initial, as OX's monograms.
 - **Gated in Swift too:** the `MKMapView` is created only after the JavaScript check's `ALLOW` decision reaches the view and while **Show the map** is on. Before that, or when either changes to off, the map view is removed, which stops every tile request.
 - **Tap:** a pin sends its merchant ID back to JavaScript, which opens `/relationship/[merchantId]`. VoiceOver reads each pin's name, with the hint "Opens this place".
+- **Key place rings (owner decision on key places, 6 November 2026; `docs/key-places-design.md`):** the view takes a `rings` prop, `{ id, latE4, lonE4, radiusM, label }[]`, with the key place's ID, its landmark's E4 point, a radius in metres (at most 5 km) and its name. Each is drawn on the device as a subtle monochrome `MKCircle` overlay (a thin ink line at 35 % over a 5 % fill) with its name as a small secondary-colour label at the ring's top edge. Tapping the label sends the key place's ID back as `onRingPress`, and VoiceOver reads the name with the hint "Opens this key place". Rings are drawn from local values only, behind the same `ALLOW` and **Show the map** switch as the pins; no request is made for them beyond the map tiles already shown.
 
 ## 4. What leaves the phone, and the check
 
