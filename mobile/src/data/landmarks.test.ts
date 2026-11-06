@@ -207,7 +207,8 @@ describe('key places in personal memory', () => {
     expect(kp()).toMatchObject({ answer: null, ask: false });
     store.answer(kp(), 'YES');
     expect(kp()).toMatchObject({ answer: 'YES', ask: false });
-    expect(live(sql, 'KEY_PLACE_HIDDEN')).toBe(0);
+    // The Not now stays, so its exchange stays in the chat; a Yes or No still decides.
+    expect(live(sql, 'KEY_PLACE_HIDDEN')).toBe(1);
     store.answer(kp(), 'NO');
     expect(kp()).toMatchObject({ answer: 'NO', ask: false });
     expect(live(sql, 'KEY_PLACE_CONFIRMED') + live(sql, 'KEY_PLACE_DECLINED')).toBe(1);

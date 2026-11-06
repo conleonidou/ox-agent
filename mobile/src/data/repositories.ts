@@ -465,6 +465,21 @@ export class AgentConversationRepository {
     );
   }
 
+  /**
+   * Removes messages whose basis is gone (a key place's question or answer, for example). A message
+   * bound to a merchant goes with its derived record, which also drops its provenance edges.
+   */
+  remove(ids: readonly string[]): void {
+    this.sql.atomic(() => {
+      for (const id of ids) {
+        const row = this.sql.get<{ derivedId: string | null }>('SELECT derivedId FROM agent_messages WHERE id = ?', id);
+        if (row === undefined) continue;
+        if (row.derivedId !== null) this.sql.run('DELETE FROM derived_records WHERE id = ?', row.derivedId);
+        this.sql.run('DELETE FROM agent_messages WHERE id = ?', id);
+      }
+    });
+  }
+
   /** The latest `limit` messages, oldest first. */
   recent(limit: number): AgentMessage[] {
     return this.sql
