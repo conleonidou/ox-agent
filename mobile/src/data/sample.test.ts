@@ -8,6 +8,8 @@ import {
   formatDate,
   formatInterval,
   formatNumber,
+  markLine,
+  moreSureLine,
   recency,
   routineSummary,
   confidenceLabel,
@@ -51,13 +53,26 @@ describe('Coffee Lab sample', () => {
       '8 purchases, the last 35 days before this check. Usual gap 7 days. Lapse mark of 21 days reached.',
     );
     expect(explanationSummary({ merchantId: entry!.merchant.id, relationship: r, events: entry!.events })).toBe(
-      'Gap is past the lapse mark of 21 days.',
+      'No purchase in 35 days. OX thinks you stopped going.',
     );
+    const at = (state: typeof r.state) => explanationSummary({ merchantId: entry!.merchant.id, relationship: { ...r, state }, events: entry!.events });
+    expect(at('AT_RISK')).toBe("No purchase in 35 days. That's later than usual.");
+    expect(at('DORMANT')).toBe('No purchase for months. OX thinks you stopped going.');
+    expect(at('REGULAR')).toBe('Based on 8 purchases, about every 7 days.');
     expect(explanationSummary({ merchantId: entry!.merchant.id, relationship: { ...r, relationshipType: 'OCCASIONAL' }, events: entry!.events })).toBe(
       '8 purchases so far. No steady routine yet.',
     );
     expect(explanationSummary({ merchantId: entry!.merchant.id, relationship: r, events: [] })).toBe('Not enough purchases yet to see a routine.');
     expect(explanation({ merchantId: entry!.merchant.id, relationship: r, events: [] })).toBe('Not enough active purchases to explain a routine.');
+    const as = (relationship: typeof r) => ({ merchantId: entry!.merchant.id, relationship, events: entry!.events });
+    expect(moreSureLine(as(r))).toBe('A purchase here would show the routine goes on.');
+    expect(markLine(as(r))).toBeNull();
+    expect(markLine(as({ ...r, state: 'AT_RISK' }))).toBe('OX calls it stopped after 21 days without a purchase.');
+    expect(moreSureLine(as({ ...r, state: 'REGULAR' }))).toBe('More purchases on this rhythm make OX more sure.');
+    expect(markLine(as({ ...r, state: 'REGULAR' }))).toMatch(/^OX calls it overdue after \d+(\.\d)? days without a purchase\.$/);
+    expect(moreSureLine(as({ ...r, relationshipType: 'OCCASIONAL' }))).toBe('OX is more sure after a few more purchases here.');
+    expect(markLine(as({ ...r, relationshipType: 'OCCASIONAL' }))).toBeNull();
+    expect(moreSureLine({ merchantId: entry!.merchant.id, relationship: r, events: [] })).toBe('OX is more sure after a few more purchases here.');
     expect(formatDate(r.updatedAtMillis)).toBe('27 Mar 2026, 08:00 UTC');
     expect(dayName(r.features.dominantDayOfWeek!)).toBe('Friday');
     expect(stateSentence(r.state)).toBe('Looks like you stopped going');

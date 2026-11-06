@@ -2,21 +2,17 @@ import { FlashList } from '@shopify/flash-list';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActionSheetIOS, Alert as NativeAlert, ScrollView, StyleSheet, View } from 'react-native';
 
-import { visitStay, visitWhen } from '@/components/visit-time';
+import { localDay, visitStay, visitWhen } from '@/components/visit-time';
 import type { IntelligenceEntry, MerchantEvent } from '@/core/model';
 import {
   analysisOf,
-  dayName,
-  explanation,
   explanationSummary,
   formatAmount,
   formatConfidence,
-  formatDate,
   formatInterval,
-  formatNumber,
-  recency,
+  markLine,
+  moreSureLine,
   stateHeadline,
-  stateLabel,
   typeLabel,
 } from '@/core/presentation';
 import { useLifeGraph } from '@/state/life-graph';
@@ -149,7 +145,6 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
   const router = useRouter();
   const { leadMatch, subscriptions, memoryParams } = useLifeGraph();
   const r = entry.relationship;
-  const f = r.features;
   const explainable = { merchantId: entry.merchant.id, relationship: r, events: entry.events };
   const analysis = analysisOf(explainable);
   const negative = entry.negativeEvent;
@@ -158,6 +153,9 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
   const interval = analysis?.expectedIntervalHours ?? null;
   const since = Math.max(0, Math.floor((r.updatedAtMillis - r.lastSeenAtMillis) / DAY));
   // The caveat sits in view whenever the conclusion rests on a purchase not being seen (guardrail 7).
+  const mark = markLine(explainable);
+  const sure = moreSureLine(explainable);
+  const facts = detailFacts(r);
   const absence = negative !== null || r.state === 'AT_RISK' || r.state === 'LAPSED' || r.state === 'DORMANT';
   return (
     <View style={styles.sections}>
@@ -197,17 +195,19 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
         </CardHeader>
         <CardContent>
           <Text>{explanationSummary(explainable)}</Text>
-          {negative !== null ? <Text>{`Expected around ${formatDate(negative.expectedAtMillis)}, none recorded.`}</Text> : null}
+          {negative !== null ? <Text>{`Expected around ${localDay(negative.expectedAtMillis)}, none recorded.`}</Text> : null}
           {absence ? <Footnote>{NO_PROOF}</Footnote> : null}
-          <Disclosure hint="Shows the rules and numbers behind this">
-            <Text variant="muted">{explanation(explainable)}</Text>
-            <Text variant="muted">{`${typeLabel(r.relationshipType)} · ${stateLabel(r.state)} · checked ${formatDate(r.updatedAtMillis)}`}</Text>
-            <Text variant="muted">{`Purchases: ${f.eventCount30d} in 30 days · ${f.eventCount90d} in 90 · ${f.eventCount365d} in 365`}</Text>
-            <Text variant="muted">{`Median gap ${formatInterval(f.medianIntervalHours)} · deviation ${formatInterval(f.intervalMadHours)}`}</Text>
-            <Text variant="muted">{`Gap variance: ${analysis?.intervalVarianceHoursSquared != null ? `${formatNumber(analysis.intervalVarianceHoursSquared)} hours²` : 'not established'}`}</Text>
-            <Text variant="muted">{`Most frequent day: ${f.dominantDayOfWeek !== null ? dayName(f.dominantDayOfWeek) : 'none'} (UTC)`}</Text>
-            <Text variant="muted">{`Regularity ${formatConfidence(f.regularityScore)}. Confidence is a heuristic, not a probability.`}</Text>
-            <Text variant="muted">{`First ${formatDate(r.firstSeenAtMillis)} · last ${formatDate(r.lastSeenAtMillis)} · gap ${recency(r)}`}</Text>
+          <Disclosure hint="Shows the dates and counts behind this">
+            <View>
+              {facts.map((fact, i) => (
+                <View key={fact.label}>
+                  {i > 0 ? <Separator /> : null}
+                  <Fact label={fact.label} value={fact.value} />
+                </View>
+              ))}
+            </View>
+            {mark !== null ? <Text variant="muted">{mark}</Text> : null}
+            {sure !== null ? <Text variant="muted">{sure}</Text> : null}
             {absence ? null : <Text variant="muted">{NO_PROOF}</Text>}
           </Disclosure>
         </CardContent>
@@ -217,6 +217,33 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
       <Visits merchantId={entry.merchant.id} />
 
       <SectionHeader title="Purchases" />
+    </View>
+  );
+}
+
+/**
+ * Details as labelled rows, label left and value right as in iOS Settings, in the iPhone's time
+ * zone. Only facts that exist, and none already on screen: the stat card has the usual gap and the
+ * days since the last purchase. The purchases below are the evidence itself.
+ */
+function detailFacts(r: IntelligenceEntry['relationship']): { label: string; value: string }[] {
+  const f = r.features;
+  const first = localDay(r.firstSeenAtMillis);
+  const last = localDay(r.lastSeenAtMillis);
+  const facts = [{ label: 'First purchase', value: first }];
+  if (last !== first) facts.push({ label: 'Last purchase', value: last });
+  facts.push({ label: 'Last 30 days', value: purchaseCount(f.eventCount30d) });
+  if (f.eventCount365d !== f.eventCount30d) facts.push({ label: 'Last 12 months', value: purchaseCount(f.eventCount365d) });
+  return facts;
+}
+
+const purchaseCount = (n: number) => (n === 1 ? '1 purchase' : `${n} purchases`);
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View accessible accessibilityLabel={`${label}: ${value}`} style={styles.fact}>
+      <Text style={styles.factLabel}>{label}</Text>
+      <Text variant="muted">{value}</Text>
     </View>
   );
 }
@@ -368,6 +395,8 @@ const styles = StyleSheet.create({
   sections: { gap: spacing[5], paddingBottom: spacing[3] },
   offerText: { flex: 1, gap: spacing[1] },
   rows: { gap: 0, paddingVertical: 0 },
+  fact: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing[3] },
+  factLabel: { flexShrink: 1 },
   footer: { marginTop: spacing[5] },
   purchase: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[3] },
   group: { paddingHorizontal: spacing[5] },
