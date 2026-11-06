@@ -202,6 +202,11 @@ export class MerchantRepository {
     this.tx.confirmAlias(normalizedAlias, merchantId);
   }
 
+  /** Folds `fromId` into `intoId`; returns the observations to derive again (GraphTransactions.mergeMerchant). */
+  merge(fromId: string, intoId: string): { observationId: string; confidence: number }[] {
+    return this.tx.mergeMerchant(fromId, intoId);
+  }
+
   save(merchant: Merchant): void {
     validateMerchant(merchant);
     this.tx.upsertMerchant({

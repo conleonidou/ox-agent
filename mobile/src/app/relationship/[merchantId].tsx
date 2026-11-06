@@ -1,7 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert as NativeAlert, ScrollView, StyleSheet, View } from 'react-native';
+import { ActionSheetIOS, Alert as NativeAlert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { visitStay, visitWhen } from '@/components/visit-time';
 import type { IntelligenceEntry, MerchantEvent } from '@/core/model';
@@ -228,6 +228,62 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
   );
 }
 
+/**
+ * "Same place as…": the person says this place is another one under a different name (a bank or
+ * Apple Pay often names one shop two ways). Only the person decides this; OX never merges by itself.
+ * This place's purchases and names move to the chosen one, and this page goes away.
+ */
+function SamePlace({ entry }: { entry: IntelligenceEntry }) {
+  const router = useRouter();
+  const { entries, mergePlace, memoryParams } = useLifeGraph();
+  const others = entries
+    .filter((e) => e.merchant.id !== entry.merchant.id)
+    .sort((a, b) => a.merchant.displayName.localeCompare(b.merchant.displayName));
+  if (others.length === 0) return null;
+  const name = entry.merchant.displayName;
+  const confirm = (into: IntelligenceEntry) =>
+    NativeAlert.alert(
+      `Is this ${into.merchant.displayName}?`,
+      `The purchases at ${name} move to ${into.merchant.displayName}, and OX recalculates it. Later purchases under either name go there too. This cannot be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Same place',
+          onPress: () => {
+            haptic.commit();
+            mergePlace(entry.merchant.id, into.merchant.id);
+            router.replace({ pathname: '/relationship/[merchantId]', params: { merchantId: into.merchant.id, ...memoryParams } });
+          },
+        },
+      ],
+    );
+  const choose = () =>
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: `${name} is the same place as…`,
+        options: [...others.map((e) => e.merchant.displayName), 'Cancel'],
+        cancelButtonIndex: others.length,
+      },
+      (index) => {
+        const into = others[index];
+        if (into !== undefined) confirm(into);
+      },
+    );
+  return (
+    <Card style={styles.footer}>
+      <CardHeader>
+        <CardTitle>Another name for a place?</CardTitle>
+        <CardDescription>Apple Pay or your bank can name one shop in two ways. Join them so OX learns one routine.</CardDescription>
+      </CardHeader>
+      <CardFooter>
+        <Button size="sm" variant="secondary" onPress={choose}>
+          Same place as…
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
+
 /** The purchases form one grouped list: the first row rounds the top, the last the bottom. */
 function Evidence({ entry, event, first, last }: { entry: IntelligenceEntry; event: MerchantEvent; first: boolean; last: boolean }) {
   const theme = useTheme();
@@ -257,13 +313,13 @@ function Evidence({ entry, event, first, last }: { entry: IntelligenceEntry; eve
           <View style={styles.purchase}>
             <View style={styles.offerText}>
               <Text variant="heading">{formatAmount(event.amountMinor, event.currency)}</Text>
-              <Text variant="muted">{`${formatDate(event.occurredAtMillis)} · ${candidate.source === 'WALLET_SHORTCUT' ? 'Apple Pay' : candidate.source.toLowerCase().replace(/_/g, ' ')}`}</Text>
+              <Text variant="muted">{`${visitWhen(event.occurredAtMillis)} · ${candidate.source === 'WALLET_SHORTCUT' ? 'Apple Pay' : candidate.source.toLowerCase().replace(/_/g, ' ')}`}</Text>
             </View>
             <Button
               size="sm"
               variant="secondary"
               onPress={() => confirmRemoval(candidate.id)}
-              accessibilityLabel={`Not my purchase: ${formatAmount(event.amountMinor, event.currency)} on ${formatDate(event.occurredAtMillis)}`}>
+              accessibilityLabel={`Not my purchase: ${formatAmount(event.amountMinor, event.currency)} on ${visitWhen(event.occurredAtMillis)}`}>
               Not mine
             </Button>
           </View>
@@ -314,6 +370,7 @@ export default function RelationshipDetail() {
       data={events}
       keyExtractor={(event) => event.id}
       ListHeaderComponent={<Summary entry={entry} sample={mode === 'sample'} />}
+      ListFooterComponent={mode === 'sample' ? null : <SamePlace entry={entry} />}
       renderItem={({ item, index }) => <Evidence entry={entry} event={item} first={index === 0} last={index === events.length - 1} />}
     />
   );
@@ -324,6 +381,7 @@ const styles = StyleSheet.create({
   sections: { gap: spacing[5], paddingBottom: spacing[3] },
   offerText: { flex: 1, gap: spacing[1] },
   details: { gap: spacing[1] },
+  footer: { marginTop: spacing[5] },
   purchase: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingVertical: spacing[3] },
   group: { paddingHorizontal: spacing[5] },
   groupFirst: { borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card, borderCurve: 'continuous', paddingTop: spacing[2] },

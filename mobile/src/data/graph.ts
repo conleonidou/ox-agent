@@ -266,6 +266,33 @@ export class GraphTransactions {
     });
   }
 
+  /**
+   * "Same place as…": the user says `fromId` is `intoId`. Its names become user-confirmed aliases of
+   * `intoId`, then the merchant is removed, which deletes everything derived from it (events,
+   * relationship, missed purchases, messages, provenance). Returns the purchase observations its
+   * events cited, with their confidence, so the caller can derive them again under `intoId`.
+   */
+  mergeMerchant(fromId: string, intoId: string): { observationId: string; confidence: number }[] {
+    return this.atomic(() => {
+      require(fromId !== intoId, 'Same merchant');
+      const from = this.findMerchant(fromId);
+      require(from !== undefined && this.findMerchant(intoId) !== undefined, 'Unknown merchant');
+      const sources = this.sql.all<{ observationId: string; confidence: number }>(
+        `SELECT p.sourceId AS observationId, e.confidence AS confidence FROM merchant_events e
+           JOIN provenance_edges p ON p.derivedId = e.id WHERE e.merchantId = ? ORDER BY p.sourceId`,
+        fromId,
+      );
+      const names = new Set([
+        from.normalizedName,
+        ...this.sql.all<{ normalizedAlias: string }>('SELECT normalizedAlias FROM merchant_aliases WHERE merchantId = ?', fromId).map((a) => a.normalizedAlias),
+      ]);
+      for (const name of names) if (!isBlank(name)) this.confirmAlias(name, intoId);
+      this.sql.run('DELETE FROM derived_records WHERE merchantId = ?', fromId);
+      this.sql.run('DELETE FROM merchants WHERE id = ?', fromId);
+      return sources;
+    });
+  }
+
   /** Returns false (and writes nothing) when the ID exists with different content or is deleted. */
   ingest(row: ObservationRow): boolean {
     return this.atomic(() => {

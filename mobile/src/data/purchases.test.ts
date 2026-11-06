@@ -3,7 +3,7 @@ import { fixedClock } from '../core/time';
 import { validateMessagePurchase } from '../core/transactions/message';
 import { validateWalletPurchase, type WalletPurchase } from '../core/transactions/wallet';
 import { PurchaseRecorder } from './purchases';
-import { IntelligenceRepository, ObservationRepository } from './repositories';
+import { HabitRecomputation, IntelligenceRepository, ObservationRepository } from './repositories';
 import { openLifeGraph } from './schema';
 
 const DAY = 86_400_000;
@@ -119,5 +119,39 @@ describe('PurchaseRecorder', () => {
     expect(sql.get("SELECT sourceType, confidence FROM observations WHERE id = 'message:msg-1'")).toEqual({ sourceType: 'BANK_MESSAGE', confidence: 0.85 });
     expect(new IntelligenceRepository(sql).snapshot()[0]!.events).toHaveLength(5);
     expect(recorder.progress().purchases).toBe(5);
+  });
+  it('merges a place into the same place under another name, and later purchases follow', () => {
+    const { sql, recorder } = setup();
+    for (let i = 0; i < 2; i++) recorder.recordWallet(`a-${i}`, wallet('Kypros Savvides Pharmacy', '€15.45', START + i * 7 * DAY));
+    for (let i = 0; i < 2; i++) recorder.recordWallet(`b-${i}`, wallet('Savvidis Cyprus Pharmacy', '€9.00', START + (i + 2) * 7 * DAY));
+    const from = recorder.confirmPlace('KYPROS SAVVIDES PHARMACY', 'Kypros Savvides Pharmacy');
+    const into = recorder.confirmPlace('SAVVIDIS CYPRUS PHARMACY', 'Savvidis Cyprus Pharmacy');
+
+    recorder.mergePlace(from, into);
+    const entries = new IntelligenceRepository(sql).snapshot();
+    expect(entries.map((e) => e.merchant.id)).toEqual([into]);
+    expect(entries[0]!.events).toHaveLength(4);
+    expect(entries[0]!.relationship.observationIds).toHaveLength(4);
+    expect(sql.get('SELECT COUNT(*) AS n FROM derived_records WHERE merchantId = ?', from)).toEqual({ n: 0 });
+    expect(sql.get('SELECT merchantId, userConfirmed FROM merchant_aliases WHERE normalizedAlias = ?', 'KYPROS SAVVIDES PHARMACY')).toEqual({ merchantId: into, userConfirmed: 1 });
+
+    // A later purchase under the old name goes to the kept place, and nothing waits for review.
+    expect(recorder.recordWallet('a-9', wallet('KYPROS SAVVIDES PHARMACY', '€3.00', START + 5 * 7 * DAY))).toBe('RECORDED');
+    expect(new IntelligenceRepository(sql).snapshot()[0]!.events).toHaveLength(5);
+    expect(recorder.newPlaces()).toEqual([]);
+
+    // Deleting a moved purchase still propagates.
+    new ObservationRepository(sql, fixedClock(NOW)).delete('wallet:a-0');
+    new HabitRecomputation(sql, fixedClock(NOW)).recomputePending();
+    expect(new IntelligenceRepository(sql).snapshot()[0]!.events).toHaveLength(4);
+  });
+
+  it('refuses to merge a place into itself or an unknown place, and writes nothing', () => {
+    const { sql, recorder } = setup();
+    recorder.recordWallet('a-0', wallet('Bakery', '€2.00', START));
+    const id = recorder.confirmPlace('BAKERY', 'Bakery');
+    expect(() => recorder.mergePlace(id, id)).toThrow();
+    expect(() => recorder.mergePlace(id, 'merchant:missing')).toThrow();
+    expect(new IntelligenceRepository(sql).snapshot()[0]!.events).toHaveLength(1);
   });
 });

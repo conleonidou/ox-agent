@@ -62,15 +62,16 @@ export function analysisOf(entry: ExplainableRelationship): RelationshipAnalysis
 
 /** Days from the last observed purchase to the evaluation, e.g. "35 days". */
 export function recency(relationship: MerchantRelationship): string {
-  const seconds = Math.floor((relationship.updatedAtMillis - relationship.lastSeenAtMillis) / 1000);
-  return `${formatNumber(seconds / 86400)} days`;
+  const days = Math.floor((relationship.updatedAtMillis - relationship.lastSeenAtMillis) / 86_400_000);
+  return days <= 0 ? 'less than a day' : days === 1 ? '1 day' : `${days} days`;
 }
 
 export function explanation(entry: ExplainableRelationship): string {
   const a = analysisOf(entry);
   if (a === null) return 'There is not enough active evidence to explain a routine.';
   const r = entry.relationship;
-  const base = `${r.observationIds.length} supporting observations. Last observed purchase ${recency(r)} before this evaluation.`;
+  const n = r.observationIds.length;
+  const base = `${n} supporting ${n === 1 ? 'observation' : 'observations'}. Last observed purchase ${recency(r)} before this evaluation.`;
   if (a.expectedIntervalHours === null) return `${base} A regular purchase pattern has not been established.`;
   let rule: string;
   switch (r.state) {
