@@ -105,11 +105,12 @@ export function explanationSummary(entry: ExplainableRelationship): string {
   if (r.relationshipType !== 'REGULAR') return `${soFar} No steady routine yet.`;
   switch (r.state) {
     case 'AT_RISK':
-      return `Gap is past the at-risk mark of ${formatInterval(a.riskAfterHours)}.`;
+      return `No purchase in ${recency(r)}. That's later than usual.`;
     case 'LAPSED':
-      return `Gap is past the lapse mark of ${formatInterval(a.lapseAfterHours)}.`;
+      return `No purchase in ${recency(r)}. OX thinks you stopped going.`;
     case 'DORMANT':
-      return 'Gap is far past the lapse mark.';
+      // More than 180 days past the lapse threshold, so "months" always holds.
+      return 'No purchase for months. OX thinks you stopped going.';
     default:
       return `Based on ${purchases(r.observationIds.length)}, about every ${formatInterval(a.expectedIntervalHours)}.`;
   }

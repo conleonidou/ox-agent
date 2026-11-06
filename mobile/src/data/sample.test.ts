@@ -53,8 +53,12 @@ describe('Coffee Lab sample', () => {
       '8 purchases, the last 35 days before this check. Usual gap 7 days. Lapse mark of 21 days reached.',
     );
     expect(explanationSummary({ merchantId: entry!.merchant.id, relationship: r, events: entry!.events })).toBe(
-      'Gap is past the lapse mark of 21 days.',
+      'No purchase in 35 days. OX thinks you stopped going.',
     );
+    const at = (state: typeof r.state) => explanationSummary({ merchantId: entry!.merchant.id, relationship: { ...r, state }, events: entry!.events });
+    expect(at('AT_RISK')).toBe("No purchase in 35 days. That's later than usual.");
+    expect(at('DORMANT')).toBe('No purchase for months. OX thinks you stopped going.');
+    expect(at('REGULAR')).toBe('Based on 8 purchases, about every 7 days.');
     expect(explanationSummary({ merchantId: entry!.merchant.id, relationship: { ...r, relationshipType: 'OCCASIONAL' }, events: entry!.events })).toBe(
       '8 purchases so far. No steady routine yet.',
     );
