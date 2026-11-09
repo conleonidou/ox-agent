@@ -309,10 +309,11 @@ export class KeyPlaceChat {
     private readonly messages: AgentConversationRepository,
   ) {}
 
-  sync(result: KeyPlacesResult): void {
+  /** `ask` false holds new questions back while another question (about a place) is open. */
+  sync(result: KeyPlacesResult, ask = true): void {
     const plan = planKeyPlaceChat(result, this.store.answers(), this.messages.messages());
     this.messages.remove(plan.remove);
-    if (plan.append.length > 0) this.messages.append(plan.append, { atEnd: true });
+    if (ask && plan.append.length > 0) this.messages.append(plan.append, { atEnd: true });
   }
 
   answer(place: KeyPlace, answer: KeyPlaceAnswer): void {

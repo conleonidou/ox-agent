@@ -22,7 +22,7 @@ export function KeyPlaceReplies() {
   const theme = useTheme();
   const { openQuestions, answerKeyPlace } = useLifeGraph();
   const question = openQuestions.at(-1);
-  if (question === undefined) return null;
+  if (question?.about !== 'key-place') return null;
   return (
     <Animated.View
       key={question.messageId}

@@ -90,6 +90,22 @@ export type PlaceEvidence = Readonly<{
   text: string;
 }>;
 
+export const MAX_PLACE_NAME = 40;
+
+/**
+ * A name the person gives a place ("Shell"), cleaned: trimmed, spaces collapsed, 1 to 40 letters,
+ * digits, spaces and ' & . -, with at least one letter or digit. Null when it isn't one. The field
+ * and the store use this one rule.
+ */
+export function placeName(text: string): string | null {
+  const name = text.replace(/\s+/g, ' ').trim();
+  if (name.length === 0 || name.length > MAX_PLACE_NAME) return null;
+  if (!/^[\p{L}\p{M}\p{N}' &.-]+$/u.test(name) || !/[\p{L}\p{N}]/u.test(name)) return null;
+  return name;
+}
+
+export const isPlaceName = (text: string): boolean => placeName(text) !== null;
+
 /** What OX holds about a place's nature, for the UI and the facts. */
 export type PlaceUnderstanding = Readonly<{
   merchantId: string;

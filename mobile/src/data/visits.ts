@@ -1,7 +1,9 @@
+import type { EvidenceVisit } from '../core/places';
 import type { Clock } from '../core/time';
 import { PLACE_LOOKUP_POLICY } from '../core/privacy';
 import {
   confirmedShop,
+  matchPurchases,
   DEFAULT_VISIT_POLICY,
   parseCandidates,
   PURCHASE_GRACE_MS,
@@ -117,11 +119,15 @@ export class VisitStore {
 
   /** The candidates found for a visit; null while none were found. */
   private found(visitId: string): PlaceCandidate[] | null {
-    const row = this.sql.get<{ json: string }>(
-      `SELECT normalizedPayloadJson AS json FROM observations WHERE ${LIVE_PLACES} AND json_extract(normalizedPayloadJson, '$.visit_id') = ? AND json_extract(normalizedPayloadJson, '$.status') = 'FOUND'`,
+    const row = this.foundRow(visitId);
+    return row === undefined ? null : parseCandidates(decodePayload(row.json).candidates);
+  }
+
+  private foundRow(visitId: string): { id: string; json: string } | undefined {
+    return this.sql.get<{ id: string; json: string }>(
+      `SELECT id, normalizedPayloadJson AS json FROM observations WHERE ${LIVE_PLACES} AND json_extract(normalizedPayloadJson, '$.visit_id') = ? AND json_extract(normalizedPayloadJson, '$.status') = 'FOUND'`,
       visitId,
     );
-    return row === undefined ? null : parseCandidates(decodePayload(row.json).candidates);
   }
 
   /**
@@ -209,6 +215,34 @@ export class VisitStore {
   /** The visits at each place that has an anchor, by merchant ID, as of now. */
   atPlaces(): ReadonlyMap<string, PlaceVisits> {
     return visitsByPlace(this.placedVisits(), this.placePurchases(), this.clock.now());
+  }
+
+  /**
+   * The visits made during each place's Apple Pay purchases, by merchant ID, with the shops found
+   * near each: the stays and nearby shops of a place's evidence pack (docs/place-kinds-design.md, 3.1).
+   */
+  paidVisits(): ReadonlyMap<string, EvidenceVisit[]> {
+    const visits = this.placedVisits();
+    const purchases = this.placePurchases();
+    const matches = matchPurchases(visits, purchases);
+    const out = new Map<string, Map<string, EvidenceVisit>>();
+    for (const p of purchases) {
+      const v = matches.get(p.id);
+      if (v === undefined) continue;
+      const own = out.get(p.merchantId) ?? new Map<string, EvidenceVisit>();
+      if (!own.has(v.id)) {
+        const row = this.foundRow(v.id);
+        own.set(v.id, {
+          visitId: v.id,
+          arrival: v.arrival,
+          departure: v.departure,
+          nearby: row === undefined ? null : parseCandidates(decodePayload(row.json).candidates),
+          nearbyObservationId: row?.id ?? null,
+        });
+      }
+      out.set(p.merchantId, own);
+    }
+    return new Map([...out].map(([m, own]) => [m, [...own.values()]]));
   }
 
   /** Every place's anchor or why it has none, as of now (docs/visits-design.md, section 7.3). */

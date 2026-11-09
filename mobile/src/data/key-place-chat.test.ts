@@ -41,7 +41,7 @@ describe('key place questions in the chat', () => {
     const [question] = messages.messages();
     expect(question!.topic).toBe(`key-place-question:${result().keyPlaces[0]!.id}:new`);
     expect(question!.merchantId).toBe('merchant-01');
-    expect(open).toEqual([{ keyPlaceId: result().keyPlaces[0]!.id, messageId: question!.id, landmark: NAME }]);
+    expect(open).toEqual([{ about: 'key-place', keyPlaceId: result().keyPlaces[0]!.id, messageId: question!.id, landmark: NAME }]);
   });
 
   it('records a one-tap answer with a fixed acknowledgement and closes the question', () => {

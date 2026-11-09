@@ -24,13 +24,24 @@ import { PlaceLookupAudit, PlaceLookupRunner } from '@/data/place-lookup';
 import { KeyPlaceChat, LandmarkLookupAudit, LandmarkLookupRunner, LandmarkStore, readKeyPlaces } from '@/data/landmarks';
 import type { KeyPlaceAnswer, KeyPlacesResult, OpenQuestion } from '@/core/visits';
 import { VisitStore } from '@/data/visits';
+import type { PlaceQuestion } from '@/core/places';
+import {
+  PlaceChat,
+  PlaceProposalRunner,
+  PlaceUnderstandingStore,
+  readPlaces,
+  type KindAnswer,
+  type PlaceLandmarks,
+  type PlacesNow,
+  type ProposePlace,
+} from '@/data/place-understanding';
 import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from '@/data/repositories';
 import { SAMPLE_EVALUATED_AT, sampleKeyPlaces } from '@/data/sample';
 import type { Sql } from '@/data/sql';
 import { notificationPoster, OxNotifications, type Memory } from '@/platform/notifications';
 import { verifiedCatalog } from '@/platform/catalog';
 import { deviceCipher } from '@/platform/cipher';
-import { deviceModel } from '@/platform/model';
+import { deviceModel, modelAvailability } from '@/platform/model';
 import { OxPlaces } from '@/platform/places';
 import { OxLocation } from '@/platform/visits';
 import { OxIntents } from '@/platform/wallet';
@@ -149,6 +160,7 @@ export async function dailyCheck(): Promise<void> {
   new HabitRecomputation(store('personal'), systemClock).recomputeAll();
   visits().pruneUnmatched();
   landmarks('personal').prune(placeCells());
+  placeStore('personal').prune(placesOf('personal').bases);
   reconcileLeads('personal', new IntelligenceRepository(store('personal')).snapshot());
   const { conversation, notifications } = agent('personal');
   conversation.refresh();
@@ -233,13 +245,99 @@ export function answerKeyPlace(memory: Memory, id: string, answer: KeyPlaceAnswe
 const keyPlaceChat = (memory: Memory) => new KeyPlaceChat(landmarks(memory), agent(memory).messages);
 
 /**
- * Puts each due key place question in the chat once and removes key place messages with nothing
- * behind them; returns the questions still waiting for an answer (docs/key-places-design.md, 6.1).
+ * Puts each due key place question and place question in the chat once and removes messages with
+ * nothing behind them; returns the questions still waiting for an answer (docs/key-places-design.md,
+ * 6.1; docs/place-kinds-design.md, 4). A place question is asked only while no key place question
+ * is open, and no key place question while a place question is.
  */
-export function syncKeyPlaceChat(memory: Memory, result: KeyPlacesResult = keyPlacesOf(memory)): OpenQuestion[] {
+export function syncKeyPlaceChat(memory: Memory, result: KeyPlacesResult = keyPlacesOf(memory), places: PlacesNow = placesOf(memory, undefined, result)): ChatQuestion[] {
   const chat = keyPlaceChat(memory);
-  chat.sync(result);
-  return chat.open(result);
+  const placeChat = placeChatOf(memory);
+  chat.sync(result, placeChat.open(places) === null);
+  const keyPlaceQuestions = chat.open(result);
+  const placeQuestion = placeChat.sync(places, keyPlaceQuestions.length > 0);
+  return placeQuestion === null ? keyPlaceQuestions : [...keyPlaceQuestions, placeQuestion];
+}
+
+/** A question in the chat waiting for an answer: about a key place, or about what a place is. */
+export type ChatQuestion = OpenQuestion | PlaceQuestion;
+
+/**
+ * Until the evaluation passes the 5% gate (docs/place-kinds-design.md, section 8), no proposal is
+ * shown unasked: every proposal is a question.
+ */
+const SHOW_UNASKED_HIGH = false;
+
+/** Proposals and answers about places in one memory (docs/place-kinds-design.md). */
+export const placeStore = (memory: Memory) => new PlaceUnderstandingStore(store(memory), clockFor(memory));
+const placeChatOf = (memory: Memory) => new PlaceChat(placeStore(memory), agent(memory).messages);
+
+/** The landmark each place is linked to, and the observations the link rests on. */
+function placeLandmarks(memory: Memory, result: KeyPlacesResult): PlaceLandmarks {
+  if (memory === 'sample') return new Map(Object.entries(result.landmarkOf).map(([id, l]) => [id, { name: l.name, observationIds: [] }]));
+  const out = new Map<string, { name: string; observationIds: string[] }>();
+  for (const pin of visits().pins().values()) {
+    const landmark = result.landmarkOf[pin.merchantId];
+    const found = landmark === undefined ? null : landmarks('personal').forCell(pin);
+    if (landmark !== undefined && found !== null) out.set(pin.merchantId, { name: landmark.name, observationIds: [...pin.observationIds, found.observationId] });
+  }
+  return out;
+}
+
+/**
+ * The places of one memory as they stand now: evidence, proposals, answers and due questions.
+ * Personal memory reads its paid visits; the sample has none and is never proposed about.
+ */
+export function placesOf(memory: Memory, entries = new IntelligenceRepository(store(memory)).snapshot(), result = keyPlacesOf(memory, entries)): PlacesNow {
+  const paidVisits = memory === 'personal' ? visits().paidVisits() : new Map();
+  return readPlaces(placeStore(memory), { entries, paidVisits, landmarks: placeLandmarks(memory, result) }, SHOW_UNASKED_HIGH);
+}
+
+/** Yes, Not sure or a chosen kind for a place; with its question open, the exchange goes in the chat. */
+export function answerPlaceKind(memory: Memory, merchantId: string, answer: KindAnswer): void {
+  placeChatOf(memory).answerKind(placesOf(memory), merchantId, answer);
+}
+
+/** The name on the sign; null is Skip, the card name keeps the card name, an invalid name is ignored. */
+export function answerPlaceName(memory: Memory, merchantId: string, name: string | null): void {
+  placeChatOf(memory).answerName(placesOf(memory), merchantId, name);
+}
+
+/** "Forget this": deletes what the person said and what OX proposed; asks again only after newer evidence. */
+export function forgetPlaceDescription(memory: Memory, merchantId: string): void {
+  const basis = placesOf(memory).bases.find((b) => b.merchantId === merchantId);
+  if (basis !== undefined) placeStore(memory).forget(basis);
+}
+
+/** "Use the card name": deletes the name the person gave. */
+export function useCardName(memory: Memory, merchantId: string): void {
+  const basis = placesOf(memory).bases.find((b) => b.merchantId === merchantId);
+  if (basis !== undefined) placeStore(memory).useCardName(basis);
+}
+
+/**
+ * The model's proposal for a place's pack. Null until the AI engineer's checked `proposePlace`
+ * (docs/place-kinds-design.md, phase U-1) is wired here; until then nothing is proposed.
+ */
+const proposeWith: ProposePlace | null = null;
+
+let placeProposals: PlaceProposalRunner | null = null;
+
+/**
+ * Asks the model what each changed, unanswered place is, one at a time, after the daily check.
+ * Personal memory only. Without the model nothing happens (guardrail 12). Resolves with how many
+ * proposals were stored.
+ */
+export function proposePlaces(): Promise<number> {
+  if (proposeWith === null) return Promise.resolve(0);
+  placeProposals ??= new PlaceProposalRunner(
+    placeStore('personal'),
+    () => placesOf('personal'),
+    () => modelAvailability() === 'available',
+    proposeWith,
+    systemClock.zone,
+  );
+  return placeProposals.run();
 }
 
 /** "Forget this" for a key place that exists now: deletes its answer and asks again only after a newer purchase. */
