@@ -68,9 +68,19 @@ Owner decisions, 3 November 2026:
 | Licence | LFM Open License v1.0, the same text as LFM2.5's (only line endings differ): free commercial use under $10M annual revenue |
 | Size | 1.73 billion parameters; the 4-bit MLX build (`LiquidAI/LFM3-1.7B-MLX-4bit`, revision `91f34088`) is 973 MB, 315 MB more than LFM2.5 |
 | Architecture | `lfm3`: 24 layers, 13 gated short convolutions, 5 sliding-window and 6 global attention; text only; 256K context |
-| Thinking | On by default in its chat template (`enable_thinking`). The FoundationModels adapter forces it off because OX doesn't declare `.reasoning`; whether some tasks should think is to be measured (section 10) |
+| Thinking | On by default in its chat template. OX turns it off (`enable_thinking: false`). Liquid AI notes the switch can be inconsistent, and on the iPhone LFM3 sometimes still wrote reasoning, then `</think>`, then its answer; the OX model keeps only the part after the last `</think>`, and validation refuses any answer with reasoning or chat markup left in it |
+| Runtime path | MLX's `ChatSession` (the fallback named in M5), not the FoundationModels adapter: the adapter took sampling from Apple's options only, so LFM3's own `generation_config.json` (temperature 0.1, top-k 50, repetition penalty 1.1, Liquid AI's recommendation for chat) never reached the model. `ChatSession` starts from those settings; a fixed seed keeps the same facts giving the same answer |
 | Runtime | Needs `mlx-swift-lm` at commit `c48e55e9` (6 November 2026), the commit that added LFM3; no release contained it yet. That commit needs `mlx-swift` 0.33.0. Both were reviewed for network behaviour on 9 November 2026: no new network code, no new packages; the Hugging Face packages are those already allowed under M4 |
-| Measured | To be filled in from the Model check on the iPhone |
+| Measured | On the owner's iPhone 16 Pro, 9 November 2026 (Model check, 80 questions over 5 memories, 60 bank messages): see the table below |
+
+| Run | Answers passing | Reasons added (refused) | Purchases read | Wrong purchases accepted | Answer time, 95th pct. | Message time, 95th pct. | Peak memory |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| LFM2.5-1.2B, greedy (trial, older 60-question set) | 59 of 60 | n/a | 27 of 30 | 1 | ~1.2 s typical | — | 775 MB |
+| LFM3, greedy, adapter | 72 of 80 | 2 | 25 of 30 | 2 | 5.95 s | 1.18 s | 1,197 MB |
+| **LFM3, its own chat settings, `ChatSession` (chosen)** | **75 of 80** | **1** | **25 of 30** | **2** | **5.33 s** | **1.20 s** | **1,193 MB** |
+| LFM3, thinking on, temperature 1.0 / top-p 0.95 (half set) | 34 of 40 | 1 | 1 of 15 | 0 | 41.8 s | 55.0 s | 1,167 MB |
+
+Thinking on was rejected: answers no better and ten times slower, and bank messages mostly came back empty after the model spent its budget reasoning. LFM3 reads two purchases fewer and accepts one more wrong purchase than LFM2.5 did, in exchange for better answers on the larger question set; merging this switch accepts that trade.
 
 LFM2.5-1.2B-Instruct was chosen after the trial; it replaced Qwen3.5-0.8B, the model this design first proposed (owner decision, 3 November 2026).
 
@@ -257,7 +267,7 @@ If it fails, the trial ends with its report, and the built-in model stays. If it
 | M6 | The pass bar in section 10 | **Approved, 3 November 2026;** after the trial the owner made the OX model the default with one wrong purchase accepted, as the built-in model also gives |
 | M8 | Call the bundled model the OX model; name Qwen only for provenance and the licence notice | **Decided by the owner, 3 November 2026** (section 3) |
 | M9 | Give the OX model exactly the instructions the built-in model gets, with no model-specific prompt | **Decided by the owner, 3 November 2026** (section 3); **amended for bank messages** the same day: the OX model names only the merchant, and fixed rules read the money |
-| M10 | Replace LFM2.5-1.2B-Instruct with LFM3-1.7B (4-bit MLX, same licence), pinning `mlx-swift-lm` to the reviewed commit `c48e55e9` until a release contains LFM3 | **Decided by the owner, 9 November 2026;** pending the Model check on the iPhone before it merges |
+| M10 | Replace LFM2.5-1.2B-Instruct with LFM3-1.7B (4-bit MLX, same licence), pinning `mlx-swift-lm` to the reviewed commit `c48e55e9` until a release contains LFM3 | **Decided by the owner, 9 November 2026,** after the Model check on the iPhone (section 4): thinking off, LFM3's own chat settings through `ChatSession` |
 | M7 | Record M1–M6, M8 and M9 in AGENTS.md guardrails 5, 11 and 12 as an owner decision | **Approved, 3 November 2026;** recorded in PR #46 |
 
 ## 13. Phases
