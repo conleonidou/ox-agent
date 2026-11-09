@@ -46,7 +46,8 @@ export type UnreadPurchase = Readonly<{ id: string; merchant: string; amount: st
 
 const FILES: Record<Memory, string> = { personal: 'personal-life-graph.db', sample: 'coffee-lab-sample.db' };
 
-const systemClock: Clock = { now: () => Date.now() };
+/** The wall clock, with the person's time zone (getTimezoneOffset is minutes behind UTC). */
+const systemClock: Clock = { now: () => Date.now(), zone: (millis) => -new Date(millis).getTimezoneOffset() };
 
 /** Message IDs only need to be unique within one database. */
 let sequence = 0;
@@ -124,13 +125,14 @@ function keyPlaceFacts(memory: Memory, entries?: IntelligenceEntry[]): KeyPlaceF
 
 /** OX's briefing over `entries` in its own words, or null to show the deterministic text. */
 export function briefing(memory: Memory, entries: readonly IntelligenceEntry[]): Promise<string | null> {
-  const now = clockFor(memory).now();
+  const clock = clockFor(memory);
+  const now = clock.now();
   const sample = memory === 'sample';
   const keyPlaces = keyPlaceFacts(memory, [...entries]);
-  const facts = factsFor(factPlaces(entries), now, sample, keyPlaces);
+  const facts = factsFor(factPlaces(entries), now, sample, keyPlaces, clock.zone);
   const cached = briefings.get(memory);
   if (cached?.facts === facts) return cached.text;
-  const text = composeBriefing(deviceModel, entries, now, sample, keyPlaces);
+  const text = composeBriefing(deviceModel, entries, now, sample, keyPlaces, clock.zone);
   briefings.set(memory, { facts, text });
   return text;
 }
