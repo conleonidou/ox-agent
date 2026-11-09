@@ -1,5 +1,5 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useLocalSearchParams, usePathname, useRouter } from 'expo-router';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 import type { AgentMessage } from '@/core/agent';
@@ -37,7 +37,8 @@ import {
   leads,
   lookupLandmarks,
   placesOf,
-  proposePlaces,
+  proposePlacesSoon,
+  setChatOpen,
   syncKeyPlaceChat,
   lookupPlaces,
   mapDisplay,
@@ -272,6 +273,16 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
     [revision, sampleReady],
   );
 
+  // The person comes first: no place is proposed while the chat shows, and leaving it lets them resume.
+  const pathname = usePathname();
+  const inChat = useRef(false);
+  useEffect(() => {
+    const open = pathname === '/chat';
+    setChatOpen(open);
+    if (inChat.current && !open) void proposePlacesSoon().then((stored) => stored > 0 && reload(), () => undefined);
+    inChat.current = open;
+  }, [pathname, reload]);
+
   // The daily check on launch and foreground, plus replies, taps and background refreshes.
   useEffect(() => {
     const onOpen = (memory: Memory) => {
@@ -285,8 +296,9 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
         // Lookups wait between requests; they finish in the background and show when done.
         if (check) void lookupPlaces().then((answered) => answered > 0 && reload(), () => undefined);
         if (check) void lookupLandmarks().then((answered) => answered > 0 && reload(), () => undefined);
-        // One place at a time through the on-device model; nothing without it.
-        if (check) void proposePlaces().then((stored) => stored > 0 && reload(), () => undefined);
+        // One place at a time through the on-device model, a little later so the Home card goes
+        // first, and never while the chat is open; nothing without the model.
+        if (check) void proposePlacesSoon().then((stored) => stored > 0 && reload(), () => undefined);
         const authorization = await OxNotifications.authorizationStatus();
         setNotificationState({ enabled: OxNotifications.enabledSince() !== null, authorization });
       } catch {

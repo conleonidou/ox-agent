@@ -6,7 +6,7 @@ import { validateWalletPurchase } from '../core/transactions/wallet';
 import { KeyPlaceChat, LandmarkStore } from './landmarks';
 import { PurchaseRecorder } from './purchases';
 import { partnersFor } from './partners';
-import { PlaceChat, PlaceProposalRunner, PlaceUnderstandingStore, readPlaces } from './place-understanding';
+import { PlaceChat, PlaceProposalRunner, PlaceUnderstandingStore, PROPOSAL_CANCELLED, readPlaces, type ProposePlace, type RunnerOptions } from './place-understanding';
 import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from './repositories';
 import { loadCoffeeLabSample, SAMPLE_EVALUATED_AT, SAMPLE_ID, SAMPLE_PROPOSAL, sampleKeyPlaces } from './sample';
 import { openLifeGraph } from './schema';
@@ -209,14 +209,14 @@ describe('deletion and new evidence (guardrail 8)', () => {
 describe('PlaceProposalRunner', () => {
   const proposal: PlaceProposal = { kind: 'cafe', confidence: 'low', because: ['name'], knownAs: '' };
 
-  function runner(available: boolean, propose: (pack: PlaceEvidence) => Promise<PlaceProposal | null>) {
+  function runner(available: boolean, propose: ProposePlace, options: RunnerOptions = {}) {
     const s = setup();
     // Start from no proposal at all, as personal memory does.
     s.store.forget(s.now().bases[0]!);
     s.store.prune(s.now().bases);
     for (const h of s.store.records().hidden) new ObservationRepository(s.sql, fixedClock(SAMPLE_EVALUATED_AT)).delete(h.observationId);
     const packs: PlaceEvidence[] = [];
-    const r = new PlaceProposalRunner(s.store, s.now, () => available, (pack) => (packs.push(pack), propose(pack)));
+    const r = new PlaceProposalRunner(s.store, s.now, () => available, (pack) => (packs.push(pack), propose(pack)), undefined, options);
     return { ...s, r, packs };
   }
 
@@ -256,6 +256,52 @@ describe('PlaceProposalRunner', () => {
     expect(await s.r.run()).toBe(1);
     expect(s.packs).toHaveLength(2);
     expect(s.store.records().proposals[0]!.evidence).not.toContain(txn(2));
+  });
+});
+
+describe('PlaceProposalRunner puts the person first', () => {
+  const proposal: PlaceProposal = { kind: 'cafe', confidence: 'low', because: ['name'], knownAs: '' };
+  function fresh(propose: ProposePlace, options: RunnerOptions = {}) {
+    const s = setup();
+    s.store.forget(s.now().bases[0]!);
+    for (const h of s.store.records().hidden) new ObservationRepository(s.sql, fixedClock(SAMPLE_EVALUATED_AT)).delete(h.observationId);
+    let calls = 0;
+    const r = new PlaceProposalRunner(s.store, s.now, () => true, (pack) => (calls++, propose(pack)), undefined, options);
+    return { ...s, r, calls: () => calls };
+  }
+
+  it('starts nothing while paused (the chat is open)', async () => {
+    const { r, calls, store } = fresh(async () => proposal, { paused: () => true });
+    expect(await r.run()).toBe(0);
+    expect(calls()).toBe(0);
+    expect(store.records().proposals).toEqual([]);
+  });
+
+  it('stops before the next place once paused', async () => {
+    let open = false;
+    const { r, calls } = fresh(
+      async () => {
+        open = true;
+        return null;
+      },
+      { paused: () => open },
+    );
+    await r.run(5);
+    expect(calls()).toBe(1);
+  });
+
+  it('a cancelled proposal is not stored, not counted, and asked again on the next run', async () => {
+    let cancel = true;
+    let asked = 0;
+    const { r, calls, store } = fresh(async () => (cancel ? PROPOSAL_CANCELLED : proposal), { onAsked: () => asked++ });
+    expect(await r.run()).toBe(0);
+    expect(calls()).toBe(1);
+    expect(asked).toBe(0);
+    expect(store.records().proposals).toEqual([]);
+    cancel = false;
+    expect(await r.run(1)).toBe(1);
+    expect(calls()).toBe(2);
+    expect(asked).toBe(1);
   });
 });
 

@@ -346,15 +346,29 @@ export class PlaceChat {
   }
 }
 
-/** Proposes a place from its pack through the model; null is no proposal. Injected, so tests fake it. */
-export type ProposePlace = (pack: PlaceEvidence) => Promise<PlaceProposal | null>;
+/** What a cancelled proposal resolves to: the person asked something, so the model stopped. */
+export const PROPOSAL_CANCELLED = 'cancelled';
+
+/**
+ * Proposes a place from its pack through the model: a checked proposal, null for none, or
+ * PROPOSAL_CANCELLED when the person's own request stopped it. Injected, so tests fake it.
+ */
+export type ProposePlace = (pack: PlaceEvidence) => Promise<PlaceProposal | null | typeof PROPOSAL_CANCELLED>;
+
+export type RunnerOptions = Readonly<{
+  /** True while the person is using the model (the chat is open): no new place is started. */
+  paused?: () => boolean;
+  /** Called after each ask the model finished, stored or not; never for a cancelled one. */
+  onAsked?: () => void;
+}>;
 
 /**
  * Asks the model about the places whose evidence changed and that have no answer, one at a time
  * (docs/place-kinds-design.md, section 3). Personal memory only, after the daily check. A proposal
  * is stored only if the place's evidence is still what it was built from. Without the model,
  * nothing happens (guardrail 12). A place the model gave no proposal for is not asked again in
- * this app session until its evidence changes.
+ * this app session until its evidence changes. The person comes first: nothing starts while
+ * `paused`, and a cancelled proposal is not stored, not counted, and asked again on a later run.
  */
 export class PlaceProposalRunner {
   private running = false;
@@ -367,28 +381,34 @@ export class PlaceProposalRunner {
     private readonly available: () => boolean,
     private readonly propose: ProposePlace,
     private readonly zone?: Clock['zone'],
+    private readonly options: RunnerOptions = {},
   ) {}
 
-  /** Proposals stored in this run. Never runs twice at once. */
+  /** Proposals stored in this run; `limit` caps the finished asks. Never runs twice at once. */
   async run(limit = 5): Promise<number> {
     if (this.running) return 0;
     this.running = true;
     let stored = 0;
     try {
       this.store.prune(this.read().bases);
-      for (let asked = 0; asked < limit; asked++) {
-        if (!this.available()) break;
+      let asked = 0;
+      while (asked < limit) {
+        if (!this.available() || this.options.paused?.() === true) break;
         const now = this.read();
         const basis = now.bases.find((b) => needsProposal(b, now.records) && !this.tried.has(key(b)));
         const input = basis === undefined ? undefined : now.inputs.get(basis.merchantId);
         if (basis === undefined || input === undefined) break;
-        this.tried.add(key(basis));
-        let proposal: PlaceProposal | null;
+        let proposal: PlaceProposal | null | typeof PROPOSAL_CANCELLED;
         try {
           proposal = await this.propose(placeEvidence(input, this.zone));
         } catch {
           proposal = null;
         }
+        // Stopped for the person: not tried, not counted, asked again on a later run.
+        if (proposal === PROPOSAL_CANCELLED) break;
+        this.tried.add(key(basis));
+        asked++;
+        this.options.onAsked?.();
         if (proposal === null) continue;
         // The evidence may have changed, or the person answered, while the model worked.
         const after = this.read().bases.find((b) => b.merchantId === basis.merchantId);

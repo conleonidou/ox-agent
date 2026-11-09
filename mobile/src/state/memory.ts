@@ -324,20 +324,53 @@ const proposeWith: ProposePlace | null = null;
 let placeProposals: PlaceProposalRunner | null = null;
 
 /**
+ * Whether the chat is showing. The person comes first: while it is, no place is proposed, and a
+ * run stops before its next place (a proposal already thinking is cancelled by the model module
+ * as soon as the person asks).
+ */
+let chatOpen = false;
+export function setChatOpen(open: boolean): void {
+  chatOpen = open;
+}
+
+/**
  * Asks the model what each changed, unanswered place is, one at a time, after the daily check.
  * Personal memory only. Without the model nothing happens (guardrail 12). Resolves with how many
  * proposals were stored.
  */
 export function proposePlaces(): Promise<number> {
-  if (proposeWith === null) return Promise.resolve(0);
+  if (proposeWith === null || chatOpen) return Promise.resolve(0);
   placeProposals ??= new PlaceProposalRunner(
     placeStore('personal'),
     () => placesOf('personal'),
     () => modelAvailability() === 'available',
     proposeWith,
     systemClock.zone,
+    { paused: () => chatOpen },
   );
   return placeProposals.run();
+}
+
+/** How long after launch, foregrounding or leaving the chat proposals wait, so the Home card goes first. */
+export const PROPOSALS_DELAY_MS = 15_000;
+let soon: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Proposes a little later: after PROPOSALS_DELAY_MS and once the Home briefing asked of the model
+ * meanwhile has its answer, and only if the chat isn't open then. A newer call replaces a waiting one.
+ */
+export function proposePlacesSoon(delayMs: number = PROPOSALS_DELAY_MS): Promise<number> {
+  if (soon !== null) clearTimeout(soon);
+  return new Promise<number>((resolve) => {
+    soon = setTimeout(() => {
+      soon = null;
+      const home = briefings.get('personal')?.text ?? Promise.resolve(null);
+      void home
+        .catch(() => null)
+        .then(() => (chatOpen ? 0 : proposePlaces()))
+        .then(resolve, () => resolve(0));
+    }, delayMs);
+  });
 }
 
 /** "Forget this" for a key place that exists now: deletes its answer and asks again only after a newer purchase. */
