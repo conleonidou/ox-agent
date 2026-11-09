@@ -15,7 +15,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  * in the same style as a key place's. Every answer goes through state's fixed rules, which write the
  * person's bubble and OX's next line; nothing here decides what counts.
  *
- * - Kind: **Yes**, **No, it's…** and **Not sure**. "No, it's…" opens the kind chips beside it: the
+ * - Kind: **Yes**, **No, it’s…** and **Not sure**. "No, it’s…" opens the kind chips beside it: the
  *   three likeliest kinds, then "something else" (kind `other`). Without a guess ("What kind of
  *   place is X?") the chips show at once, with **Not sure** after them.
  * - Name: the suggested name, the card name, **Skip**, and **Something else**, which hands the
@@ -91,13 +91,13 @@ export function PlaceReplies({ naming, onNaming }: { naming: boolean; onNaming: 
     <ReplyRow id={`${question.messageId}:${choosing ? 'kinds' : 'answer'}`} label={`Replies to OX about ${question.cardName}`}>
       {choosing ? (
         <>
-          <ReplyChip text="No, it's…" hint="Closes the choices" selected onPress={toggle} />
+          <ReplyChip text="No, it’s…" hint="Closes the choices" selected onPress={toggle} />
           {kindChips((s) => s)}
         </>
       ) : (
         <>
           <ReplyChip text="Yes" onPress={() => kind('YES')} />
-          <ReplyChip text="No, it's…" hint="Shows what else it could be" selected={false} onPress={toggle} />
+          <ReplyChip text="No, it’s…" hint="Shows what else it could be" selected={false} onPress={toggle} />
           <ReplyChip text="Not sure" onPress={notSure} />
         </>
       )}
