@@ -16,11 +16,19 @@ const REPLIES: readonly { answer: KeyPlaceAnswer; text: string }[] = [
 /**
  * A row of suggested replies at the end of the conversation, on the person's side. It fades in when
  * OX asks (200 ms) and out when answered (150 ms); a fade only, so Reduce Motion changes nothing.
- * `id` keys the row, so a new set of replies fades in afresh.
+ * `id` keys the row, so a new set of replies fades in afresh; `onLayout` lets the chat keep a row that
+ * grows (more choices) in view.
  */
-export function ReplyRow({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+export function ReplyRow({ id, label, onLayout, children }: { id: string; label: string; onLayout?: () => void; children: ReactNode }) {
   return (
-    <Animated.View key={id} entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)} style={styles.row} accessibilityRole="none" accessibilityLabel={label}>
+    <Animated.View
+      key={id}
+      entering={FadeIn.duration(200)}
+      exiting={FadeOut.duration(150)}
+      style={styles.row}
+      accessibilityRole="none"
+      accessibilityLabel={label}
+      onLayout={onLayout}>
       {children}
     </Animated.View>
   );

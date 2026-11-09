@@ -265,7 +265,7 @@ function Conversation() {
           maintainVisibleContentPosition={{ startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.2 }}
           ListHeaderComponent={Intro}
           ListEmptyComponent={NoMessages}
-          ListFooterComponent={thinking ? Thinking : open?.about === 'place' ? <PlaceReplies naming={naming} onNaming={setNaming} /> : KeyPlaceReplies}
+          ListFooterComponent={thinking ? Thinking : open?.about === 'place' ? <PlaceReplies naming={naming} onNaming={setNaming} onLayout={() => void list.current?.scrollToEnd({ animated: true })} /> : KeyPlaceReplies}
           ItemSeparatorComponent={Gap}
           renderItem={({ item }) =>
             item.kind === 'day' ? (

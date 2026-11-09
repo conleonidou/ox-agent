@@ -23,7 +23,7 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
  *
  * One haptic per answer, none for opening or closing the chips.
  */
-export function PlaceReplies({ naming, onNaming }: { naming: boolean; onNaming: (on: boolean) => void }) {
+export function PlaceReplies({ naming, onNaming, onLayout }: { naming: boolean; onNaming: (on: boolean) => void; onLayout?: () => void }) {
   const { openQuestions, answerPlaceKind, answerPlaceName } = useLifeGraph();
   const question = openQuestions.at(-1);
   // The chips are open for one question only, so a new question starts closed.
@@ -35,7 +35,7 @@ export function PlaceReplies({ naming, onNaming }: { naming: boolean; onNaming: 
   if (question.step === 'name') {
     const names = [question.knownAs, question.cardName].filter((n, i, all) => n !== '' && all.findIndex((m) => m.toLowerCase() === n.toLowerCase()) === i);
     return (
-      <ReplyRow id={question.messageId} label={`Replies to OX about the name of ${question.cardName}`}>
+      <ReplyRow onLayout={onLayout} id={question.messageId} label={`Replies to OX about the name of ${question.cardName}`}>
         {names.map((name) => (
           <ReplyChip
             key={name}
@@ -75,7 +75,7 @@ export function PlaceReplies({ naming, onNaming }: { naming: boolean; onNaming: 
 
   if (question.asked === null) {
     return (
-      <ReplyRow id={question.messageId} label={`Replies to OX about ${question.cardName}`}>
+      <ReplyRow onLayout={onLayout} id={question.messageId} label={`Replies to OX about ${question.cardName}`}>
         {kindChips(capital)}
         <ReplyChip text="Not sure" onPress={notSure} />
       </ReplyRow>
@@ -88,7 +88,7 @@ export function PlaceReplies({ naming, onNaming }: { naming: boolean; onNaming: 
     if (next) AccessibilityInfo.announceForAccessibility('Choose what it is');
   };
   return (
-    <ReplyRow id={`${question.messageId}:${choosing ? 'kinds' : 'answer'}`} label={`Replies to OX about ${question.cardName}`}>
+    <ReplyRow onLayout={onLayout} id={`${question.messageId}:${choosing ? 'kinds' : 'answer'}`} label={`Replies to OX about ${question.cardName}`}>
       {choosing ? (
         <>
           <ReplyChip text="No, it’s…" hint="Closes the choices" selected onPress={toggle} />
