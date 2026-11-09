@@ -2,7 +2,9 @@ import { nodeSqlite } from '../../test/node-sqlite';
 import { matchLead } from '../core/leads';
 import { needsProposal, type PlaceEvidence, type PlaceProposal } from '../core/places';
 import { fixedClock } from '../core/time';
+import { validateWalletPurchase } from '../core/transactions/wallet';
 import { KeyPlaceChat, LandmarkStore } from './landmarks';
+import { PurchaseRecorder } from './purchases';
 import { partnersFor } from './partners';
 import { PlaceChat, PlaceProposalRunner, PlaceUnderstandingStore, readPlaces } from './place-understanding';
 import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from './repositories';
@@ -254,6 +256,62 @@ describe('PlaceProposalRunner', () => {
     expect(await s.r.run()).toBe(1);
     expect(s.packs).toHaveLength(2);
     expect(s.store.records().proposals[0]!.evidence).not.toContain(txn(2));
+  });
+});
+
+describe('Same place as… (merging places)', () => {
+  const NOW = Date.parse('2026-11-02T12:00:00Z');
+  const wallet = (merchant: string, at: number) => {
+    const p = validateWalletPurchase({ merchant, amount: '€20.00', receivedAtMillis: at });
+    if (p.kind !== 'purchase') throw new Error(p.reason);
+    return p.value;
+  };
+  function places() {
+    const sql = openLifeGraph(nodeSqlite());
+    const clock = fixedClock(NOW);
+    const recorder = new PurchaseRecorder(sql, clock);
+    recorder.recordWallet('a-0', wallet('Coral Station', NOW - 3 * 86_400_000));
+    recorder.recordWallet('b-0', wallet('Shell Strovolos', NOW - 2 * 86_400_000));
+    const from = recorder.confirmPlace('CORAL STATION', 'Coral Station');
+    const into = recorder.confirmPlace('SHELL STROVOLOS', 'Shell Strovolos');
+    const store = new PlaceUnderstandingStore(sql, clock);
+    const now = () => readPlaces(store, { entries: new IntelligenceRepository(sql).snapshot(), paidVisits: new Map(), landmarks: new Map() });
+    const basis = (id: string) => now().bases.find((b) => b.merchantId === id)!;
+    return { recorder, store, now, basis, from, into };
+  }
+  const fuel: PlaceProposal = { kind: 'fuel', confidence: 'medium', because: ['name'], knownAs: 'Shell' };
+
+  it('moves the person’s answers to the kept place and drops proposals and dismissals', () => {
+    const { recorder, store, now, basis, from, into } = places();
+    store.recordProposal(basis(from), fuel);
+    store.describe(from, { step: 'kind', kind: 'fuel' }, '');
+    store.describe(from, { step: 'name', name: 'Shell' }, '');
+    store.hide(basis(from), 'kind', 'NOT_SURE', '');
+    recorder.mergePlace(from, into);
+    expect(now().understandingOf[into]).toMatchObject({ kind: 'fuel', knownAs: 'Shell', proposal: null });
+    expect(store.records().descriptions.every((d) => d.merchantId === into)).toBe(true);
+    expect([...store.records().proposals, ...store.records().hidden].filter((r) => r.merchantId === from)).toEqual([]);
+    // The merged evidence is proposed about afresh.
+    expect(needsProposal(basis(into), now().records)).toBe(false);
+  });
+
+  it('keeps the kept place’s own answer over the merged one', () => {
+    const { recorder, store, now, from, into } = places();
+    store.describe(from, { step: 'kind', kind: 'fuel' }, '');
+    store.describe(from, { step: 'name', name: 'Coral' }, '');
+    store.describe(into, { step: 'kind', kind: 'supermarket' }, '');
+    recorder.mergePlace(from, into);
+    expect(now().understandingOf[into]).toMatchObject({ kind: 'supermarket', knownAs: 'Coral' });
+    expect(store.records().descriptions).toHaveLength(2);
+  });
+
+  it('re-proposes for the merged place when nobody answered', () => {
+    const { recorder, store, now, basis, from, into } = places();
+    store.recordProposal(basis(from), fuel);
+    store.recordProposal(basis(into), fuel);
+    recorder.mergePlace(from, into);
+    expect(now().understandingOf[into]).toBeUndefined();
+    expect(needsProposal(basis(into), now().records)).toBe(true);
   });
 });
 

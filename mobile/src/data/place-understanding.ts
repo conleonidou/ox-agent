@@ -142,6 +142,25 @@ export class PlaceUnderstandingStore {
     });
   }
 
+  /**
+   * "Same place as…": the person's kind and name for `fromId` move to `intoId` where `intoId` has
+   * none of its own (its own answer wins). Proposals and dismissals of `fromId` are deleted; the
+   * merged evidence is proposed about afresh.
+   */
+  merge(fromId: string, intoId: string): void {
+    this.sql.atomic(() => {
+      const records = this.records();
+      for (const step of ['kind', 'name'] as const) {
+        const own = records.descriptions.some((d) => d.merchantId === intoId && d.step === step);
+        const [moved] = records.descriptions.filter((d) => d.merchantId === fromId && d.step === step).sort((a, b) => b.atMillis - a.atMillis);
+        if (own || moved === undefined) continue;
+        const answer = step === 'kind' ? (moved.kind === null ? null : { step, kind: moved.kind }) : moved.knownAs === null ? null : { step, name: moved.knownAs };
+        if (answer !== null) this.ingest((now, seq) => describedObservation(intoId, answer, '', now, seq));
+      }
+      [...records.proposals, ...records.descriptions, ...records.hidden].filter((r) => r.merchantId === fromId).forEach((r) => this.delete(r.observationId));
+    });
+  }
+
   /** The daily check: deletes proposals whose evidence changed and records of places now gone. */
   prune(bases: readonly PlaceBasis[]): number {
     return this.sql.atomic(() => {

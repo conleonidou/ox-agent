@@ -4,6 +4,7 @@ import { normalizeMerchant, resolveMerchant } from '../core/merchants';
 import type { Clock } from '../core/time';
 import type { WalletPurchase } from '../core/transactions/wallet';
 import { decodeInstant, decodePayload, encodeInstant } from './codec';
+import { PlaceUnderstandingStore } from './place-understanding';
 import { HabitRecomputation, MerchantEventRepository, MerchantRepository, ObservationRepository } from './repositories';
 import type { Sql } from './sql';
 
@@ -152,6 +153,8 @@ export class PurchaseRecorder {
   mergePlace(fromId: string, intoId: string): void {
     this.sql.atomic(() => {
       for (const s of new MerchantRepository(this.sql).merge(fromId, intoId)) this.recordEvent(s.observationId, intoId, s.confidence);
+      // What the person told OX about the place moves with it (docs/place-kinds-design.md).
+      new PlaceUnderstandingStore(this.sql, this.clock).merge(fromId, intoId);
       new HabitRecomputation(this.sql, this.clock).recompute(intoId);
     });
   }
