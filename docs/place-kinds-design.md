@@ -1,6 +1,6 @@
 # Understanding places: design proposal
 
-Status: **Proposal, awaiting the owner's decisions** (section 10). Nothing here is built. This replaces an earlier draft that used a fixed table of chain names. The owner rejected that draft: "we are trying to build an intelligent agent here not fixed sets of rules for every case".
+Status: **Approved by the owner on 9 November 2026** (U1–U6, all as recommended). Being built in phases U-1 to U-3 (section 11). This replaces an earlier draft that used a fixed table of chain names. The owner rejected that draft: "we are trying to build an intelligent agent here not fixed sets of rules for every case".
 
 Written against: `main` at `9a3904b` (after PR #70).
 
@@ -48,7 +48,7 @@ The pack holds no coordinates and no dates beyond weekday and hour. It is built 
 
 ### 3.2 The proposal
 
-The OX model, or the system model, which receives the same instructions, gets the pack and returns a structured proposal through guided generation, as it already does for bank messages (`proposePurchase`):
+The OX model, or the system model, which receives the same instructions, gets the pack and returns a structured proposal. Since PR #72 the OX model runs through MLX's `ChatSession`, which has no guided generation, so the proposal is asked for as one line of JSON in the shape below and parsed by fixed rules; anything that doesn't parse counts as no proposal. This is the same propose-then-validate pattern as bank messages:
 
 ```ts
 type PlaceProposal = {
@@ -141,6 +141,8 @@ A small model's world knowledge is limited, and the quality has to be measured, 
 | U4 | The person's answers are facts and teach later proposals (section 4) | Yes |
 | U5 | Gate unasked `high` proposals on a measured wrong-`high` rate under 5% (section 8) | Yes |
 | U6 | Withdraw the fixed-table draft; no tables of chains or words (section 9) | Yes |
+
+The owner approved U1–U6 on 9 November 2026. Until the evaluation of section 8 has passed the 5% gate, no proposal is shown unasked: every proposal becomes a question.
 
 ## 11. Phases
 
