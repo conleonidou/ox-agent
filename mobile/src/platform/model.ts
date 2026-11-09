@@ -38,10 +38,10 @@ export const modelAvailability = (backend?: ModelBackend): ModelAvailability => 
  */
 export function modelFor(backend?: ModelBackend): Model {
   return {
-    respond: async (instructions, question) => {
+    respond: async (instructions, question, options) => {
       if (modelAvailability(backend) !== 'available') return null;
       try {
-        return await OxModel.respond(instructions, question, backend ?? activeBackend());
+        return await OxModel.respond(instructions, question, backend ?? activeBackend(), options?.think === true ? { think: true } : undefined);
       } catch {
         return null;
       }

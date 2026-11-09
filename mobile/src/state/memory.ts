@@ -6,8 +6,12 @@ import {
   factsFor,
   MESSAGE_INSTRUCTIONS,
   NO_KEY_PLACES,
+  placeProposalsLeftToday,
+  proposePlace,
+  SHOW_UNASKED_HIGH,
   type KeyPlaceFacts,
 } from '@/core/agent';
+import type { PlaceUnderstanding } from '@/core/places/kinds';
 import { matchLead, type LeadMatch } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
 import { DeterministicPrivacyGate, type MapDisplayDecision } from '@/core/privacy';
@@ -107,7 +111,7 @@ export function agent(memory: Memory): Agent {
     const clock = clockFor(memory);
     const messages = new AgentConversationRepository(sql, clock, newId);
     const repo = new IntelligenceRepository(sql);
-    const source = { snapshot: () => repo.snapshot(), keyPlaces: () => keyPlaceFacts(memory) };
+    const source = { snapshot: () => repo.snapshot(), keyPlaces: () => keyPlaceFacts(memory), placeUnderstanding: () => placeFacts(memory) };
     const conversation = new AgentConversation(messages, source, clock, sample, deviceModel);
     const enabledSince = () => {
       const since = OxNotifications.enabledSince();
@@ -134,16 +138,29 @@ function keyPlaceFacts(memory: Memory, entries?: IntelligenceEntry[]): KeyPlaceF
   }
 }
 
+/**
+ * What OX holds about each place's nature, for its facts (docs/place-kinds-design.md, section 5). A
+ * read error leaves them out: OX then answers without place kind lines, never with wrong ones.
+ */
+function placeFacts(memory: Memory, entries?: IntelligenceEntry[]): PlaceUnderstanding[] {
+  try {
+    return Object.values(placesOf(memory, entries).understandingOf);
+  } catch {
+    return [];
+  }
+}
+
 /** OX's briefing over `entries` in its own words, or null to show the deterministic text. */
 export function briefing(memory: Memory, entries: readonly IntelligenceEntry[]): Promise<string | null> {
   const clock = clockFor(memory);
   const now = clock.now();
   const sample = memory === 'sample';
   const keyPlaces = keyPlaceFacts(memory, [...entries]);
-  const facts = factsFor(factPlaces(entries), now, sample, keyPlaces, clock.zone);
+  const understood = placeFacts(memory, [...entries]);
+  const facts = factsFor(factPlaces(entries), now, sample, keyPlaces, clock.zone, understood);
   const cached = briefings.get(memory);
   if (cached?.facts === facts) return cached.text;
-  const text = composeBriefing(deviceModel, entries, now, sample, keyPlaces, clock.zone);
+  const text = composeBriefing(deviceModel, entries, now, sample, keyPlaces, clock.zone, understood);
   briefings.set(memory, { facts, text });
   return text;
 }
@@ -262,12 +279,6 @@ export function syncKeyPlaceChat(memory: Memory, result: KeyPlacesResult = keyPl
 /** A question in the chat waiting for an answer: about a key place, or about what a place is. */
 export type ChatQuestion = OpenQuestion | PlaceQuestion;
 
-/**
- * Until the evaluation passes the 5% gate (docs/place-kinds-design.md, section 8), no proposal is
- * shown unasked: every proposal is a question.
- */
-const SHOW_UNASKED_HIGH = false;
-
 /** Proposals and answers about places in one memory (docs/place-kinds-design.md). */
 export const placeStore = (memory: Memory) => new PlaceUnderstandingStore(store(memory), clockFor(memory));
 const placeChatOf = (memory: Memory) => new PlaceChat(placeStore(memory), agent(memory).messages);
@@ -315,11 +326,17 @@ export function useCardName(memory: Memory, merchantId: string): void {
   if (basis !== undefined) placeStore(memory).useCardName(basis);
 }
 
+/** When each place proposal was asked for in this app session, for the daily cap. */
+const proposalAsks: number[] = [];
+
 /**
- * The model's proposal for a place's pack. Null until the AI engineer's checked `proposePlace`
- * (docs/place-kinds-design.md, phase U-1) is wired here; until then nothing is proposed.
+ * The model's checked proposal for a place's pack, thinking first (core/agent/places.ts). Each ask
+ * counts towards MAX_PLACE_PROPOSALS_PER_DAY, whatever the model replies.
  */
-const proposeWith: ProposePlace | null = null;
+const proposeWith: ProposePlace = (pack) => {
+  proposalAsks.push(systemClock.now());
+  return proposePlace(deviceModel, pack);
+};
 
 let placeProposals: PlaceProposalRunner | null = null;
 
@@ -339,7 +356,18 @@ export function setChatOpen(open: boolean): void {
  * proposals were stored.
  */
 export function proposePlaces(): Promise<number> {
-  if (proposeWith === null || chatOpen) return Promise.resolve(0);
+  if (chatOpen) return Promise.resolve(0);
+  // At most 5 places a day, so a backlog never keeps the model thinking for long (the rest wait).
+  // Today's stored proposals count too, so restarting the app doesn't reopen the day's allowance.
+  const now = systemClock.now();
+  let stored: number[] = [];
+  try {
+    stored = placeStore('personal').records().proposals.map((p) => p.atMillis);
+  } catch {
+    stored = [];
+  }
+  const left = Math.min(placeProposalsLeftToday(proposalAsks, now, systemClock.zone), placeProposalsLeftToday(stored, now, systemClock.zone));
+  if (left === 0) return Promise.resolve(0);
   placeProposals ??= new PlaceProposalRunner(
     placeStore('personal'),
     () => placesOf('personal'),
@@ -348,7 +376,7 @@ export function proposePlaces(): Promise<number> {
     systemClock.zone,
     { paused: () => chatOpen },
   );
-  return placeProposals.run();
+  return placeProposals.run(left);
 }
 
 /** How long after launch, foregrounding or leaving the chat proposals wait, so the Home card goes first. */

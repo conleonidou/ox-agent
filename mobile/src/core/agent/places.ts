@@ -1,4 +1,5 @@
 import { isEvidenceKey, isPlaceKind, PLACE_KINDS, type EvidenceKey, type PlaceConfidence, type PlaceEvidence, type PlaceProposal } from '../places/kinds';
+import { UTC, type TimeZone } from '../time';
 import type { OxModel } from './ox';
 
 /**
@@ -14,6 +15,22 @@ import type { OxModel } from './ox';
  * becomes a question, and the facts never say "probably".
  */
 export const SHOW_UNASKED_HIGH = false;
+
+/**
+ * At most this many places are proposed per local day, so a backlog of places (a first run, a
+ * restored memory) never keeps the model thinking for long and heats the phone. Places left over
+ * wait for the next day; nothing is lost.
+ */
+export const MAX_PLACE_PROPOSALS_PER_DAY = 5;
+
+const DAY_MS = 86_400_000;
+const localDay = (millis: number, zone: TimeZone) => Math.floor((millis + zone(millis) * 60_000) / DAY_MS);
+
+/** How many more places may be proposed today, given when the earlier proposals were asked for. */
+export function placeProposalsLeftToday(askedAtMillis: readonly number[], now: number, zone: TimeZone = UTC): number {
+  const today = localDay(now, zone);
+  return Math.max(0, MAX_PLACE_PROPOSALS_PER_DAY - askedAtMillis.filter((t) => localDay(t, zone) === today).length);
+}
 
 /** The longest name a proposal may suggest; anything longer, or with other characters, is dropped. */
 export const MAX_KNOWN_AS = 40;
@@ -162,12 +179,17 @@ export function validatePlaceProposal(p: PlaceProposal | null, pack: PlaceEviden
 /**
  * The model's proposal for one place, checked: null without the model, when it fails, or when its
  * reply doesn't parse or pass validatePlaceProposal. Never throws; nothing is stored here.
+ *
+ * The model thinks first (owner decision, 9 November 2026): proposals run in the background and
+ * aren't time-sensitive, so the OX model reasons with no budget, only the module's safety ceiling.
+ * `think: false` is for the Model check's comparison. The caller keeps to
+ * MAX_PLACE_PROPOSALS_PER_DAY.
  */
-export async function proposePlace(model: OxModel, pack: PlaceEvidence): Promise<PlaceProposal | null> {
+export async function proposePlace(model: OxModel, pack: PlaceEvidence, { think = true }: { think?: boolean } = {}): Promise<PlaceProposal | null> {
   if (pack.keys.length === 0) return null;
   let reply: string | null = null;
   try {
-    reply = await model.respond(PLACE_INSTRUCTIONS, placePrompt(pack));
+    reply = await model.respond(PLACE_INSTRUCTIONS, placePrompt(pack), { think });
   } catch {
     reply = null;
   }

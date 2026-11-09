@@ -1,7 +1,16 @@
 import type { IntelligenceEntry } from '../model';
 import type { PlaceEvidence, PlaceProposal, PlaceUnderstanding } from '../places/kinds';
 import { addsReason, factsFor, validateAnswer, type OxModel } from './ox';
-import { parsePlaceProposal, PLACE_INSTRUCTIONS, placePrompt, proposePlace, SHOW_UNASKED_HIGH, validatePlaceProposal } from './places';
+import {
+  MAX_PLACE_PROPOSALS_PER_DAY,
+  parsePlaceProposal,
+  PLACE_INSTRUCTIONS,
+  placePrompt,
+  placeProposalsLeftToday,
+  proposePlace,
+  SHOW_UNASKED_HIGH,
+  validatePlaceProposal,
+} from './places';
 
 const NOW = Date.parse('2026-11-09T09:00:00Z');
 
@@ -17,10 +26,10 @@ const proposal = (p: Partial<PlaceProposal> = {}): PlaceProposal => ({ kind: 'fu
 
 /** A deterministic stand-in for the model: replies with `reply` and records what it was told. */
 function fake(reply: string | null | Error) {
-  const calls: { instructions: string; prompt: string }[] = [];
+  const calls: { instructions: string; prompt: string; think: boolean | undefined }[] = [];
   const model: OxModel = {
-    respond: async (instructions, prompt) => {
-      calls.push({ instructions, prompt });
+    respond: async (instructions, prompt, options) => {
+      calls.push({ instructions, prompt, think: options?.think });
       if (reply instanceof Error) throw reply;
       return reply;
     },
@@ -122,7 +131,13 @@ describe('proposePlace', () => {
   it('asks the model with the place instructions and the pack, and returns the checked proposal', async () => {
     const { model, calls } = fake(FUEL);
     expect(await proposePlace(model, CORAL)).toEqual({ kind: 'fuel', confidence: 'medium', because: ['name', 'amounts'], knownAs: 'Shell' });
-    expect(calls).toEqual([{ instructions: PLACE_INSTRUCTIONS, prompt: placePrompt(CORAL) }]);
+    expect(calls).toEqual([{ instructions: PLACE_INSTRUCTIONS, prompt: placePrompt(CORAL), think: true }]);
+  });
+
+  it('thinks first unless asked not to (the Model check’s comparison)', async () => {
+    const { model, calls } = fake(FUEL);
+    await proposePlace(model, CORAL, { think: false });
+    expect(calls[0]!.think).toBe(false);
   });
 
   it('gives no proposal without the model, when it throws, or when its reply fails', async () => {
@@ -136,6 +151,19 @@ describe('proposePlace', () => {
     const { model, calls } = fake(FUEL);
     expect(await proposePlace(model, { merchantId: 'x', keys: [], items: {}, text: '' })).toBeNull();
     expect(calls).toHaveLength(0);
+  });
+
+  it('allows 5 proposals per local day', () => {
+    const day = Date.parse('2026-11-09T00:00:00Z');
+    const hour = 3_600_000;
+    expect(MAX_PLACE_PROPOSALS_PER_DAY).toBe(5);
+    expect(placeProposalsLeftToday([], day + 12 * hour)).toBe(5);
+    expect(placeProposalsLeftToday([day + hour, day + 2 * hour, day - hour], day + 12 * hour)).toBe(3);
+    expect(placeProposalsLeftToday(Array.from({ length: 7 }, (_, i) => day + i * hour), day + 12 * hour)).toBe(0);
+    // In Cyprus (UTC+2), 23:00 UTC on the 8th is already the 9th.
+    const cyprus = () => 120;
+    expect(placeProposalsLeftToday([day - hour], day + 12 * hour, cyprus)).toBe(4);
+    expect(placeProposalsLeftToday([day - 3 * hour], day + 12 * hour, cyprus)).toBe(5);
   });
 
   it('keeps the gate closed until the Model check measures it', () => {

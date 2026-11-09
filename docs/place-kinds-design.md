@@ -63,7 +63,16 @@ type PlaceProposal = {
 
 The vocabulary is the language OX uses to describe places, not a list of answers. OX never decides "Coral is fuel" from a table. The model reasons from the pack each time, and its reasoning improves as `similar` fills with the person's answers.
 
-As built in U-1 (`mobile/src/core/agent/places.ts`): both backends get `PLACE_INSTRUCTIONS` (OX's voice, each kind with a few words of meaning, "unsure" encouraged, never why the person goes there) through the plain `respond` path, with the pack's own lines as the prompt; no native change was needed. `parsePlaceProposal` takes the last `{…}` in the reply after any `</think>`, so words, a code fence or leftover reasoning around it don't matter, but the object must have exactly the four fields, of the right types and words (case and spaces aside). `proposePlace(model, pack)` runs both steps and the checks below, and never throws.
+As built in U-1 (`mobile/src/core/agent/places.ts`): both backends get `PLACE_INSTRUCTIONS` (OX's voice, each kind with a few words of meaning, "unsure" encouraged, never why the person goes there) through the plain `respond` path, with the pack's own lines as the prompt. `parsePlaceProposal` takes the last `{…}` in the reply after any `</think>`, so words, a code fence or leftover reasoning around it don't matter, but the object must have exactly the four fields, of the right types and words (case and spaces aside). `proposePlace(model, pack)` runs both steps and the checks below, and never throws.
+
+**Thinking first (owner decision, 9 November 2026).** Place proposals run in the background and aren't time-sensitive, so the OX model may reason before it answers, with no reasoning budget. `proposePlace` calls `respond` with `{ think: true }`, and `mobile/modules/ox-model` then:
+
+- renders LFM3's template with `enable_thinking: true`;
+- samples as LFM3's model card recommends for reasoning (temperature 1.0, top-p 0.95, top-k 20, no repetition penalty), with the same fixed seed, so the same evidence gives the same proposal;
+- stops only at a safety ceiling the healthy case never reaches: 8,192 tokens or 5 minutes. A thought cut off there gives no answer, so the place stays "not sure";
+- keeps the answer after the last `</think>`, as before, and runs one request at a time with every other call.
+
+The system model has no thinking switch and ignores the option. Chat answers, the Home briefing and bank messages are unchanged (thinking off, 160 tokens, 15 seconds). To keep a backlog from heating the phone, at most `MAX_PLACE_PROPOSALS_PER_DAY` (5) places are proposed per local day; the rest wait for the next day (`placeProposalsLeftToday`, used by `proposePlaces` in `mobile/src/state/memory.ts`). Both the asks made since the app started and the proposals stored today count, so restarting the app doesn't reopen the day's allowance; only asks the model gave no valid proposal for are forgotten on a restart.
 
 ### 3.3 Checks (deterministic)
 
@@ -124,7 +133,7 @@ Guardrail 12 says OX must work without the model. With the model unavailable, pl
 A small model's world knowledge is limited, and the quality has to be measured, not assumed:
 
 - `mobile/src/eval/places.ts` holds 42 made-up packs with the kinds that count as right. It covers Cypriot chains, card codes like "Coral - Ps54" (with the toy shops and the 47-minute stay), one-off purchases, shopping-street visits, Greek names, and places whose `similar` lines carry the person's earlier answers. Where the evidence can't tell, only `unsure` is right.
-- The Model check screen runs them through `proposePlace` and reports how many places are right, by expected kind; how many proposals pass the checks; how often the model says `unsure`; how many `high` proposals are wrong, out of all `high` ones, and whether that passes the gate; and how often it names the sign ("Shell"). A place without a valid proposal stays "not sure", so it counts as `unsure`. A wrong `high` is the error that matters, because it is shown without asking. `every=2` runs every other place, as for the other cases.
+- The Model check screen runs them through `proposePlace` and reports how many places are right, by expected kind; how many proposals pass the checks; how often the model says `unsure`; how many `high` proposals are wrong, out of all `high` ones, and whether that passes the gate; and how often it names the sign ("Shell"). A place without a valid proposal stays "not sure", so it counts as `unsure`. A wrong `high` is the error that matters, because it is shown without asking. `every=2` runs every other place, as for the other cases. The place set runs twice, thinking off and thinking first, and each mode also reports its time per place (median and 95th percentile), the tokens generated per place, reasoning included (median and most), how many reached the ceiling, and the peak app memory.
 - **Gate:** a `high` proposal is shown without asking only if the measured wrong-`high` rate is under 5%. Otherwise every proposal becomes a question until a better model or better instructions get it there. The bank-message work uses the same approach.
 
 ## 9. What this does not do

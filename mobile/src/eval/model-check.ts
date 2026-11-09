@@ -44,8 +44,21 @@ export type ModelCheckResult = Readonly<{
     /** Why each purchase that wasn't read correctly failed: no proposal, a validation reason, or the wrong values. */
     misses: Record<string, number>;
   };
-  places: PlaceScore;
+  /** The place set once per mode: thinking off, then thinking first (as the app proposes). */
+  places: readonly PlaceScore[];
 }>;
+
+/** What the native module measured of the model's last request (OxModel.lastRun), when it can. */
+export type PlaceRunMeasure = { tokens: number; ceiling: boolean };
+
+export type ModelCheckOptions = {
+  /** The modes to run the place set in; both by default. */
+  thinkModes?: readonly boolean[];
+  /** The last request's tokens and whether it hit the ceiling; absent in tests. */
+  lastRun?: () => Promise<PlaceRunMeasure | null>;
+  /** The app's memory now, in MB, for each mode's peak; absent in tests. */
+  memoryMB?: () => number;
+};
 
 /**
  * How well the model says what a place is. A place without a valid proposal stays "not sure", so it
@@ -53,6 +66,8 @@ export type ModelCheckResult = Readonly<{
  * it is shown without asking, so `wrongHigh / high` must stay under 5% (decision U5).
  */
 export type PlaceScore = {
+  /** Whether the model thought first. */
+  think: boolean;
   total: number;
   /** Replies that parsed and passed validatePlaceProposal. */
   valid: number;
@@ -68,6 +83,11 @@ export type PlaceScore = {
   knownAsExpected: number;
   knownAsRight: number;
   millis: number[];
+  /** Tokens generated per place, reasoning included, when measured; and how many hit the ceiling. */
+  tokens: number[];
+  ceilings: number;
+  /** The app's peak memory during this mode, in MB, when measured; else 0. */
+  peakMB: number;
   wrongHighTexts: string[];
 };
 
@@ -104,13 +124,15 @@ export async function runModelCheck(
   now: () => number,
   onProgress?: (done: number, total: number) => void,
   every = 1,
+  options: ModelCheckOptions = {},
 ): Promise<ModelCheckResult> {
+  const thinkModes = options.thinkModes ?? [false, true];
   // `every` > 1 runs only every n-th question and message, across all memories, for slow trials
   // (thinking on); the mix of memories and message kinds stays the same.
   const questions = EVAL_MEMORIES.flatMap((memory) => memory.questions.map((question) => ({ memory, question }))).filter((_, i) => i % every === 0);
   const cases = EVAL_MESSAGES.filter((_, i) => i % every === 0);
   const placeCases = EVAL_PLACES.filter((_, i) => i % every === 0);
-  const total = questions.length + cases.length + placeCases.length;
+  const total = questions.length + cases.length + placeCases.length * thinkModes.length;
   let done = 0;
   const answers = { total: 0, passed: 0, otherIdentity: 0, millis: [] as number[], identityTexts: [] as string[], addedReason: 0, reasonTexts: [] as string[] };
   for (const { memory, question } of questions) {
@@ -175,43 +197,76 @@ export async function runModelCheck(
     onProgress?.((done += 1), total);
   }
 
-  const places: PlaceScore = { total: 0, valid: 0, right: 0, unsure: 0, high: 0, wrongHigh: 0, byKind: {}, knownAsExpected: 0, knownAsRight: 0, millis: [], wrongHighTexts: [] };
-  for (const c of placeCases) {
-    const start = now();
-    const proposal = await proposePlace(model, c.pack);
-    places.millis.push(now() - start);
-    const kind = proposal?.kind ?? 'unsure';
-    const right = c.expected.includes(kind);
-    const key = c.expected[0]!;
-    const byKind = (places.byKind[key] ??= { right: 0, total: 0 });
-    byKind.total += 1;
-    places.total += 1;
-    if (right) {
-      byKind.right += 1;
-      places.right += 1;
-    }
-    if (proposal !== null) places.valid += 1;
-    if (proposal?.kind === 'unsure') places.unsure += 1;
-    if (proposal !== null && proposal.kind !== 'unsure' && proposal.confidence === 'high') {
-      places.high += 1;
-      if (!right) {
-        places.wrongHigh += 1;
-        places.wrongHighTexts.push(`${c.pack.items.name?.[0] ?? c.pack.merchantId} → ${proposal.kind} (expected ${c.expected.join(' or ')})`);
+  const scores: PlaceScore[] = [];
+  for (const think of thinkModes) {
+    const places: PlaceScore = {
+      think,
+      total: 0,
+      valid: 0,
+      right: 0,
+      unsure: 0,
+      high: 0,
+      wrongHigh: 0,
+      byKind: {},
+      knownAsExpected: 0,
+      knownAsRight: 0,
+      millis: [],
+      tokens: [],
+      ceilings: 0,
+      peakMB: options.memoryMB?.() ?? 0,
+      wrongHighTexts: [],
+    };
+    scores.push(places);
+    for (const c of placeCases) {
+      const start = now();
+      const proposal = await proposePlace(model, c.pack, { think });
+      places.millis.push(now() - start);
+      const measured = (await options.lastRun?.().catch(() => null)) ?? null;
+      if (measured != null) {
+        places.tokens.push(measured.tokens);
+        if (measured.ceiling) places.ceilings += 1;
       }
+      places.peakMB = Math.max(places.peakMB, options.memoryMB?.() ?? 0);
+      const kind = proposal?.kind ?? 'unsure';
+      const right = c.expected.includes(kind);
+      const key = c.expected[0]!;
+      const byKind = (places.byKind[key] ??= { right: 0, total: 0 });
+      byKind.total += 1;
+      places.total += 1;
+      if (right) {
+        byKind.right += 1;
+        places.right += 1;
+      }
+      if (proposal !== null) places.valid += 1;
+      if (proposal?.kind === 'unsure') places.unsure += 1;
+      if (proposal !== null && proposal.kind !== 'unsure' && proposal.confidence === 'high') {
+        places.high += 1;
+        if (!right) {
+          places.wrongHigh += 1;
+          places.wrongHighTexts.push(`${c.pack.items.name?.[0] ?? c.pack.merchantId} → ${proposal.kind} (expected ${c.expected.join(' or ')})`);
+        }
+      }
+      if (c.knownAs !== undefined) {
+        places.knownAsExpected += 1;
+        if (proposal !== null && comparable(proposal.knownAs) === comparable(c.knownAs)) places.knownAsRight += 1;
+      }
+      onProgress?.((done += 1), total);
     }
-    if (c.knownAs !== undefined) {
-      places.knownAsExpected += 1;
-      if (proposal !== null && comparable(proposal.knownAs) === comparable(c.knownAs)) places.knownAsRight += 1;
-    }
-    onProgress?.((done += 1), total);
   }
-  return { answers, messages, places };
+  return { answers, messages, places: scores };
 }
 
 /** True when an answer names another assistant or company, other than one the question itself names. */
 export function namesOtherIdentity(answer: string, question: string): boolean {
   const asked = new Set((question.match(new RegExp(OTHER_IDENTITIES, 'gi')) ?? []).map((n) => n.toLowerCase()));
   return (answer.match(new RegExp(OTHER_IDENTITIES, 'gi')) ?? []).some((n) => !asked.has(n.toLowerCase()));
+}
+
+/** The median of `values` (the lower middle one for an even count), or 0 without any. */
+export function median(values: readonly number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor((sorted.length - 1) / 2)]!;
 }
 
 /** The 95th percentile of `values`, or 0 without any. */

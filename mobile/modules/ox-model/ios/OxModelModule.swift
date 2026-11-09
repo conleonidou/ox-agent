@@ -53,7 +53,10 @@ public class OxModelModule: Module {
       }
     }
 
-    AsyncFunction("respond") { (instructions: String, prompt: String, backend: String?) async throws -> String in
+    /// `options.think` (OX model only, default off) lets the OX model reason before it answers, for
+    /// place proposals (owner decision, 9 November 2026; docs/place-kinds-design.md, section 3.2).
+    AsyncFunction("respond") { (instructions: String, prompt: String, backend: String?, options: [String: Any]?) async throws -> String in
+      let think = options?["think"] as? Bool ?? false
       switch Backend.named(backend) {
       case .system:
         #if canImport(FoundationModels)
@@ -63,10 +66,19 @@ public class OxModelModule: Module {
         #endif
       case .ox:
         if #available(iOS 27.0, *), Self.availability(.ox) == "available" {
-          return try await OxModelRuntime.shared.respond(instructions: instructions, prompt: prompt)
+          return try await OxModelRuntime.shared.respond(instructions: instructions, prompt: prompt, think: think)
         }
       }
       throw Self.unavailable
+    }
+
+    /// The OX model's last request, for the Model check screen: whether it thought, how many tokens it
+    /// generated, how long it took and whether it reached the ceiling; nil before any request.
+    AsyncFunction("lastRun") { () async -> [String: Any]? in
+      if #available(iOS 27.0, *), Self.availability(.ox) == "available" {
+        return await OxModelRuntime.shared.lastRun?.dictionary
+      }
+      return nil
     }
 
     AsyncFunction("proposePurchase") { (instructions: String, message: String, backend: String?) async throws -> [String: Any] in
@@ -170,13 +182,19 @@ enum OxLanguageModel {
 /**
  The OX model (docs/ox-model-design.md, sections 3 and 7). Loaded from the app bundle on first use,
  kept while the app is in the foreground, and released on a memory warning or when the app goes to
- the background. One request at a time, at most 15 seconds each.
+ the background. One request at a time: at most 160 tokens and 15 seconds each, or, thinking first
+ (place proposals only), up to a safety ceiling of 8,192 tokens and 5 minutes.
 
  It runs through MLX's own `ChatSession`, not the FoundationModels adapter (the fallback named in
  decision M5): the adapter builds its sampling from Apple's options alone, so LFM3's own settings in
  its generation_config.json (temperature 0.1, top-k 50, repetition penalty 1.1, Liquid AI's
  recommendation for chat) never reached the model. `ChatSession` starts from them. A fixed seed
  keeps the same facts giving the same answer, and thinking is turned off in the chat template.
+
+ Place proposals may think first (owner decision, 9 November 2026): they run in the background and
+ aren't time-sensitive, so they get no reasoning budget, only a ceiling the healthy case never reaches.
+ Thinking uses LFM3's reasoning sampling from its model card (temperature 1.0, top-p 0.95, top-k 20,
+ no repetition penalty) with the same fixed seed, so the same evidence gives the same proposal.
  */
 @available(iOS 27.0, *)
 actor OxModelRuntime {
@@ -193,7 +211,23 @@ actor OxModelRuntime {
 
   private static let answerTokens = 160
   private static let timeLimit: Duration = .seconds(15)
+  private static let thinkingTokens = 8_192
+  private static let thinkingTimeLimit: Duration = .seconds(300)
   private static let seed: UInt64 = 7
+
+  /// The last request's measures (lastRun on the JS side).
+  private(set) var lastRun: RunMeasure?
+
+  struct RunMeasure: Sendable {
+    let think: Bool
+    /// Generated tokens, reasoning included; counted from the stream when it ended before its summary.
+    let tokens: Int
+    let millis: Double
+    /// True when it stopped at the token ceiling or the time limit.
+    let ceiling: Bool
+
+    var dictionary: [String: Any] { ["think": think, "tokens": tokens, "millis": millis, "ceiling": ceiling] }
+  }
 
   private var container: ModelContainer?
 
@@ -214,18 +248,66 @@ actor OxModelRuntime {
   /// The request before this one; each waits for it, so calls run one at a time.
   private var last: Task<Void, Never> = Task {}
 
-  func respond(instructions: String, prompt: String) async throws -> String {
+  func respond(instructions: String, prompt: String, think: Bool = false) async throws -> String {
     let container = try await loaded()
     var parameters = container.defaultGenerateParameters
-    parameters.maxTokens = Self.answerTokens
     parameters.seed = Self.seed
-    let text = try await serialized {
-      let session = ChatSession(
-        container, instructions: instructions, generateParameters: parameters,
-        additionalContext: ["enable_thinking": false])
-      return try await session.respond(to: prompt)
+    if think {
+      parameters.maxTokens = Self.thinkingTokens
+      parameters.temperature = 1.0
+      parameters.topP = 0.95
+      parameters.topK = 20
+      parameters.repetitionPenalty = nil  // 1.0: none
+    } else {
+      parameters.maxTokens = Self.answerTokens
     }
-    return Self.finalAnswer(text)
+    let generateParameters = parameters
+    let limit = think ? Self.thinkingTimeLimit : Self.timeLimit
+    let started = ContinuousClock.now
+    let run = try await serialized(limit: limit + .seconds(5)) {
+      let session = ChatSession(
+        container, instructions: instructions, generateParameters: generateParameters,
+        additionalContext: ["enable_thinking": think])
+      // The answer is the text chunks alone, exactly as ChatSession.respond collects them; reasoning
+      // the template frames arrives apart from them and is only counted.
+      var answer = ""
+      var tokens: Int?
+      var pieces = 0
+      var stoppedAtLength = false
+      var timedOut = false
+      let deadline = ContinuousClock.now + limit
+      for try await event in session.streamDetails(to: prompt) {
+        switch event {
+        case .chunk(let text):
+          answer += text
+          pieces += 1
+        case .reasoning: pieces += 1
+        case .info(let info):
+          tokens = info.generationTokenCount
+          stoppedAtLength = info.stopReason == .length
+        default: break
+        }
+        if ContinuousClock.now > deadline {
+          timedOut = true
+          break
+        }
+      }
+      return Run(answer: answer, tokens: tokens ?? pieces, ceiling: stoppedAtLength || timedOut, timedOut: timedOut)
+    }
+    let elapsed = ContinuousClock.now - started
+    lastRun = RunMeasure(think: think, tokens: run.tokens, millis: elapsed / .milliseconds(1), ceiling: run.ceiling)
+    // Without the chat limits, a request that hit its time limit failed, as before. A thought cut
+    // off at the ceiling has no answer, so it gives none rather than half a thought.
+    if run.timedOut && !think { throw OxModelModule.unavailable }
+    if think && run.ceiling { return "" }
+    return Self.finalAnswer(run.answer)
+  }
+
+  private struct Run: Sendable {
+    let answer: String
+    let tokens: Int
+    let ceiling: Bool
+    let timedOut: Bool
   }
 
   /**
@@ -248,22 +330,22 @@ actor OxModelRuntime {
     return loaded
   }
 
-  private func serialized<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
+  private func serialized<T: Sendable>(limit: Duration, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
     let previous = last
     let task = Task {
       await previous.value
-      return try await Self.limited(work)
+      return try await Self.limited(limit, work)
     }
     last = Task { _ = try? await task.value }
     return try await task.value
   }
 
-  /// Runs `work`, failing after the time limit.
-  private static func limited<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
+  /// Runs `work`, failing after `limit`.
+  private static func limited<T: Sendable>(_ limit: Duration, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
     try await withThrowingTaskGroup(of: T.self) { group in
       group.addTask { try await work() }
       group.addTask {
-        try await Task.sleep(for: timeLimit)
+        try await Task.sleep(for: limit)
         throw OxModelModule.unavailable
       }
       defer { group.cancelAll() }

@@ -13,8 +13,11 @@ import type { AgentMessageDraft } from './message';
  * fails, and everything they return is checked here before it counts.
  */
 export interface OxModel {
-  /** OX's reply to `question`, following `instructions`. */
-  respond(instructions: string, question: string): Promise<string | null>;
+  /**
+   * OX's reply to `question`, following `instructions`. `think` lets the OX model reason first, with
+   * no reasoning budget (place proposals only; owner decision, 9 November 2026); off by default.
+   */
+  respond(instructions: string, question: string, options?: { think?: boolean }): Promise<string | null>;
   /** What the model reads in one bank text message; validated by validateMessagePurchase. */
   proposePurchase(instructions: string, message: string): Promise<MessageProposal | null>;
 }
@@ -342,10 +345,11 @@ export async function composeBriefing(
   sample: boolean,
   keyPlaces: KeyPlaceFacts = NO_KEY_PLACES,
   zone: TimeZone = UTC,
+  understood: readonly PlaceUnderstanding[] = [],
 ): Promise<string | null> {
   if (entries.length === 0) return null;
   const given = factPlaces(entries);
-  const facts = factsFor(given, now, sample, keyPlaces, zone);
+  const facts = factsFor(given, now, sample, keyPlaces, zone, understood);
   let reply: string | null = null;
   try {
     reply = await model.respond(instructionsFor(facts, BRIEFING_INSTRUCTIONS), BRIEFING_REQUEST);

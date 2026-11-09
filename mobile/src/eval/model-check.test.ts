@@ -3,12 +3,12 @@ import type { MessageProposal } from '@/core/transactions/message';
 import { readMoney, validateMessagePurchase } from '@/core/transactions/message';
 
 import { EVAL_MEMORIES, EVAL_MESSAGES, EVAL_NOW } from './cases';
-import { namesOtherIdentity, passesHighGate, p95, runModelCheck } from './model-check';
+import { median, namesOtherIdentity, passesHighGate, p95, runModelCheck } from './model-check';
 import { EVAL_PLACES } from './places';
 
 /** A model that answers place questions with `place(prompt)` and everything else as before. */
 const withPlaces = (base: OxModel, place: (prompt: string) => string | null): OxModel => ({
-  respond: (instructions, prompt) => (instructions === PLACE_INSTRUCTIONS ? Promise.resolve(place(prompt)) : base.respond(instructions, prompt)),
+  respond: (instructions, prompt, options) => (instructions === PLACE_INSTRUCTIONS ? Promise.resolve(place(prompt)) : base.respond(instructions, prompt, options)),
   proposePurchase: base.proposePurchase,
 });
 
@@ -129,7 +129,7 @@ describe('the place evaluation set', () => {
       const c = caseFor(prompt);
       return json(c.expected[0]!, c.expected[0] === 'unsure' ? 'low' : 'high', c.expected[0] === 'unsure' ? [] : ['name'], c.knownAs);
     });
-    const { places } = await runModelCheck(perfect, clock());
+    const places = (await runModelCheck(perfect, clock())).places[1]!;
     expect(places).toMatchObject({ total: EVAL_PLACES.length, valid: EVAL_PLACES.length, right: EVAL_PLACES.length, wrongHigh: 0, knownAsRight: places.knownAsExpected });
     expect(places.knownAsExpected).toBe(2);
     expect(places.byKind.fuel).toEqual({ right: 6, total: 6 });
@@ -138,7 +138,7 @@ describe('the place evaluation set', () => {
 
   it('counts every confident fuel guess that is wrong as a wrong high, and keeps the gate closed', async () => {
     const fuel = withPlaces(answer, () => json('fuel', 'high', ['name']));
-    const { places } = await runModelCheck(fuel, clock());
+    const places = (await runModelCheck(fuel, clock())).places[1]!;
     expect(places.high).toBe(EVAL_PLACES.length);
     expect(places.wrongHigh).toBe(EVAL_PLACES.filter((c) => !c.expected.includes('fuel')).length);
     expect(places.wrongHighTexts[0]).toMatch(/→ fuel \(expected /);
@@ -147,21 +147,51 @@ describe('the place evaluation set', () => {
 
   it('counts a model that is always unsure as right only where unsure is, with no high at all', async () => {
     const unsure = withPlaces(answer, () => json('unsure', 'low', []));
-    const { places } = await runModelCheck(unsure, clock());
+    const places = (await runModelCheck(unsure, clock())).places[1]!;
     expect(places).toMatchObject({ unsure: EVAL_PLACES.length, high: 0, wrongHigh: 0, right: EVAL_PLACES.filter((c) => c.expected.includes('unsure')).length });
     expect(passesHighGate(places)).toBe(false);
   });
 
   it('treats replies that fail the checks as no proposal, which stays not sure', async () => {
     const bad = withPlaces(answer, () => json('fuel', 'high', ['landmark']));
-    const { places } = await runModelCheck(bad, clock());
+    const places = (await runModelCheck(bad, clock())).places[1]!;
     expect(places.valid).toBe(EVAL_PLACES.filter((c) => c.pack.keys.includes('landmark')).length);
     expect(places.unsure).toBe(0);
   });
 
   it('runs every other place when asked for half', async () => {
     const { places } = await runModelCheck(answer, clock(), undefined, 2);
-    expect(places.total).toBe(Math.ceil(EVAL_PLACES.length / 2));
+    expect(places.map((p) => p.total)).toEqual([Math.ceil(EVAL_PLACES.length / 2), Math.ceil(EVAL_PLACES.length / 2)]);
+  });
+
+  it('runs the place set thinking off, then thinking first, with each mode’s tokens, ceilings and peak memory', async () => {
+    const asked: (boolean | undefined)[] = [];
+    let mb = 100;
+    const thinker: OxModel = {
+      respond: async (instructions, _, options) => {
+        if (instructions === PLACE_INSTRUCTIONS) asked.push(options?.think);
+        return instructions === PLACE_INSTRUCTIONS ? json('unsure', 'low', []) : "I'm OX.";
+      },
+      proposePurchase: async () => null,
+    };
+    let n = 0;
+    const lastRun = async () => {
+      n += 1;
+      return { tokens: n % 2 === 0 ? 8192 : 900, ceiling: n % 2 === 0 };
+    };
+    const { places } = await runModelCheck(thinker, clock(), undefined, 1, { lastRun, memoryMB: () => (mb += 1) });
+    expect(places.map((p) => p.think)).toEqual([false, true]);
+    expect(asked).toEqual([...EVAL_PLACES.map(() => false), ...EVAL_PLACES.map(() => true)]);
+    expect(places[0]!.tokens).toHaveLength(EVAL_PLACES.length);
+    expect(places[0]!.ceilings + places[1]!.ceilings).toBe(EVAL_PLACES.length);
+    expect(places[1]!.peakMB).toBeGreaterThan(places[0]!.peakMB);
+    expect(places[0]!.millis).toHaveLength(EVAL_PLACES.length);
+  });
+
+  it('takes the median', () => {
+    expect(median([])).toBe(0);
+    expect(median([5, 1, 3])).toBe(3);
+    expect(median([4, 1, 3, 2])).toBe(2);
   });
 });
 

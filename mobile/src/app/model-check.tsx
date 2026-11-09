@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import OxModel from '../../modules/ox-model';
 import { EVAL_MEMORIES, EVAL_MESSAGES } from '@/eval/cases';
 import { MESSAGE_INSTRUCTIONS, MERCHANT_INSTRUCTIONS, PLACE_INSTRUCTIONS, placePrompt } from '@/core/agent';
-import { passesHighGate, p95, runModelCheck, type ModelCheckResult } from '@/eval/model-check';
+import { median, passesHighGate, p95, runModelCheck, type ModelCheckResult, type PlaceScore } from '@/eval/model-check';
 import { EVAL_PLACES } from '@/eval/places';
 import { modelAvailability, modelFor, type ModelBackend } from '@/platform/model';
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Progress, Text, spacing, useTheme } from '@/ui';
@@ -46,6 +46,11 @@ async function measure(backend: ModelBackend, onProgress: (fraction: number) => 
       onProgress(done / total);
     },
     every,
+    {
+      // Only the OX model reports its tokens; the built-in model's runs show times alone.
+      lastRun: async () => (backend === 'ox' ? await OxModel.lastRun() : null),
+      memoryMB: () => OxModel.memoryFootprintMB(),
+    },
   );
   // One purchase message read directly, so a failure shows its error rather than a fallback.
   let sample: string;
@@ -60,7 +65,7 @@ async function measure(backend: ModelBackend, onProgress: (fraction: number) => 
   // The first place's raw reply, before parsing, so a reply that never parses shows why.
   let placeSample: string;
   try {
-    placeSample = JSON.stringify(await OxModel.respond(PLACE_INSTRUCTIONS, placePrompt(EVAL_PLACES[0]!.pack), backend));
+    placeSample = JSON.stringify(await OxModel.respond(PLACE_INSTRUCTIONS, placePrompt(EVAL_PLACES[0]!.pack), backend, { think: true }));
   } catch (e) {
     placeSample = `error: ${e instanceof Error ? e.message : String(e)}`;
   }
@@ -79,6 +84,33 @@ async function measure(backend: ModelBackend, onProgress: (fraction: number) => 
   return { ...result, backend, firstMillis, peakMB, sample, placeSample, firstError };
 }
 
+/** One mode's place measures (docs/place-kinds-design.md, section 8). */
+function PlaceLines({ places }: { places: PlaceScore }) {
+  const mode = places.think ? 'Places, thinking first' : 'Places, thinking off';
+  return (
+    <>
+      <Text>{`${mode}: ${places.right} of ${places.total} right`}</Text>
+      <Text>{`Proposals passing validation: ${places.valid} of ${places.total}`}</Text>
+      <Text>{`Proposed as unsure: ${places.unsure} of ${places.total} (${percent(places.unsure, places.total)})`}</Text>
+      <Text>{`Wrong high proposals: ${places.wrongHigh} of ${places.high} high (${percent(places.wrongHigh, places.high)}), gate ${passesHighGate(places) ? 'passes' : 'not passed'}`}</Text>
+      <Text>{`Names on the sign proposed: ${places.knownAsRight} of ${places.knownAsExpected}`}</Text>
+      <Text>{`Time per place: median ${seconds(median(places.millis))}, 95th percentile ${seconds(p95(places.millis))}`}</Text>
+      <Text>
+        {places.tokens.length === 0
+          ? 'Tokens per place: not measured'
+          : `Tokens per place: median ${median(places.tokens)}, most ${Math.max(...places.tokens)}; ${places.ceilings} hit the ceiling`}
+      </Text>
+      <Text>{`Peak app memory: ${Math.round(places.peakMB)} MB`}</Text>
+      {Object.entries(places.byKind).map(([kind, k]) => (
+        <Text key={kind} variant="muted">{`Expected ${kind}: ${k.right} of ${k.total}`}</Text>
+      ))}
+      {places.wrongHighTexts.map((t) => (
+        <Text key={t} variant="muted">{t}</Text>
+      ))}
+    </>
+  );
+}
+
 function Result({ run }: { run: Run }) {
   const { answers, messages, places } = run;
   return (
@@ -94,17 +126,8 @@ function Result({ run }: { run: Run }) {
         <Text>{`Purchases read correctly: ${messages.read} of ${messages.expected}`}</Text>
         <Text>{`Messages handled correctly: ${messages.correct} of ${messages.total}`}</Text>
         <Text>{`Wrong purchases accepted: ${messages.wrongAccepted}`}</Text>
-        <Text>{`Places right: ${places.right} of ${places.total}`}</Text>
-        <Text>{`Place proposals passing validation: ${places.valid} of ${places.total}`}</Text>
-        <Text>{`Places proposed as unsure: ${places.unsure} of ${places.total} (${percent(places.unsure, places.total)})`}</Text>
-        <Text>{`Wrong high proposals: ${places.wrongHigh} of ${places.high} high (${percent(places.wrongHigh, places.high)}), gate ${passesHighGate(places) ? 'passes' : 'not passed'}`}</Text>
-        <Text>{`Names on the sign proposed: ${places.knownAsRight} of ${places.knownAsExpected}`}</Text>
-        {Object.entries(places.byKind).map(([kind, k]) => (
-          <Text key={kind} variant="muted">{`Places expected ${kind}: ${k.right} of ${k.total}`}</Text>
-        ))}
         <Text>{`Answer time, 95th percentile: ${seconds(p95(answers.millis))}`}</Text>
         <Text>{`Message time, 95th percentile: ${seconds(p95(messages.millis))}`}</Text>
-        <Text>{`Place time, 95th percentile: ${seconds(p95(places.millis))}`}</Text>
         <Text>{`First answer, including loading: ${seconds(run.firstMillis)}`}</Text>
         <Text>{`Peak app memory: ${Math.round(run.peakMB)} MB`}</Text>
         <Text variant="muted">{`First message read as: ${run.sample}`}</Text>
@@ -113,8 +136,11 @@ function Result({ run }: { run: Run }) {
         {Object.entries(messages.misses).map(([why, n]) => (
           <Text key={why} variant="muted">{`Missed purchases, ${why}: ${n}`}</Text>
         ))}
-        {[...answers.identityTexts, ...answers.reasonTexts, ...places.wrongHighTexts].map((t) => (
+        {[...answers.identityTexts, ...answers.reasonTexts].map((t) => (
           <Text key={t} variant="muted">{t}</Text>
+        ))}
+        {places.map((p) => (
+          <PlaceLines key={String(p.think)} places={p} />
         ))}
       </CardContent>
     </Card>
@@ -169,7 +195,7 @@ export default function ModelCheck() {
       <Card>
         <CardHeader>
           <CardTitle>Model check</CardTitle>
-          <CardDescription>{`${questionCount} questions over 5 fictional memories and ${messageCount} made-up bank messages and ${placeCount} made-up places${every > 1 ? ` (every ${every === 2 ? 'other' : `${every}th`} one)` : ''}, through the OX model and the app’s own checks.`}</CardDescription>
+          <CardDescription>{`${questionCount} questions over 5 fictional memories and ${messageCount} made-up bank messages and ${placeCount} made-up places (thinking off, then first)${every > 1 ? ` (every ${every === 2 ? 'other' : `${every}th`} one)` : ''}, through the OX model and the app’s own checks.`}</CardDescription>
         </CardHeader>
         <CardContent>
           {running !== null ? (
