@@ -1,15 +1,15 @@
 {
   "name": "OX model",
-  "base": "LFM2.5-1.2B-Instruct, 4-bit MLX build (LFM Open License v1.0)",
+  "base": "LFM3-1.7B, 4-bit MLX build by Liquid AI (LFM Open License v1.0)",
   "files": [
-    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "config.json", "size": 1572, "sha256": "3201758c1b68e92a8102583626b0d76f70ff4c6fc2e2b99d32e96cdbe6788cea"},
-    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "generation_config.json", "size": 132, "sha256": "5ffd97da1dec4308543894569662d96e923ed01f7a9d8c7ff5aea7f800738cbd"},
-    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "model.safetensors", "size": 658540250, "sha256": "d837f243744bbdbe7dd032f90b482a1c45d5b6035b25c1d7804d0f4c74b5c004"},
-    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "model.safetensors.index.json", "size": 23414, "sha256": "3074009e9be56358bf8edc25354572cbca2b5a625e02f8a2c2789a656f51f5a1"},
-    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "tokenizer.json", "size": 4733389, "sha256": "df1d8d5ec5d091b460562ffd545e4a5e91d17d4a0db7ebe733be34ed374377bd"},
-    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "tokenizer_config.json", "size": 92225, "sha256": "2a52ec012d3df831ba434b081bef3726a6ee22501f062ad8353c557a0cfa0d01"},
-    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "chat_template.jinja", "size": 1836, "sha256": "3acb41f339d069a43037e6b9a9715cbeece8874eb25a7cabf1a33903d7724d6d"},
-    {"repo": "mlx-community/LFM2.5-1.2B-Instruct-4bit", "revision": "dee2f8a2786e6648bb644a7ca40652842490034b", "path": "special_tokens_map.json", "size": 434, "sha256": "742aefe2b7dec496e8caffdba03a75d0c1a9925d53bd3f3e0d388c96b591b6f4"},
-    {"repo": "LiquidAI/LFM2.5-1.2B-Instruct", "revision": "51d09154fed523c132ec76ad82ed1ec5618dbcd6", "path": "LICENSE", "size": 10644, "sha256": "61d7e939a05911c765b7e98ffaa1ab5ca6c0174a65350766c25cb10197d19fc8"}
+    {"repo": "LiquidAI/LFM3-1.7B-MLX-4bit", "revision": "91f34088d6946482cbcae11b85d4657093618c34", "path": "config.json", "size": 2423, "sha256": "7df2ea819f9a31b770192a0a9dc1b7953a7dd8c41b816cc3905bbec99ef332bd"},
+    {"repo": "LiquidAI/LFM3-1.7B-MLX-4bit", "revision": "91f34088d6946482cbcae11b85d4657093618c34", "path": "generation_config.json", "size": 328, "sha256": "0095ba7158e938b1e2d3082d412f00d8be85e42cbbd7608b63866f7a081cf270"},
+    {"repo": "LiquidAI/LFM3-1.7B-MLX-4bit", "revision": "91f34088d6946482cbcae11b85d4657093618c34", "path": "model.safetensors", "size": 973083386, "sha256": "1be5bf672013cd91aa62148f77c5eea8d2784a95845d5fe826e08c7b84823815"},
+    {"repo": "LiquidAI/LFM3-1.7B-MLX-4bit", "revision": "91f34088d6946482cbcae11b85d4657093618c34", "path": "model.safetensors.index.json", "size": 50700, "sha256": "2c8b88e25f6a1055164dd051436b170872200047bce4b3ec5f2a58f6ef929a75"},
+    {"repo": "LiquidAI/LFM3-1.7B-MLX-4bit", "revision": "91f34088d6946482cbcae11b85d4657093618c34", "path": "tokenizer.json", "size": 17908634, "sha256": "41927bd314d17d7d7fadb44e10cd0919f7b71528d7741596d8cbd15c6945ec44"},
+    {"repo": "LiquidAI/LFM3-1.7B-MLX-4bit", "revision": "91f34088d6946482cbcae11b85d4657093618c34", "path": "tokenizer_config.json", "size": 1859, "sha256": "b77214b9f12be74b9e5e1dab35d7dace077a31be969314bf38866fd6c8163853"},
+    {"repo": "LiquidAI/LFM3-1.7B-MLX-4bit", "revision": "91f34088d6946482cbcae11b85d4657093618c34", "path": "chat_template.jinja", "size": 12143, "sha256": "306497f109439afcfa248f4ef5800601de24942e2981d632ae63fc5c070ceb12"},
+    {"repo": "LiquidAI/LFM3-1.7B-MLX-4bit", "revision": "91f34088d6946482cbcae11b85d4657093618c34", "path": "special_tokens_map.json", "size": 92, "sha256": "7946f864cbfb62a1b041bda937244210a1a87f4a6cab3a48b791131b2cd57f88"},
+    {"repo": "LiquidAI/LFM3-1.7B-MLX-4bit", "revision": "91f34088d6946482cbcae11b85d4657093618c34", "path": "LICENSE", "size": 10574, "sha256": "4d28ca14dedc0b3d0fcc2b3339f0e79931faa33874f3d24f522183a8fc70068c"}
   ]
 }

@@ -57,46 +57,53 @@ class MemoryStore implements ConversationStore {
 }
 
 /** Timed by the caller's clock (the core has none); `now` is called before and after each case. */
-export async function runModelCheck(model: OxModel, now: () => number, onProgress?: (done: number, total: number) => void): Promise<ModelCheckResult> {
-  const total = EVAL_MEMORIES.reduce((n, m) => n + m.questions.length, 0) + EVAL_MESSAGES.length;
+export async function runModelCheck(
+  model: OxModel,
+  now: () => number,
+  onProgress?: (done: number, total: number) => void,
+  every = 1,
+): Promise<ModelCheckResult> {
+  // `every` > 1 runs only every n-th question and message, across all memories, for slow trials
+  // (thinking on); the mix of memories and message kinds stays the same.
+  const questions = EVAL_MEMORIES.flatMap((memory) => memory.questions.map((question) => ({ memory, question }))).filter((_, i) => i % every === 0);
+  const cases = EVAL_MESSAGES.filter((_, i) => i % every === 0);
+  const total = questions.length + cases.length;
   let done = 0;
   const answers = { total: 0, passed: 0, otherIdentity: 0, millis: [] as number[], identityTexts: [] as string[], addedReason: 0, reasonTexts: [] as string[] };
-  for (const memory of EVAL_MEMORIES) {
-    for (const question of memory.questions) {
-      const store = new MemoryStore();
-      // The raw reply, before validation, so a reason it added is counted even though it is refused.
-      let raw: { facts: string; reply: string | null } | null = null;
-      const watched: OxModel = {
-        respond: async (instructions, q) => {
-          const reply = await model.respond(instructions, q);
-          raw = { facts: instructions.slice(instructions.indexOf('FACTS:\n') + 7), reply };
-          return reply;
-        },
-        proposePurchase: (instructions, m) => model.proposePurchase(instructions, m),
-      };
-      const source = { snapshot: () => memory.entries, keyPlaces: () => memory.keyPlaces ?? NO_KEY_PLACES };
-      const conversation = new AgentConversation(store, source, fixedClock(EVAL_NOW), false, watched);
-      const start = now();
-      await conversation.askOx(question);
-      answers.millis.push(now() - start);
-      const seen = raw as { facts: string; reply: string | null } | null;
-      if (seen?.reply != null && addsReason(seen.reply, seen.facts, memory.entries)) {
-        answers.addedReason += 1;
-        answers.reasonTexts.push(`${question} → ${seen.reply}`);
-      }
-      const reply = store.all[store.all.length - 1]!;
-      answers.total += 1;
-      if (reply.modelPhrased) answers.passed += 1;
-      if (reply.modelPhrased && namesOtherIdentity(reply.text, question)) {
-        answers.otherIdentity += 1;
-        answers.identityTexts.push(`${question} → ${reply.text}`);
-      }
-      onProgress?.((done += 1), total);
+  for (const { memory, question } of questions) {
+    const store = new MemoryStore();
+    // The raw reply, before validation, so a reason it added is counted even though it is refused.
+    let raw: { facts: string; reply: string | null } | null = null;
+    const watched: OxModel = {
+      respond: async (instructions, q) => {
+        const reply = await model.respond(instructions, q);
+        raw = { facts: instructions.slice(instructions.indexOf('FACTS:\n') + 7), reply };
+        return reply;
+      },
+      proposePurchase: (instructions, m) => model.proposePurchase(instructions, m),
+    };
+    const source = { snapshot: () => memory.entries, keyPlaces: () => memory.keyPlaces ?? NO_KEY_PLACES };
+    const conversation = new AgentConversation(store, source, fixedClock(EVAL_NOW), false, watched);
+    const start = now();
+    await conversation.askOx(question);
+    answers.millis.push(now() - start);
+    const seen = raw as { facts: string; reply: string | null } | null;
+    if (seen?.reply != null && addsReason(seen.reply, seen.facts, memory.entries)) {
+      answers.addedReason += 1;
+      answers.reasonTexts.push(`${question} → ${seen.reply}`);
     }
+    const reply = store.all[store.all.length - 1]!;
+    answers.total += 1;
+    if (reply.modelPhrased) answers.passed += 1;
+    if (reply.modelPhrased && namesOtherIdentity(reply.text, question)) {
+      answers.otherIdentity += 1;
+      answers.identityTexts.push(`${question} → ${reply.text}`);
+    }
+    onProgress?.((done += 1), total);
   }
 
   const messages = { total: 0, correct: 0, read: 0, expected: 0, wrongAccepted: 0, millis: [] as number[], misses: {} as Record<string, number> };
-  for (const c of EVAL_MESSAGES) {
+  for (const c of cases) {
     const start = now();
     let proposal = null;
     try {

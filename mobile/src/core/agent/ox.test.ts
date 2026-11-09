@@ -4,9 +4,11 @@ import { AgentConversation, type ConversationStore } from './conversation';
 import { validateDraft, type AgentMessage, type AgentMessageDraft } from './message';
 import {
   addsReason,
+  BRIEFING_INSTRUCTIONS,
   BRIEFING_REQUEST,
   claimsUnlearnedRoutine,
   composeBriefing,
+  fitsHomeCard,
   factsFor,
   instructionsFor,
   OX_INSTRUCTIONS,
@@ -123,6 +125,12 @@ describe("OX's main prompt and facts", () => {
 describe('validateAnswer', () => {
   const facts = factsFor([coffee], NOW, false);
   const check = (text: string, question = 'How is Coffee Lab?') => validateAnswer(text, question, facts, [coffee], [coffee, bakery], false);
+
+  it('refuses an answer with reasoning or chat markup in it', () => {
+    expect(check('I should check the gap first.</think>You usually go to Coffee Lab every 7 days.')).toBeNull();
+    expect(check('<think></think>You usually go to Coffee Lab every 7 days.')).toBeNull();
+    expect(check('You usually go to Coffee Lab every 7 days.<|im_end|>')).toBeNull();
+  });
 
   it('accepts a grounded answer and ties it to the purchases it was given', () => {
     expect(check('  You usually go to Coffee Lab every 7 days, but your last visit was 35 days ago. ')).toEqual({
@@ -279,6 +287,22 @@ describe("OX's briefing", () => {
     expect(calls[0]!.question).toBe(BRIEFING_REQUEST);
     expect(calls[0]!.instructions).toContain('Coffee Lab');
     expect(calls[0]!.instructions).toContain('Alpha Bakery');
+  });
+
+  it('gives the Home card its own short brief, and keeps only a short headline', async () => {
+    const { m, calls } = model('Coffee Lab has gone quiet; you usually buy there every week.');
+    await composeBriefing(m, [coffee, bakery], NOW, false);
+    expect(calls[0]!.instructions).toContain(BRIEFING_INSTRUCTIONS);
+    expect(calls[0]!.instructions.indexOf(BRIEFING_INSTRUCTIONS)).toBeLessThan(calls[0]!.instructions.indexOf('FACTS:'));
+    const listing = 'I see 2 places. Coffee Lab was last bought 35 days ago and Alpha Bakery was last bought 1 day ago, and I am still learning about both of them.';
+    expect(await composeBriefing(model(listing).m, [coffee, bakery], NOW, false)).toBeNull();
+  });
+
+  it('measures a headline by sentences, words and places named', () => {
+    expect(fitsHomeCard('Coffee Lab has gone quiet; you usually buy there every week.', [coffee, bakery])).toBe(true);
+    expect(fitsHomeCard('One. Two. Three.', [coffee])).toBe(false);
+    expect(fitsHomeCard(Array(31).fill('word').join(' '), [coffee])).toBe(false);
+    expect(fitsHomeCard('Coffee Lab, Alpha Bakery and Coffee Lab Annex.', [coffee, bakery, entry('annex', 'Coffee Lab Annex')])).toBe(false);
   });
 
   it('returns null without places, without the model, or when the answer invents', async () => {

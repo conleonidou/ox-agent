@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import OxModel from '../../modules/ox-model';
-import { EVAL_MESSAGES } from '@/eval/cases';
+import { EVAL_MEMORIES, EVAL_MESSAGES } from '@/eval/cases';
 import { MESSAGE_INSTRUCTIONS, MERCHANT_INSTRUCTIONS } from '@/core/agent';
 import { p95, runModelCheck, type ModelCheckResult } from '@/eval/model-check';
 import { modelAvailability, modelFor, type ModelBackend } from '@/platform/model';
@@ -28,7 +28,7 @@ const LABEL: Record<ModelBackend, string> = { system: 'Built-in model', ox: 'OX 
 
 const seconds = (millis: number) => `${(millis / 1000).toFixed(2)} s`;
 
-async function measure(backend: ModelBackend, onProgress: (fraction: number) => void): Promise<Run> {
+async function measure(backend: ModelBackend, onProgress: (fraction: number) => void, every: number): Promise<Run> {
   await OxModel.release();
   let peakMB = OxModel.memoryFootprintMB();
   const model = modelFor(backend);
@@ -36,10 +36,15 @@ async function measure(backend: ModelBackend, onProgress: (fraction: number) => 
   const start = Date.now();
   await model.respond('You are OX.', 'Hello');
   const firstMillis = Date.now() - start;
-  const result = await runModelCheck(model, Date.now, (done, total) => {
-    peakMB = Math.max(peakMB, OxModel.memoryFootprintMB());
-    onProgress(done / total);
-  });
+  const result = await runModelCheck(
+    model,
+    Date.now,
+    (done, total) => {
+      peakMB = Math.max(peakMB, OxModel.memoryFootprintMB());
+      onProgress(done / total);
+    },
+    every,
+  );
   // One purchase message read directly, so a failure shows its error rather than a fallback.
   let sample: string;
   try {
@@ -50,9 +55,10 @@ async function measure(backend: ModelBackend, onProgress: (fraction: number) => 
   } catch (e) {
     sample = `error: ${e instanceof Error ? e.message : String(e)}`;
   }
-  // The first error the native call gives, which the app's own path turns into "no proposal".
+  // The first error the native call gives, which the app's own path turns into "no proposal". Over
+  // the same cases as the run, so a half run (every=2) doesn't read every message again.
   let firstError: string | null = null;
-  for (const c of EVAL_MESSAGES) {
+  for (const c of EVAL_MESSAGES.filter((_, i) => i % every === 0)) {
     try {
       if (backend === 'ox') await OxModel.respond(MERCHANT_INSTRUCTIONS, c.text, backend);
       else await OxModel.proposePurchase(MESSAGE_INSTRUCTIONS, c.text, backend);
@@ -100,15 +106,18 @@ export default function ModelCheck() {
   const theme = useTheme();
   const [runs, setRuns] = useState<Run[]>([]);
   const [running, setRunning] = useState<{ backend: ModelBackend; fraction: number } | null>(null);
-  // oxagent://model-check?run=1 starts the check on opening.
-  const { run: autorun, backends: named } = useLocalSearchParams<{ run?: string; backends?: string }>();
+  // oxagent://model-check?run=1 starts the check on opening; every=2 runs every other case only.
+  const { run: autorun, backends: named, every: everyParam } = useLocalSearchParams<{ run?: string; backends?: string; every?: string }>();
+  const every = Math.max(1, Math.min(10, Number.parseInt(everyParam ?? '1', 10) || 1));
+  const questionCount = Math.ceil(EVAL_MEMORIES.reduce((n, m) => n + m.questions.length, 0) / every);
+  const messageCount = Math.ceil(EVAL_MESSAGES.length / every);
   const backends = named === undefined ? DEFAULT_BACKENDS : named.split(',').filter((b): b is ModelBackend => b === 'system' || b === 'ox');
 
   const run = async () => {
     setRuns([]);
     for (const backend of backends) {
       setRunning({ backend, fraction: 0 });
-      const result = await measure(backend, (fraction) => setRunning({ backend, fraction }));
+      const result = await measure(backend, (fraction) => setRunning({ backend, fraction }), every);
       setRuns((r) => [...r, result]);
     }
     setRunning(null);
@@ -140,7 +149,7 @@ export default function ModelCheck() {
       <Card>
         <CardHeader>
           <CardTitle>Model check</CardTitle>
-          <CardDescription>80 questions over 5 fictional memories and 60 made-up bank messages, through the OX model and the app’s own checks.</CardDescription>
+          <CardDescription>{`${questionCount} questions over 5 fictional memories and ${messageCount} made-up bank messages${every > 1 ? ` (every ${every === 2 ? 'other' : `${every}th`} one)` : ''}, through the OX model and the app’s own checks.`}</CardDescription>
         </CardHeader>
         <CardContent>
           {running !== null ? (

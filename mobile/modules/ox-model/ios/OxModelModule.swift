@@ -3,7 +3,7 @@ import Foundation
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
-import MLXFoundationModels
+import MLX
 import MLXHuggingFace
 import MLXLLM
 import MLXLMCommon
@@ -14,7 +14,7 @@ import UIKit
  OX's on-device language model. It has two backends behind the same calls:
  - `system`: the language model built into iOS (iOS 26 and later, on supported iPhones);
  - `ox`: the OX model, bundled with the app and run with MLX (iOS 27 and later). It is built on
-   LFM2.5-1.2B-Instruct (Liquid AI, LFM Open License v1.0); see docs/ox-model-design.md.
+   LFM3-1.7B (Liquid AI, LFM Open License v1.0); see docs/ox-model-design.md.
  `OXModelBackend` in Info.plist chooses the default; the Model check screen can ask either.
  Both receive exactly the instructions the app's TypeScript core sends, and the core validates every
  output before it counts, so the model only proposes. Each call is a fresh session with greedy
@@ -49,7 +49,7 @@ public class OxModelModule: Module {
     /// Releases the OX model from memory, so the next call measures a cold load.
     AsyncFunction("release") { () async in
       if #available(iOS 27.0, *), Self.availability(.ox) == "available" {
-        await MLXLanguageModel.evictAll()
+        await OxModelRuntime.shared.release()
       }
     }
 
@@ -78,9 +78,9 @@ public class OxModelModule: Module {
         }
         #endif
       case .ox:
-        if #available(iOS 27.0, *), Self.availability(.ox) == "available" {
-          return try await OxModelRuntime.shared.proposePurchase(instructions: instructions, message: message)
-        }
+        // The OX model names only the merchant, through `respond`; fixed rules read the money
+        // (owner decision M9, as amended on 3 November 2026).
+        break
       }
       throw Self.unavailable
     }
@@ -171,6 +171,12 @@ enum OxLanguageModel {
  The OX model (docs/ox-model-design.md, sections 3 and 7). Loaded from the app bundle on first use,
  kept while the app is in the foreground, and released on a memory warning or when the app goes to
  the background. One request at a time, at most 15 seconds each.
+
+ It runs through MLX's own `ChatSession`, not the FoundationModels adapter (the fallback named in
+ decision M5): the adapter builds its sampling from Apple's options alone, so LFM3's own settings in
+ its generation_config.json (temperature 0.1, top-k 50, repetition penalty 1.1, Liquid AI's
+ recommendation for chat) never reached the model. `ChatSession` starts from them. A fixed seed
+ keeps the same facts giving the same answer, and thinking is turned off in the chat template.
  */
 @available(iOS 27.0, *)
 actor OxModelRuntime {
@@ -186,48 +192,60 @@ actor OxModelRuntime {
   }()
 
   private static let answerTokens = 160
-  private static let purchaseTokens = 128
   private static let timeLimit: Duration = .seconds(15)
+  private static let seed: UInt64 = 7
 
-  private let model: MLXLanguageModel?
+  private var container: ModelContainer?
 
   private init() {
-    guard let folder = Self.weightsFolder else {
-      model = nil
-      return
-    }
-    // Loads only from the bundled folder, with Hugging Face's tokenizer reading the bundled
-    // tokenizer.json (owner decision M4); nothing is downloaded. Without `.reasoning`, the adapter
-    // renders the chat template with thinking off.
-    model = MLXLanguageModel(
-      configuration: ModelConfiguration(directory: folder),
-      capabilities: [.guidedGeneration],
-      weightsLocation: { _ in folder },
-      load: { _, _ in try await loadModelContainer(from: folder, using: #huggingFaceTokenizerLoader()) }
-    )
     for name in [UIApplication.didReceiveMemoryWarningNotification, UIApplication.didEnterBackgroundNotification] {
       NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
-        Task { await MLXLanguageModel.evictAll() }
+        Task { await OxModelRuntime.shared.release() }
       }
     }
+  }
+
+  /// Drops the model from memory; the next request loads it again.
+  func release() {
+    container = nil
+    MLX.Memory.clearCache()
   }
 
   /// The request before this one; each waits for it, so calls run one at a time.
   private var last: Task<Void, Never> = Task {}
 
   func respond(instructions: String, prompt: String) async throws -> String {
-    let session = try session(instructions)
-    let options = GenerationOptions(sampling: .greedy, maximumResponseTokens: Self.answerTokens)
-    return try await serialized { try await session.respond(to: prompt, options: options).content }
+    let container = try await loaded()
+    var parameters = container.defaultGenerateParameters
+    parameters.maxTokens = Self.answerTokens
+    parameters.seed = Self.seed
+    let text = try await serialized {
+      let session = ChatSession(
+        container, instructions: instructions, generateParameters: parameters,
+        additionalContext: ["enable_thinking": false])
+      return try await session.respond(to: prompt)
+    }
+    return Self.finalAnswer(text)
   }
 
-  func proposePurchase(instructions: String, message: String) async throws -> [String: Any] {
-    let session = try session(instructions)
-    let options = GenerationOptions(sampling: .greedy, maximumResponseTokens: Self.purchaseTokens)
-    let proposal = try await serialized {
-      try await session.respond(to: message, generating: PurchaseProposal.self, options: options).content
-    }
-    return proposal.dictionary
+  /**
+   The answer without any reasoning before it. LFM3 can still think when its template is told not
+   to, writing its reasoning, then `</think>`, then the answer; only the part after the last
+   `</think>` is the answer. The app's validation also refuses any markup left over.
+   */
+  static func finalAnswer(_ text: String) -> String {
+    guard let end = text.range(of: "</think>", options: .backwards) else { return text }
+    return String(text[end.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  /// Loads only from the bundled folder, with Hugging Face's tokenizer reading the bundled
+  /// tokenizer.json (owner decision M4); nothing is downloaded.
+  private func loaded() async throws -> ModelContainer {
+    if let container { return container }
+    guard let folder = Self.weightsFolder else { throw OxModelModule.unavailable }
+    let loaded = try await loadModelContainer(from: folder, using: #huggingFaceTokenizerLoader())
+    container = loaded
+    return loaded
   }
 
   private func serialized<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
@@ -238,11 +256,6 @@ actor OxModelRuntime {
     }
     last = Task { _ = try? await task.value }
     return try await task.value
-  }
-
-  private func session(_ instructions: String) throws -> LanguageModelSession {
-    guard let model else { throw OxModelModule.unavailable }
-    return LanguageModelSession(model: model, instructions: instructions)
   }
 
   /// Runs `work`, failing after the time limit.

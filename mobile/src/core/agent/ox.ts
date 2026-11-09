@@ -41,6 +41,9 @@ export const OX_INSTRUCTIONS = [
 export const MAX_FACT_PLACES = 15;
 /** OX's answers are short; anything longer is not what the instructions asked for. */
 export const MAX_OX_ANSWER = 600;
+/** The Home card's headline: a glance, not a report. */
+export const MAX_BRIEFING_WORDS = 30;
+export const MAX_BRIEFING_PLACES = 2;
 
 const DAY_MS = 86_400_000;
 const daysAgo = (millis: number, now: number) => Math.max(0, Math.trunc((now - millis) / DAY_MS));
@@ -140,9 +143,11 @@ export function factsFor(places: readonly IntelligenceEntry[], now: number, samp
 }
 
 /** The full instructions for one question. */
-export const instructionsFor = (facts: string) => `${OX_INSTRUCTIONS}\n\nFACTS:\n${facts}`;
+export const instructionsFor = (facts: string, task?: string) => `${OX_INSTRUCTIONS}${task === undefined ? '' : `\n\n${task}`}\n\nFACTS:\n${facts}`;
 
 const NUMBER = /\d+(?:[.,]\d+)?/g;
+/** A model's reasoning or chat markup leaking into its answer (LFM3 can think even when told not to). */
+const MARKUP = /<\/?think>|<\|[a-z_]+\|>|<\/?(?:tool_call|channel)>/i;
 const CONTACT = /https?:\/\/|www\.|\S+@\S+\.\S+/i;
 
 /**
@@ -254,7 +259,7 @@ export function validateAnswer(
 ): AgentMessageDraft | null {
   if (raw === null) return null;
   const text = raw.trim().replace(/\s+/g, ' ');
-  if (text.length === 0 || text.length > MAX_OX_ANSWER || CONTACT.test(text)) return null;
+  if (text.length === 0 || text.length > MAX_OX_ANSWER || CONTACT.test(text) || MARKUP.test(text)) return null;
   const allowedNumbers = new Set([...(facts.match(NUMBER) ?? []), ...(question.match(NUMBER) ?? [])]);
   if ((text.match(NUMBER) ?? []).some((n) => !allowedNumbers.has(n))) return null;
   const { named } = names(text, known);
@@ -269,7 +274,19 @@ export function validateAnswer(
 }
 
 /** What OX is asked for the Home briefing. */
-export const BRIEFING_REQUEST = 'In one or two short sentences, how do my places and routines look right now?';
+export const BRIEFING_REQUEST = 'In one short sentence, what matters most about my places right now?';
+
+/**
+ * Extra rules for the Home card only (owner, 9 November 2026: "separate instructions for the Home card
+ * to keep it readable"). Both models get them; the card's length and places are also checked by
+ * fixed rules in `composeBriefing`, so a long or listing answer falls back to OX's own short line.
+ */
+export const BRIEFING_INSTRUCTIONS = [
+  'This answer is the headline on the home screen, read at a glance.',
+  `- One short sentence, two at most, under ${MAX_BRIEFING_WORDS} words in all.`,
+  `- Name at most ${MAX_BRIEFING_PLACES} places: the one that matters most, such as a routine that changed or the place bought from most recently.`,
+  "- Don't list places, dates or counts. The screen already shows how many places and purchases there are.",
+].join('\n');
 
 /**
  * OX's briefing over the whole memory, in its own words: asked like any question, from the same
@@ -289,11 +306,19 @@ export async function composeBriefing(
   const facts = factsFor(given, now, sample, keyPlaces);
   let reply: string | null = null;
   try {
-    reply = await model.respond(instructionsFor(facts), BRIEFING_REQUEST);
+    reply = await model.respond(instructionsFor(facts, BRIEFING_INSTRUCTIONS), BRIEFING_REQUEST);
   } catch {
     reply = null;
   }
-  return validateAnswer(reply, BRIEFING_REQUEST, facts, given, entries, sample)?.text ?? null;
+  const text = validateAnswer(reply, BRIEFING_REQUEST, facts, given, entries, sample)?.text ?? null;
+  return text !== null && fitsHomeCard(text, entries) ? text : null;
+}
+
+/** At most two sentences, 30 words and 2 places; otherwise the card shows OX's own short line. */
+export function fitsHomeCard(text: string, known: readonly IntelligenceEntry[]): boolean {
+  const sentences = text.split(/(?<=[.!?])\s+/).filter((t) => t.trim().length > 0).length;
+  const words = text.split(/\s+/).filter((w) => w.length > 0).length;
+  return sentences <= 2 && words <= MAX_BRIEFING_WORDS && names(text, known).named.length <= MAX_BRIEFING_PLACES;
 }
 
 /** What OX is told when it reads a bank text message; the output schema lives with the model. */
