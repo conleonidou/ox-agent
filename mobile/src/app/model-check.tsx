@@ -28,7 +28,7 @@ const LABEL: Record<ModelBackend, string> = { system: 'Built-in model', ox: 'OX 
 
 const seconds = (millis: number) => `${(millis / 1000).toFixed(2)} s`;
 
-async function measure(backend: ModelBackend, onProgress: (fraction: number) => void): Promise<Run> {
+async function measure(backend: ModelBackend, onProgress: (fraction: number) => void, every: number): Promise<Run> {
   await OxModel.release();
   let peakMB = OxModel.memoryFootprintMB();
   const model = modelFor(backend);
@@ -36,10 +36,15 @@ async function measure(backend: ModelBackend, onProgress: (fraction: number) => 
   const start = Date.now();
   await model.respond('You are OX.', 'Hello');
   const firstMillis = Date.now() - start;
-  const result = await runModelCheck(model, Date.now, (done, total) => {
-    peakMB = Math.max(peakMB, OxModel.memoryFootprintMB());
-    onProgress(done / total);
-  });
+  const result = await runModelCheck(
+    model,
+    Date.now,
+    (done, total) => {
+      peakMB = Math.max(peakMB, OxModel.memoryFootprintMB());
+      onProgress(done / total);
+    },
+    every,
+  );
   // One purchase message read directly, so a failure shows its error rather than a fallback.
   let sample: string;
   try {
@@ -100,15 +105,16 @@ export default function ModelCheck() {
   const theme = useTheme();
   const [runs, setRuns] = useState<Run[]>([]);
   const [running, setRunning] = useState<{ backend: ModelBackend; fraction: number } | null>(null);
-  // oxagent://model-check?run=1 starts the check on opening.
-  const { run: autorun, backends: named } = useLocalSearchParams<{ run?: string; backends?: string }>();
+  // oxagent://model-check?run=1 starts the check on opening; every=2 runs every other case only.
+  const { run: autorun, backends: named, every: everyParam } = useLocalSearchParams<{ run?: string; backends?: string; every?: string }>();
+  const every = Math.max(1, Math.min(10, Number.parseInt(everyParam ?? '1', 10) || 1));
   const backends = named === undefined ? DEFAULT_BACKENDS : named.split(',').filter((b): b is ModelBackend => b === 'system' || b === 'ox');
 
   const run = async () => {
     setRuns([]);
     for (const backend of backends) {
       setRunning({ backend, fraction: 0 });
-      const result = await measure(backend, (fraction) => setRunning({ backend, fraction }));
+      const result = await measure(backend, (fraction) => setRunning({ backend, fraction }), every);
       setRuns((r) => [...r, result]);
     }
     setRunning(null);

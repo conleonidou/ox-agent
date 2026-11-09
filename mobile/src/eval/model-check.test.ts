@@ -40,6 +40,13 @@ describe('OX model evaluation set', () => {
     expect(result.messages).toMatchObject({ total: 60, correct: 60, read: 30, expected: 30, wrongAccepted: 0 });
   });
 
+  it('runs every other question and message when asked for half', async () => {
+    const perfect: OxModel = { respond: async () => "I'm OX, and I can tell you about your places.", proposePurchase: async (_, m) => oracleProposal(m) };
+    const result = await runModelCheck(perfect, clock(), undefined, 2);
+    expect(result.answers).toMatchObject({ total: 40, passed: 40 });
+    expect(result.messages.total).toBe(30);
+  });
+
   it('scores no model as standard answers and no purchase read, with nothing wrong accepted', async () => {
     const off: OxModel = { respond: async () => null, proposePurchase: async () => null };
     const result = await runModelCheck(off, clock());
