@@ -248,3 +248,26 @@ The half set, on the iPhone 16 Pro: 21 of the 42 place packs, each read twice. F
 **Fix.** With the pack at hand, a `because` entry that quotes a line of the pack, part of a line, or a line with its key in front now reads as that line's key. An entry that matches no line still fails the proposal, so a proposal can still rest only on evidence OX holds. The instruction now asks for the word before the colon, not the evidence itself. The Model check also shows the first three replies per mode that gave no valid proposal, so the next run says why any remain.
 
 **Not decided yet.** Whether thinking stays on, and the 5% gate (`SHOW_UNASKED_HIGH` stays false), wait for the rerun with this fix. Thinking first cost about 60 s and 2,000 tokens per place. At five places a day in the background, that's about five minutes of model time a day.
+
+## Place understanding, rerun with the fix (LFM3-1.7B, 9 November 2026)
+
+The same half set and phone, with quoted evidence read as its key (commit b3fcda1). Answers and messages were unchanged: 35 of 40 answers, 13 of 15 purchases, 2 wrong purchases accepted, answers 4.68 s at the 95th percentile, peak memory 1,225 MB.
+
+| Places | Thinking off | Thinking first |
+| --- | --- | --- |
+| Right | 8 of 21 | 11 of 21 |
+| Passing validation | 15 of 21 | 20 of 21 |
+| Proposed as unsure | 0 | 13 |
+| High, of which wrong | 1, 0 | 4, 0 |
+| Name on the sign proposed | 0 of 1 | 0 of 1 |
+| Time per place, median / 95th pct. | 2.72 s / 5.59 s | 67.6 s / 168.6 s |
+| Tokens, median / most | 25 / 160 (1 hit the ceiling) | 2,140 / 5,635 (none hit the ceiling) |
+| Peak memory | 1,172 MB | 1,225 MB |
+
+**What changed.** Validation went from 3 and 5 of 21 to 15 and 20 of 21, so the scores now measure the model, not the format.
+
+**Thinking off guesses.** It never said unsure and proposed a kind for all 15 valid replies, about 9 of them wrong, at medium or low. Its three failures added fields the shape doesn't allow (`"amounts"`, `"times"`) or broke the JSON, and two of them read the card name alone as a cafe or cinema.
+
+**Thinking first is careful.** It said unsure for 13 of 21, was right on all 3 unsure-expected packs, and its 4 high proposals were all right. Its misses are places it called unsure where a kind was expected (bakery, restaurant, electronics, parking, services, beauty, education), which guardrail 7 prefers to a wrong guess. Its one failure was broken JSON (`"knownAs":"":""`).
+
+**Decisions.** Thinking first stays on: it is more right and almost never wrong, and at five places a day in the background its cost (about 70 s each) doesn't reach the person. `SHOW_UNASKED_HIGH` stays false: 0 wrong of 4 high passes the gate's wording, but 4 is too few to show a rate under 5%. The full set is the next measure. The parser stays strict about extra fields, since the shipped mode produced none.
