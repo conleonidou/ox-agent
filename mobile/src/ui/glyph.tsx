@@ -47,7 +47,7 @@ export function GlyphRing({ label, size = 88, symbol }: { label: string; size?: 
       style={[styles.ring, { width: size, height: size, borderColor: theme.border }]}>
       <View style={[styles.inner, { width: inner, height: inner, backgroundColor: theme.muted }]}>
         {symbol !== undefined ? (
-          <SymbolView name={symbol} size={inner * 0.46} weight="medium" type="monochrome" tintColor={theme.foreground} fallback={letter} />
+          <SymbolView name={symbol} size={inner * 0.46} weight="semibold" type="monochrome" tintColor={theme.foreground} fallback={letter} />
         ) : (
           letter
         )}

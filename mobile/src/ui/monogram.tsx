@@ -33,7 +33,7 @@ export function Monogram({ label, size = 40, filled = false, symbol }: { label: 
         { width: size, height: size, backgroundColor: filled ? theme.primary : theme.muted },
       ]}>
       {symbol !== undefined ? (
-        <SymbolView name={symbol} size={size * 0.48} weight="medium" type="monochrome" tintColor={filled ? theme.primaryForeground : theme.foreground} fallback={letter} />
+        <SymbolView name={symbol} size={size * 0.5} weight="semibold" type="monochrome" tintColor={filled ? theme.primaryForeground : theme.foreground} fallback={letter} />
       ) : (
         letter
       )}

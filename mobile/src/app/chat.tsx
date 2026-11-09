@@ -213,7 +213,8 @@ function Conversation() {
   // Follow new messages, including the answer to the question just sent.
   useEffect(() => {
     void list.current?.scrollToEnd({ animated: true });
-  }, [messages.length, thinking, openQuestions.length]);
+    // …and when the keyboard comes or goes, so the replies above the field stay in view.
+  }, [messages.length, thinking, openQuestions.length, lift]);
 
   const setNaming = (on: boolean) => {
     if (nameQuestion === null || on === naming) return;
@@ -258,6 +259,8 @@ function Conversation() {
         <FlashList
           ref={list}
           contentInsetAdjustmentBehavior="automatic"
+          // A reply tapped while the keyboard is up counts on the first tap.
+          keyboardShouldPersistTaps="handled"
           data={rows(lastAsked(messages, openQuestions))}
           keyExtractor={(row) => row.id}
           getItemType={(row) => row.kind}
