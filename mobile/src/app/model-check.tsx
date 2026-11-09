@@ -55,9 +55,10 @@ async function measure(backend: ModelBackend, onProgress: (fraction: number) => 
   } catch (e) {
     sample = `error: ${e instanceof Error ? e.message : String(e)}`;
   }
-  // The first error the native call gives, which the app's own path turns into "no proposal".
+  // The first error the native call gives, which the app's own path turns into "no proposal". Over
+  // the same cases as the run, so a half run (every=2) doesn't read every message again.
   let firstError: string | null = null;
-  for (const c of EVAL_MESSAGES) {
+  for (const c of EVAL_MESSAGES.filter((_, i) => i % every === 0)) {
     try {
       if (backend === 'ox') await OxModel.respond(MERCHANT_INSTRUCTIONS, c.text, backend);
       else await OxModel.proposePurchase(MESSAGE_INSTRUCTIONS, c.text, backend);
