@@ -223,7 +223,13 @@ actor OxModelRuntime {
 
   func respond(instructions: String, prompt: String) async throws -> String {
     let session = try session(instructions)
-    let options = GenerationOptions(sampling: .greedy, maximumResponseTokens: Self.answerTokens)
+    // Thinking builds sample as Liquid AI recommends for LFM3's reasoning (temperature 1.0, top-p
+    // 0.95), with a fixed seed so a run can be repeated; shipped builds stay greedy.
+    let options =
+      Self.thinking
+      ? GenerationOptions(
+        sampling: .random(probabilityThreshold: 0.95, seed: 7), temperature: 1.0, maximumResponseTokens: Self.answerTokens)
+      : GenerationOptions(sampling: .greedy, maximumResponseTokens: Self.answerTokens)
     let text = try await serialized { try await session.respond(to: prompt, options: options).content }
     return Self.finalAnswer(text)
   }
