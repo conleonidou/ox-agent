@@ -1,0 +1,275 @@
+import { nodeSqlite } from '../../test/node-sqlite';
+import { matchLead } from '../core/leads';
+import { needsProposal, type PlaceEvidence, type PlaceProposal } from '../core/places';
+import { fixedClock } from '../core/time';
+import { KeyPlaceChat, LandmarkStore } from './landmarks';
+import { partnersFor } from './partners';
+import { PlaceChat, PlaceProposalRunner, PlaceUnderstandingStore, readPlaces } from './place-understanding';
+import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from './repositories';
+import { loadCoffeeLabSample, SAMPLE_EVALUATED_AT, SAMPLE_ID, SAMPLE_PROPOSAL, sampleKeyPlaces } from './sample';
+import { openLifeGraph } from './schema';
+
+const COFFEE = 'merchant-01';
+const txn = (i: number) => `sample:${SAMPLE_ID}:txn-00${i}`;
+
+/** The fictional sample: Coffee Lab, its key place, and its fixed proposal (a café, "Coffee Lab Ledra"). */
+function setup(clockAt = SAMPLE_EVALUATED_AT) {
+  const sql = openLifeGraph(nodeSqlite());
+  loadCoffeeLabSample(sql);
+  let at = clockAt;
+  const clock = { now: () => at };
+  let n = 0;
+  const store = new PlaceUnderstandingStore(sql, clock);
+  const messages = new AgentConversationRepository(sql, clock, () => `m${n++}`);
+  const chat = new PlaceChat(store, messages);
+  const landmarks = new LandmarkStore(sql, clock);
+  const keyChat = new KeyPlaceChat(landmarks, messages);
+  const entries = () => new IntelligenceRepository(sql).snapshot();
+  const now = () => readPlaces(store, { entries: entries(), paidVisits: new Map(), landmarks: new Map() });
+  /** Both chats as state syncs them, with no key place question in the way unless asked for. */
+  const sync = (keyPlaces = false) => {
+    const result = sampleKeyPlaces(landmarks, entries());
+    const places = now();
+    if (keyPlaces) keyChat.sync(result, chat.open(places) === null);
+    const keyOpen = keyPlaces ? keyChat.open(result) : [];
+    return { keyOpen, place: chat.sync(places, keyOpen.length > 0) };
+  };
+  const thread = () => messages.messages().map((m) => `${m.role} ${m.kind}: ${m.text}`);
+  const observations = new ObservationRepository(sql, clock);
+  const deletePurchase = (i: number) => {
+    observations.delete(txn(i));
+    new HabitRecomputation(sql, clock).recomputePending();
+  };
+  const tick = () => (at += 60_000);
+  return { sql, store, messages, chat, now, sync, thread, deletePurchase, tick, entries, landmarks, keyChat };
+}
+
+describe('the place question in the chat', () => {
+  it('asks once, with fixed text, from the stored proposal', () => {
+    const { sync, thread, messages, now } = setup();
+    const { place } = sync();
+    sync();
+    expect(thread()).toEqual(['AGENT QUESTION: I think Coffee Lab is a café. Is it?']);
+    const [question] = messages.messages();
+    expect(question!.merchantId).toBe(COFFEE);
+    expect(question!.topic).toBe(`place-question:kind:${now().records.proposals[0]!.observationId}`);
+    expect(place).toEqual({
+      about: 'place',
+      merchantId: COFFEE,
+      messageId: question!.id,
+      step: 'kind',
+      cardName: 'Coffee Lab',
+      asked: 'cafe',
+      kinds: ['fuel', 'supermarket', 'pharmacy'],
+      knownAs: 'Coffee Lab Ledra',
+    });
+    // Nothing is shown unasked while the gate is closed.
+    expect(now().understandingOf[COFFEE]).toMatchObject({ kind: null, probably: false, knownAs: null, proposal: SAMPLE_PROPOSAL });
+  });
+
+  it('Yes records a fact, acknowledges it, and asks the name on the sign', () => {
+    const { sync, chat, now, thread } = setup();
+    sync();
+    expect(chat.answerKind(now(), COFFEE, 'YES')).toBe(true);
+    const { place } = sync();
+    expect(thread()).toEqual([
+      'AGENT QUESTION: I think Coffee Lab is a café. Is it?',
+      'USER ANSWER: Yes',
+      'AGENT ANSWER: Thanks. I’ll remember Coffee Lab as a café.',
+      'AGENT QUESTION: What’s it called on the sign?',
+    ]);
+    expect(place).toMatchObject({ step: 'name', asked: 'cafe', knownAs: 'Coffee Lab Ledra', cardName: 'Coffee Lab' });
+    expect(now().understandingOf[COFFEE]).toMatchObject({ kind: 'cafe', probably: false, knownAs: null });
+
+    expect(chat.answerName(now(), COFFEE, 'Coffee Lab Ledra')).toBe(true);
+    expect(sync().place).toBeNull();
+    expect(thread().slice(4)).toEqual(['USER ANSWER: It’s called Coffee Lab Ledra', 'AGENT ANSWER: Thanks. I’ll call it Coffee Lab Ledra.']);
+    expect(now().understandingOf[COFFEE]).toMatchObject({ kind: 'cafe', knownAs: 'Coffee Lab Ledra' });
+  });
+
+  it('writes the person’s words for each reply', () => {
+    for (const [kind, name, words] of [
+      ['bakery', 'Skip', ['No, it’s a bakery', 'Thanks. I’ll remember Coffee Lab as a bakery.', 'Skip', 'All right. I’ll keep the name on your card.']],
+      ['other', 'card', ['No, it’s something else', 'Thanks. I’ll remember Coffee Lab isn’t any of those.', 'It’s called Coffee Lab', 'All right. I’ll keep calling it Coffee Lab.']],
+    ] as const) {
+      const { sync, chat, now, thread } = setup();
+      sync();
+      chat.answerKind(now(), COFFEE, kind);
+      sync();
+      chat.answerName(now(), COFFEE, name === 'Skip' ? null : ' coffee lab ');
+      expect(sync().place).toBeNull();
+      expect(thread().filter((_, i) => i !== 0 && i !== 3).map((t) => t.replace(/^\w+ \w+: /, ''))).toEqual(words);
+      // Neither Skip nor the card name stores a name.
+      expect(now().understandingOf[COFFEE]).toMatchObject({ kind, knownAs: null });
+    }
+  });
+
+  it('Not sure asks again only after newer evidence', () => {
+    const { sync, chat, now, thread, store, deletePurchase } = setup();
+    sync();
+    chat.answerKind(now(), COFFEE, 'NOT_SURE');
+    expect(sync().place).toBeNull();
+    expect(thread().slice(1)).toEqual(['USER ANSWER: Not sure', 'AGENT ANSWER: All right. I’ll ask again once I know more about it.']);
+    expect(now().due).toEqual([]);
+    expect(store.records().hidden).toHaveLength(1);
+    // Losing a purchase is no newer evidence: still not asked, and the model isn't asked either.
+    deletePurchase(5);
+    expect(sync().place).toBeNull();
+    expect(needsProposal(now().bases[0]!, now().records)).toBe(false);
+  });
+
+  it('ignores an invalid name, and Yes without an open question', () => {
+    const { sync, chat, now, thread } = setup();
+    expect(chat.answerKind(now(), COFFEE, 'YES')).toBe(false);
+    sync();
+    chat.answerKind(now(), COFFEE, 'YES');
+    sync();
+    expect(chat.answerName(now(), COFFEE, 'Shell <b>')).toBe(false);
+    expect(thread()).toHaveLength(4);
+  });
+
+  it('asks no place question while a key place question is open, and none of those while it is', () => {
+    const { sync, chat, now, thread, keyChat, landmarks, entries } = setup();
+    const first = sync(true);
+    expect(first.keyOpen).toHaveLength(1);
+    expect(first.place).toBeNull();
+    expect(thread()).toEqual(['AGENT QUESTION: You often buy near Ledra Hill University. Do you spend time there?']);
+    keyChat.answer(sampleKeyPlaces(landmarks, entries()).keyPlaces[0]!, 'YES');
+    const second = sync(true);
+    expect(second.keyOpen).toEqual([]);
+    expect(second.place).toMatchObject({ about: 'place', step: 'kind' });
+    expect(chat.open(now())).not.toBeNull();
+  });
+});
+
+describe('deletion and new evidence (guardrail 8)', () => {
+  it('deleting a purchase removes the proposal’s question and the proposal', () => {
+    const { sync, now, thread, deletePurchase, store } = setup();
+    sync();
+    deletePurchase(3);
+    expect(now().understandingOf[COFFEE]).toBeUndefined();
+    expect(sync().place).toBeNull();
+    expect(thread()).toEqual([]);
+    expect(store.prune(now().bases)).toBe(1);
+    expect(store.records().proposals).toEqual([]);
+  });
+
+  it('keeps an answered question as history, and the answer, when evidence changes', () => {
+    const { sync, chat, now, thread, deletePurchase } = setup();
+    sync();
+    chat.answerKind(now(), COFFEE, 'YES');
+    deletePurchase(8);
+    sync();
+    // The question rested on the deleted purchase, so it goes; the answer and its acknowledgement stay.
+    expect(thread()).toEqual(['USER ANSWER: Yes', 'AGENT ANSWER: Thanks. I’ll remember Coffee Lab as a café.']);
+    expect(now().understandingOf[COFFEE]).toMatchObject({ kind: 'cafe', proposal: null });
+  });
+
+  it('Forget this deletes what the person said and what OX proposed, with their messages', () => {
+    const { sync, chat, now, thread, store } = setup();
+    sync();
+    chat.answerKind(now(), COFFEE, 'YES');
+    sync();
+    chat.answerName(now(), COFFEE, 'Coffee Lab Ledra');
+    store.forget(now().bases[0]!);
+    expect(sync().place).toBeNull();
+    expect(thread()).toEqual([]);
+    expect(now().understandingOf[COFFEE]).toBeUndefined();
+    expect(store.records()).toMatchObject({ proposals: [], descriptions: [] });
+  });
+
+  it('Use the card name deletes only the name, and its exchange', () => {
+    const { sync, chat, now, thread, store } = setup();
+    sync();
+    chat.answerKind(now(), COFFEE, 'YES');
+    sync();
+    chat.answerName(now(), COFFEE, 'Coffee Lab Ledra');
+    store.useCardName(now().bases[0]!);
+    expect(sync().place).toBeNull();
+    // The name question and its exchange go with the name; the kind answer stays.
+    expect(thread()).toEqual(['AGENT QUESTION: I think Coffee Lab is a café. Is it?', 'USER ANSWER: Yes', 'AGENT ANSWER: Thanks. I’ll remember Coffee Lab as a café.']);
+    expect(now().understandingOf[COFFEE]).toMatchObject({ kind: 'cafe', knownAs: null });
+    // And the name isn't asked again.
+    expect(now().due).toEqual([]);
+  });
+
+  it('everything about a place goes once its purchases are gone', () => {
+    const { sync, chat, now, store, deletePurchase } = setup();
+    sync();
+    chat.answerKind(now(), COFFEE, 'YES');
+    for (let i = 1; i <= 8; i++) deletePurchase(i);
+    expect(now().bases).toEqual([]);
+    store.prune(now().bases);
+    expect(store.records()).toEqual({ proposals: [], descriptions: [], hidden: [] });
+  });
+});
+
+describe('PlaceProposalRunner', () => {
+  const proposal: PlaceProposal = { kind: 'cafe', confidence: 'low', because: ['name'], knownAs: '' };
+
+  function runner(available: boolean, propose: (pack: PlaceEvidence) => Promise<PlaceProposal | null>) {
+    const s = setup();
+    // Start from no proposal at all, as personal memory does.
+    s.store.forget(s.now().bases[0]!);
+    s.store.prune(s.now().bases);
+    for (const h of s.store.records().hidden) new ObservationRepository(s.sql, fixedClock(SAMPLE_EVALUATED_AT)).delete(h.observationId);
+    const packs: PlaceEvidence[] = [];
+    const r = new PlaceProposalRunner(s.store, s.now, () => available, (pack) => (packs.push(pack), propose(pack)));
+    return { ...s, r, packs };
+  }
+
+  it('does nothing without the model (guardrail 12)', async () => {
+    const { r, packs, store } = runner(false, async () => proposal);
+    expect(await r.run()).toBe(0);
+    expect(packs).toEqual([]);
+    expect(store.records().proposals).toEqual([]);
+  });
+
+  it('asks once per evidence, stores a proposal tied to its evidence, and re-proposes after new evidence', async () => {
+    const { r, packs, store, now, deletePurchase } = runner(true, async () => proposal);
+    expect(await r.run()).toBe(1);
+    expect(packs[0]!.text).toBe(
+      'name: Coffee Lab\namounts: 4.20 EUR; 4.20 EUR; 4.20 EUR; 4.20 EUR; 4.20 EUR; 4.20 EUR; 4.20 EUR; 4.20 EUR\ntimes: Fri 08:00; Fri 08:00; Fri 08:00; Fri 08:00; Fri 08:00; Fri 08:00; Fri 08:00; Fri 08:00',
+    );
+    expect(store.records().proposals[0]).toMatchObject({ merchantId: COFFEE, proposal, evidence: [1, 2, 3, 4, 5, 6, 7, 8].map(txn) });
+    expect(await r.run()).toBe(0);
+    deletePurchase(1);
+    expect(now().understandingOf[COFFEE]).toBeUndefined();
+    expect(await r.run()).toBe(1);
+    expect(store.records().proposals).toHaveLength(1);
+    expect(packs).toHaveLength(2);
+  });
+
+  it('stores nothing when the model gives nothing, or the evidence changed meanwhile', async () => {
+    const empty = runner(true, async () => null);
+    expect(await empty.r.run()).toBe(0);
+    let s: ReturnType<typeof runner> | null = null;
+    let calls = 0;
+    s = runner(true, async () => {
+      if (calls++ === 0) s!.deletePurchase(2);
+      return proposal;
+    });
+    // The first proposal was built from evidence that changed meanwhile, so it is dropped and the
+    // place is asked about again over the evidence as it is now.
+    expect(await s.r.run()).toBe(1);
+    expect(s.packs).toHaveLength(2);
+    expect(s.store.records().proposals[0]!.evidence).not.toContain(txn(2));
+  });
+});
+
+describe('egress (guardrail 4)', () => {
+  it('descriptions and proposals never change a lead summary or what it is built from', () => {
+    const { sync, chat, now, entries } = setup();
+    const leadsNow = () => entries().map((e) => partnersFor(true, e, null).map((p) => matchLead(e, p, true)));
+    const before = { entries: entries(), leads: leadsNow() };
+    sync();
+    chat.answerKind(now(), COFFEE, 'YES');
+    sync();
+    chat.answerName(now(), COFFEE, 'Coffee Lab Ledra');
+    expect(entries()).toEqual(before.entries);
+    expect(leadsNow()).toEqual(before.leads);
+    const summaries = JSON.stringify(leadsNow());
+    expect(summaries).toContain('I have previously purchased from Coffee Lab');
+    expect(summaries).not.toMatch(/café|cafe|Ledra|you said/i);
+  });
+});

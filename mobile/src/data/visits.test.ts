@@ -207,6 +207,20 @@ describe('VisitStore', () => {
       expect(store.pins().size).toBe(0);
     });
 
+    it('gives each place its paid visits and the shops near them, for its evidence pack', () => {
+      const { sql, store } = setup();
+      store.record(visit(NOW - 9 * DAY, { lat: 35.170_213_7, lon: 33.358_08 }));
+      store.record(visit(NOW - 2 * DAY, { latE4: 361_705 }));
+      store.recordPlaces(store.pendingLookup(new Set())!, { kind: 'found', candidates: [{ name: 'BoomToys', category: 'store', distanceM: 25 }] });
+      const id = coffee(sql, [9]);
+      const [paid, ...rest] = store.paidVisits().get(id)!;
+      expect(rest).toEqual([]);
+      expect(paid).toMatchObject({ arrival: NOW - 9 * DAY, departure: NOW - 9 * DAY + 20 * MIN, nearby: [{ name: 'BoomToys', category: 'store', distanceM: 25 }] });
+      expect(paid!.nearbyObservationId).not.toBeNull();
+      new ObservationRepository(sql, fixedClock(NOW)).delete('wallet:c-0');
+      expect(store.paidVisits().has(id)).toBe(false);
+    });
+
     it('deletes old visits near no place and made during no purchase', () => {
       const { sql, store } = setup();
       store.record(visit(NOW - 40 * DAY));

@@ -133,11 +133,11 @@ export function hiddenObservation(
   };
 }
 
-function ids(json: string | undefined): string[] | null {
+function ids(json: string | undefined, sort = true): string[] | null {
   if (json === undefined) return null;
   try {
     const value: unknown = JSON.parse(json);
-    return Array.isArray(value) && value.every((v) => typeof v === 'string') ? sorted(value as string[]) : null;
+    return Array.isArray(value) && value.every((v) => typeof v === 'string') ? (sort ? sorted(value as string[]) : [...new Set(value as string[])]) : null;
   } catch {
     return null;
   }
@@ -151,7 +151,7 @@ export function parseProposal(observationId: string, atMillis: number, p: Readon
   const merchantId = p.merchant_id ?? '';
   const kind = p.kind;
   const confidence = CONFIDENCES.find((c) => c === p.confidence);
-  const because = ids(p.because);
+  const because = ids(p.because, false);
   const evidence = ids(p.evidence);
   const knownAs = p.known_as ?? '';
   if (merchantId.length === 0 || !(kind === 'unsure' || isPlaceKind(kind)) || confidence === undefined) return null;
