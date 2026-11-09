@@ -93,12 +93,23 @@ describe("OX's main prompt and facts", () => {
     expect(OX_INSTRUCTIONS).toContain('nothing leaves this iPhone');
     const facts = factsFor([coffee], NOW, false);
     expect(facts).toBe(
-      '1 place, 1 with a learned routine:\n' +
-        '- Coffee Lab: looks like you stopped going. Usually every 7 days. Last purchase 35 days ago. ' +
+      'Today is Friday 27 March 2026.\n' +
+        '1 place, 1 with a learned routine:\n' +
+        '- Coffee Lab: looks like you stopped going. Usually every 7 days. Last purchase 35 days ago (Friday 20 February). ' +
         '0 purchases in the last 30 days, 8 in 90 days and 8 in 365 days. 90% confident.',
     );
     expect(instructionsFor(facts)).toBe(`${OX_INSTRUCTIONS}\n\nFACTS:\n${facts}`);
     expect(factsFor([entry('weak', 'Weak Place', 0.5)], NOW, false)).toContain('Weak Place: still learning');
+  });
+
+  it("dates today and each last purchase in the person's time zone", () => {
+    // 23:30 UTC on Friday 27 March is already Saturday 28 March in Cyprus (UTC+2).
+    const late = Date.UTC(2026, 2, 27, 23, 30);
+    expect(factsFor([coffee], late, false)).toContain('Today is Friday 27 March 2026.');
+    expect(factsFor([coffee], late, false, undefined, () => 120)).toContain('Today is Saturday 28 March 2026.');
+    // A model that copies the date gets past the number check, since the date is in the facts.
+    const facts = factsFor([coffee], NOW, false);
+    expect(validateAnswer('Your last Coffee Lab purchase was on Friday 20 February.', 'When did I last go to Coffee Lab?', facts, [coffee], [coffee], false)).not.toBeNull();
   });
 
   it('writes counts and days in plain English, so OX copies them right', () => {
@@ -116,8 +127,8 @@ describe("OX's main prompt and facts", () => {
       }));
       return factsFor([{ ...e, relationship: { ...e.relationship, lastSeenAtMillis: lastSeen }, events }], NOW, false);
     };
-    expect(learning(NOW - DAY, 1)).toContain('New Place: still learning, 1 purchase recorded so far, last bought 1 day ago.');
-    expect(learning(NOW - 3 * DAY, 2)).toContain('2 purchases recorded so far, last bought 3 days ago.');
+    expect(learning(NOW - DAY, 1)).toContain('New Place: still learning, 1 purchase recorded so far, last bought 1 day ago (Thursday 26 March).');
+    expect(learning(NOW - 3 * DAY, 2)).toContain('2 purchases recorded so far, last bought 3 days ago (Tuesday 24 March).');
     expect(learning(NOW - 3_600_000, 1)).toContain('last bought today.');
   });
 });

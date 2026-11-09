@@ -67,7 +67,7 @@ export class AgentConversation {
     const fallback = p.kind === 'reply' ? p.draft : answer(p.entry, this.clock.now(), null);
     const weak = p.kind === 'reply' && (p.draft.merchantId ?? null) !== null ? known.find((e) => e.merchant.id === p.draft.merchantId) : undefined;
     const given = p.kind === 'about' ? [p.entry] : weak !== undefined ? [weak] : factPlaces(known);
-    const facts = factsFor(given, this.clock.now(), this.sample, this.intelligence.keyPlaces?.());
+    const facts = factsFor(given, this.clock.now(), this.sample, this.intelligence.keyPlaces?.(), this.clock.zone);
     let reply: string | null = null;
     try {
       reply = await this.model.respond(instructionsFor(facts), text);

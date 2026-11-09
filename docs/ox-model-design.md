@@ -46,6 +46,7 @@ Owner decisions, 3 November 2026:
   - the LFM Open License v1.0 text, shipped next to the weights in the app (`OXModel.bundle/LICENSE`).
 - **The same instructions as today.** The OX model receives exactly the text the built-in model receives, from `mobile/src/core/agent/ox.ts`:
   - `instructionsFor(facts)`, which is `OX_INSTRUCTIONS` plus the facts, for answers and the briefing;
+  - since 9 November 2026 the facts open with today's date ("Today is Monday 9 November 2026.") and give each last purchase its day ("3 days ago (Friday 6 November)"), in the person's time zone, worked out by `localDayName` in `core/time.ts` with fixed English wording. The model has no clock of its own. The date only, not the time, so the Home card's facts change once a day;
   - for bank messages, `MERCHANT_INSTRUCTIONS`: `MESSAGE_INSTRUCTIONS` plus one line asking for the merchant's name or `none` (amended after the trial; see below).
 
   Answers have no second prompt and no model-specific wording. The TypeScript core passes the instructions as it does now, and the Swift module gives them to the session unchanged. The model's chat template places them as the system message. With guided generation, the session adds the same `PurchaseProposal` schema to it on both backends.

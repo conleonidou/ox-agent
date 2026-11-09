@@ -1,5 +1,6 @@
 import type { IntelligenceEntry } from '../model';
 import { formatInterval, stateSentence } from '../presentation';
+import { localDayName, UTC, type TimeZone } from '../time';
 import type { MessageProposal } from '../transactions/message';
 import type { KeyPlace, Landmark } from '../visits/landmarks';
 import { checkEvidence } from './evidence';
@@ -52,6 +53,9 @@ const ago = (millis: number, now: number) => {
   const days = daysAgo(millis, now);
   return days === 0 ? 'today' : `${days} ${days === 1 ? 'day' : 'days'} ago`;
 };
+/** "today", or "3 days ago (Friday 6 November)": the day in the person's time zone, for "when" questions. */
+const agoOn = (millis: number, now: number, zone: TimeZone) =>
+  daysAgo(millis, now) === 0 ? 'today' : `${ago(millis, now)} (${localDayName(millis, zone)})`;
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The places a reply may draw on, most recently seen first. */
@@ -70,17 +74,17 @@ export const stillLearning = (entry: IntelligenceEntry, sample: boolean) =>
   checkEvidence(entry, sample) !== null || entry.relationship.relationshipType !== 'REGULAR';
 
 /** One line of facts per place, in the same words the app shows. */
-function fact(entry: IntelligenceEntry, now: number, sample: boolean): string {
+function fact(entry: IntelligenceEntry, now: number, sample: boolean, zone: TimeZone): string {
   const r = entry.relationship;
   const name = entry.merchant.displayName;
   if (stillLearning(entry, sample)) {
-    return `- ${name}: still learning, ${count(entry.events.length, 'purchase')} recorded so far, last bought ${ago(r.lastSeenAtMillis, now)}.`;
+    return `- ${name}: still learning, ${count(entry.events.length, 'purchase')} recorded so far, last bought ${agoOn(r.lastSeenAtMillis, now, zone)}.`;
   }
   const f = r.features;
   const parts = [
     `- ${name}: ${stateSentence(r.state).toLowerCase()}.`,
     f.medianIntervalHours === null ? null : `Usually every ${formatInterval(f.medianIntervalHours)}.`,
-    `Last purchase ${ago(r.lastSeenAtMillis, now)}.`,
+    `Last purchase ${agoOn(r.lastSeenAtMillis, now, zone)}.`,
     `${f.eventCount30d} purchases in the last 30 days, ${f.eventCount90d} in 90 days and ${f.eventCount365d} in 365 days.`,
     entry.negativeEvent === null ? null : `An expected purchase about ${ago(entry.negativeEvent.expectedAtMillis, now)} was not seen.`,
     `${Math.round(r.confidence * 100)}% confident.`,
@@ -130,12 +134,19 @@ function keyPlaceFacts(places: readonly IntelligenceEntry[], k: KeyPlaceFacts): 
 }
 
 /** The facts block for `places`, as of `now`, with the key place lines for them. */
-export function factsFor(places: readonly IntelligenceEntry[], now: number, sample: boolean, keyPlaces: KeyPlaceFacts = NO_KEY_PLACES): string {
+export function factsFor(
+  places: readonly IntelligenceEntry[],
+  now: number,
+  sample: boolean,
+  keyPlaces: KeyPlaceFacts = NO_KEY_PLACES,
+  zone: TimeZone = UTC,
+): string {
   const routines = places.filter((e) => !stillLearning(e, sample)).length;
   return [
     sample ? "This is a fictional example, not the person's own purchases." : null,
+    `Today is ${localDayName(now, zone, true)}.`,
     places.length === 0 ? 'No places recorded yet.' : `${places.length} ${places.length === 1 ? 'place' : 'places'}, ${routines} with a learned routine:`,
-    ...places.map((e) => fact(e, now, sample)),
+    ...places.map((e) => fact(e, now, sample, zone)),
     ...keyPlaceFacts(places, keyPlaces),
   ]
     .filter((line) => line !== null)
@@ -300,10 +311,11 @@ export async function composeBriefing(
   now: number,
   sample: boolean,
   keyPlaces: KeyPlaceFacts = NO_KEY_PLACES,
+  zone: TimeZone = UTC,
 ): Promise<string | null> {
   if (entries.length === 0) return null;
   const given = factPlaces(entries);
-  const facts = factsFor(given, now, sample, keyPlaces);
+  const facts = factsFor(given, now, sample, keyPlaces, zone);
   let reply: string | null = null;
   try {
     reply = await model.respond(instructionsFor(facts, BRIEFING_INSTRUCTIONS), BRIEFING_REQUEST);
