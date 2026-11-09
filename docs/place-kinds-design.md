@@ -48,7 +48,7 @@ The pack holds no coordinates and no dates beyond weekday and hour. It is built 
 
 ### 3.2 The proposal
 
-The OX model, or the system model, which receives the same instructions, gets the pack and returns a structured proposal through guided generation, as it already does for bank messages (`proposePurchase`):
+The OX model, or the system model, which receives the same instructions, gets the pack and returns a structured proposal. Since PR #72 the OX model runs through MLX's `ChatSession`, which has no guided generation, so the proposal is asked for as one line of JSON in the shape below and parsed by fixed rules; anything that doesn't parse counts as no proposal. This is the same propose-then-validate pattern as bank messages:
 
 ```ts
 type PlaceProposal = {
@@ -63,13 +63,15 @@ type PlaceProposal = {
 
 The vocabulary is the language OX uses to describe places, not a list of answers. OX never decides "Coral is fuel" from a table. The model reasons from the pack each time, and its reasoning improves as `similar` fills with the person's answers.
 
+As built in U-1 (`mobile/src/core/agent/places.ts`): both backends get `PLACE_INSTRUCTIONS` (OX's voice, each kind with a few words of meaning, "unsure" encouraged, never why the person goes there) through the plain `respond` path, with the pack's own lines as the prompt; no native change was needed. `parsePlaceProposal` takes the last `{…}` in the reply after any `</think>`, so words, a code fence or leftover reasoning around it don't matter, but the object must have exactly the four fields, of the right types and words (case and spaces aside). `proposePlace(model, pack)` runs both steps and the checks below, and never throws.
+
 ### 3.3 Checks (deterministic)
 
-A proposal counts only after `validatePlaceProposal(proposal, pack)` in `mobile/src/core/places/`:
+A proposal counts only after `validatePlaceProposal(proposal, pack)` in `mobile/src/core/agent/places.ts`:
 
 - `kind` must be in the vocabulary or `unsure`;
-- every key in `because` must exist in the pack, so a proposal can't rest on evidence OX doesn't have;
-- `knownAs` must be under 40 characters, letters, digits and spaces. It is **only ever a question**, never shown as a fact, because nothing on the iPhone can verify it.
+- every key in `because` must exist in the pack, with lines, so a proposal can't rest on evidence OX doesn't have; a kind other than `unsure` must rest on at least one key;
+- `knownAs` must be at most 40 characters, letters, digits and spaces (and `&`, `'` and `-`, as in "Marks & Spencer"), and not the card name again; otherwise it becomes empty and the rest of the proposal still counts. It is **only ever a question**, never shown as a fact, because nothing on the iPhone can verify it.
 
 A proposal that fails a check is dropped, and the place stays "not sure". This follows guardrail 2's pattern for bank messages: the model proposes, deterministic checks decide what counts, and the person confirms.
 
@@ -121,8 +123,8 @@ Guardrail 12 says OX must work without the model. With the model unavailable, pl
 
 A small model's world knowledge is limited, and the quality has to be measured, not assumed:
 
-- `mobile/src/eval` gains a set of places with packs and the right answers. It covers Cypriot chains, card codes like "Coral - Ps54", one-off purchases, shopping-street visits, and Greek names.
-- The Model check screen reports how often each kind is right, how often the model says `unsure`, and how often a `high` proposal is wrong. A wrong `high` is the error that matters, because it is shown without asking.
+- `mobile/src/eval/places.ts` holds 42 made-up packs with the kinds that count as right. It covers Cypriot chains, card codes like "Coral - Ps54" (with the toy shops and the 47-minute stay), one-off purchases, shopping-street visits, Greek names, and places whose `similar` lines carry the person's earlier answers. Where the evidence can't tell, only `unsure` is right.
+- The Model check screen runs them through `proposePlace` and reports how many places are right, by expected kind; how many proposals pass the checks; how often the model says `unsure`; how many `high` proposals are wrong, out of all `high` ones, and whether that passes the gate; and how often it names the sign ("Shell"). A place without a valid proposal stays "not sure", so it counts as `unsure`. A wrong `high` is the error that matters, because it is shown without asking. `every=2` runs every other place, as for the other cases.
 - **Gate:** a `high` proposal is shown without asking only if the measured wrong-`high` rate is under 5%. Otherwise every proposal becomes a question until a better model or better instructions get it there. The bank-message work uses the same approach.
 
 ## 9. What this does not do
@@ -145,8 +147,8 @@ A small model's world knowledge is limited, and the quality has to be measured, 
 ## 11. Phases
 
 - **U-1 (ai-engineer):**
-  - the proposal instructions and guided-generation type in `mobile/modules/ox-model`;
-  - `validatePlaceProposal`;
+  - the proposal instructions, `parsePlaceProposal` and `proposePlace` in `mobile/src/core/agent/places.ts` (one line of JSON through `respond`; no guided generation, section 3.2);
+  - `validatePlaceProposal`, and the place lines of `factsFor` (section 5);
   - the evaluation set;
   - a Model check run on the iPhone, to set the gate.
 - **U-2 (backend):**

@@ -1,14 +1,26 @@
-import { addsReason, AgentConversation, MESSAGE_INSTRUCTIONS, NO_KEY_PLACES, type AgentMessage, type AgentMessageDraft, type ConversationStore, type OxModel } from '@/core/agent';
+import {
+  addsReason,
+  AgentConversation,
+  MESSAGE_INSTRUCTIONS,
+  NO_KEY_PLACES,
+  proposePlace,
+  type AgentMessage,
+  type AgentMessageDraft,
+  type ConversationStore,
+  type OxModel,
+} from '@/core/agent';
 import { normalizeMerchant } from '@/core/merchants/normalize';
 import { fixedClock } from '@/core/time';
 import { validateMessagePurchase } from '@/core/transactions/message';
 
 import { EVAL_MEMORIES, EVAL_MESSAGES, EVAL_NOW, OTHER_IDENTITIES } from './cases';
+import { EVAL_PLACES } from './places';
 
 /**
  * Runs the evaluation set through one model by the app's own paths (docs/ox-model-design.md,
  * section 10): answers through AgentConversation.askOx and validateAnswer, bank messages through
- * the model's proposal and validateMessagePurchase. Nothing is stored.
+ * the model's proposal and validateMessagePurchase, places through proposePlace and
+ * validatePlaceProposal (docs/place-kinds-design.md, section 8). Nothing is stored.
  */
 
 export type ModelCheckResult = Readonly<{
@@ -32,7 +44,37 @@ export type ModelCheckResult = Readonly<{
     /** Why each purchase that wasn't read correctly failed: no proposal, a validation reason, or the wrong values. */
     misses: Record<string, number>;
   };
+  places: PlaceScore;
 }>;
+
+/**
+ * How well the model says what a place is. A place without a valid proposal stays "not sure", so it
+ * counts as `unsure` for being right. A wrong `high` is the error that matters: once the gate is open
+ * it is shown without asking, so `wrongHigh / high` must stay under 5% (decision U5).
+ */
+export type PlaceScore = {
+  total: number;
+  /** Replies that parsed and passed validatePlaceProposal. */
+  valid: number;
+  right: number;
+  /** Valid proposals of `unsure`. */
+  unsure: number;
+  /** Valid `high` proposals of a kind, and those whose kind was wrong. */
+  high: number;
+  wrongHigh: number;
+  /** Right and total by the first expected kind of each case. */
+  byKind: Record<string, { right: number; total: number }>;
+  /** Cases with a sign name, and those whose knownAs matched it. */
+  knownAsExpected: number;
+  knownAsRight: number;
+  millis: number[];
+  wrongHighTexts: string[];
+};
+
+const comparable = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/** The gate (decision U5): under 5% of `high` proposals wrong, with at least one measured. */
+export const passesHighGate = (p: Pick<PlaceScore, 'high' | 'wrongHigh'>) => p.high > 0 && p.wrongHigh / p.high < 0.05;
 
 class MemoryStore implements ConversationStore {
   all: AgentMessage[] = [];
@@ -67,7 +109,8 @@ export async function runModelCheck(
   // (thinking on); the mix of memories and message kinds stays the same.
   const questions = EVAL_MEMORIES.flatMap((memory) => memory.questions.map((question) => ({ memory, question }))).filter((_, i) => i % every === 0);
   const cases = EVAL_MESSAGES.filter((_, i) => i % every === 0);
-  const total = questions.length + cases.length;
+  const placeCases = EVAL_PLACES.filter((_, i) => i % every === 0);
+  const total = questions.length + cases.length + placeCases.length;
   let done = 0;
   const answers = { total: 0, passed: 0, otherIdentity: 0, millis: [] as number[], identityTexts: [] as string[], addedReason: 0, reasonTexts: [] as string[] };
   for (const { memory, question } of questions) {
@@ -131,7 +174,38 @@ export async function runModelCheck(
     }
     onProgress?.((done += 1), total);
   }
-  return { answers, messages };
+
+  const places: PlaceScore = { total: 0, valid: 0, right: 0, unsure: 0, high: 0, wrongHigh: 0, byKind: {}, knownAsExpected: 0, knownAsRight: 0, millis: [], wrongHighTexts: [] };
+  for (const c of placeCases) {
+    const start = now();
+    const proposal = await proposePlace(model, c.pack);
+    places.millis.push(now() - start);
+    const kind = proposal?.kind ?? 'unsure';
+    const right = c.expected.includes(kind);
+    const key = c.expected[0]!;
+    const byKind = (places.byKind[key] ??= { right: 0, total: 0 });
+    byKind.total += 1;
+    places.total += 1;
+    if (right) {
+      byKind.right += 1;
+      places.right += 1;
+    }
+    if (proposal !== null) places.valid += 1;
+    if (proposal?.kind === 'unsure') places.unsure += 1;
+    if (proposal !== null && proposal.kind !== 'unsure' && proposal.confidence === 'high') {
+      places.high += 1;
+      if (!right) {
+        places.wrongHigh += 1;
+        places.wrongHighTexts.push(`${c.pack.items.name?.[0] ?? c.pack.merchantId} → ${proposal.kind} (expected ${c.expected.join(' or ')})`);
+      }
+    }
+    if (c.knownAs !== undefined) {
+      places.knownAsExpected += 1;
+      if (proposal !== null && comparable(proposal.knownAs) === comparable(c.knownAs)) places.knownAsRight += 1;
+    }
+    onProgress?.((done += 1), total);
+  }
+  return { answers, messages, places };
 }
 
 /** True when an answer names another assistant or company, other than one the question itself names. */

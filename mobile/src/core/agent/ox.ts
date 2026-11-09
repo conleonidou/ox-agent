@@ -3,6 +3,7 @@ import { formatInterval, stateSentence } from '../presentation';
 import { localDayName, UTC, type TimeZone } from '../time';
 import type { MessageProposal } from '../transactions/message';
 import type { KeyPlace, Landmark } from '../visits/landmarks';
+import { kindPhrase, type PlaceUnderstanding } from '../places/kinds';
 import { checkEvidence } from './evidence';
 import type { AgentMessageDraft } from './message';
 
@@ -133,13 +134,40 @@ function keyPlaceFacts(places: readonly IntelligenceEntry[], k: KeyPlaceFacts): 
   return lines;
 }
 
-/** The facts block for `places`, as of `now`, with the key place lines for them. */
+/** The wording of the place kind lines; addsReason looks for them too. */
+const YOU_SAID = ' (you said)';
+const PROBABLY = ': probably ';
+
+/**
+ * One line per given place whose nature OX holds (docs/place-kinds-design.md, section 5): the
+ * person's answer, "Coral - Ps54: a petrol station (you said), known as Shell", or, for a shown
+ * `high` proposal, "Coral - Ps54: probably a petrol station". A proposal is shown (`probably`) only
+ * once the 5% gate has passed (SHOW_UNASKED_HIGH, read where the understanding is built); one that is
+ * only a question, and any name the model suggested, give nothing.
+ */
+function placeKindFacts(places: readonly IntelligenceEntry[], understood: readonly PlaceUnderstanding[]): string[] {
+  const byId = new Map(understood.map((u) => [u.merchantId, u]));
+  return places.flatMap((e) => {
+    const u = byId.get(e.merchant.id);
+    if (u === undefined) return [];
+    const name = e.merchant.displayName;
+    if (u.probably) return u.kind !== null && u.kind !== 'other' ? [`- ${name}${PROBABLY}${kindPhrase(u.kind)}.`] : [];
+    const parts = [
+      u.kind === null || u.kind === 'other' ? null : `${kindPhrase(u.kind)}${YOU_SAID}`,
+      u.knownAs === null || u.knownAs.trim().length === 0 ? null : `known as ${u.knownAs.trim()}${u.kind === null || u.kind === 'other' ? YOU_SAID : ''}`,
+    ].filter((p) => p !== null);
+    return parts.length === 0 ? [] : [`- ${name}: ${parts.join(', ')}.`];
+  });
+}
+
+/** The facts block for `places`, as of `now`, with the key place and place kind lines for them. */
 export function factsFor(
   places: readonly IntelligenceEntry[],
   now: number,
   sample: boolean,
   keyPlaces: KeyPlaceFacts = NO_KEY_PLACES,
   zone: TimeZone = UTC,
+  understood: readonly PlaceUnderstanding[] = [],
 ): string {
   const routines = places.filter((e) => !stillLearning(e, sample)).length;
   return [
@@ -148,6 +176,7 @@ export function factsFor(
     places.length === 0 ? 'No places recorded yet.' : `${places.length} ${places.length === 1 ? 'place' : 'places'}, ${routines} with a learned routine:`,
     ...places.map((e) => fact(e, now, sample, zone)),
     ...keyPlaceFacts(places, keyPlaces),
+    ...placeKindFacts(places, understood),
   ]
     .filter((line) => line !== null)
     .join('\n');
@@ -240,13 +269,14 @@ const REASON =
   /\b(?:students?|stud(?:y|ies|ying|ied)|staff|employees?|employed|professors?|lecturers?|teach(?:es|ing|ers?)?|class(?:es|mates?)?|lectures?|degrees?|exams?)\b|\byou(?:'re|\s+are)?\s+(?:\w+\s+)?work(?:s|ing)?\s+(?:at|there)\b|\byou\s+(?:\w+\s+)?(?:live|stay)\b/gi;
 
 /**
- * True when the facts mention a key place and the answer gives a reason or role (REASON) that the
- * facts don't contain (docs/key-places-design.md, section 7). Place names are blanked first, so
+ * True when the facts mention a key place or what a place is, and the answer gives a reason or role
+ * (REASON) that the facts don't contain (docs/key-places-design.md, section 7;
+ * docs/place-kinds-design.md, section 5). Place names are blanked first, so
  * "Business Cafe" is a name, not a reason. It can't catch every invented reason; the instructions
  * forbid them and the facts give the model nothing to build one on.
  */
 export function addsReason(text: string, facts: string, known: readonly IntelligenceEntry[]): boolean {
-  if (!facts.includes(SPEND_TIME) && !facts.includes(IS_NEAR)) return false;
+  if (![SPEND_TIME, IS_NEAR, YOU_SAID, PROBABLY].some((marker) => facts.includes(marker))) return false;
   const inFacts = facts.toLowerCase();
   const words = names(text, known).rest.match(REASON) ?? [];
   return words.some((w) => !new RegExp(String.raw`\b${w.toLowerCase().replace(/\s+/g, String.raw`\s+`)}\b`).test(inFacts));

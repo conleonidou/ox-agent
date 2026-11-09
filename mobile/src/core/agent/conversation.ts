@@ -1,4 +1,5 @@
 import { trimKotlin, type IntelligenceEntry } from '../model';
+import type { PlaceUnderstanding } from '../places/kinds';
 import type { Clock } from '../time';
 import { answer, MAX_QUESTION, plan, proactive } from './composer';
 import type { AgentMessage, AgentMessageDraft, AgentMessageKind } from './message';
@@ -22,6 +23,8 @@ export interface IntelligenceSource {
   snapshot(): IntelligenceEntry[];
   /** The key places and landmark links for OX's facts (docs/key-places-design.md); none when absent. */
   keyPlaces?(): KeyPlaceFacts;
+  /** What OX holds about each place's nature (docs/place-kinds-design.md, section 5); none when absent. */
+  placeUnderstanding?(): readonly PlaceUnderstanding[];
 }
 
 /**
@@ -67,7 +70,7 @@ export class AgentConversation {
     const fallback = p.kind === 'reply' ? p.draft : answer(p.entry, this.clock.now(), null);
     const weak = p.kind === 'reply' && (p.draft.merchantId ?? null) !== null ? known.find((e) => e.merchant.id === p.draft.merchantId) : undefined;
     const given = p.kind === 'about' ? [p.entry] : weak !== undefined ? [weak] : factPlaces(known);
-    const facts = factsFor(given, this.clock.now(), this.sample, this.intelligence.keyPlaces?.(), this.clock.zone);
+    const facts = factsFor(given, this.clock.now(), this.sample, this.intelligence.keyPlaces?.(), this.clock.zone, this.intelligence.placeUnderstanding?.());
     let reply: string | null = null;
     try {
       reply = await this.model.respond(instructionsFor(facts), text);
