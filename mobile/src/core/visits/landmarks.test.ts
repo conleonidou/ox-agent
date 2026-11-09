@@ -24,7 +24,7 @@ const at = (dLatE4: number, from: Landmark = UNI) => ({ latE4: from.latE4 + dLat
 
 describe('validating landmarks', () => {
   const cell = at(100);
-  it('keeps the four categories, trims names, drops duplicates and far results, nearest first, at most 5', () => {
+  it('keeps the four categories, trims names, drops duplicates and far results, nearest first, at most 10', () => {
     const raw = [
       { name: '  Riverside\n Stadium ', category: 'stadium', latE4: STADIUM.latE4, lonE4: STADIUM.lonE4 },
       { ...UNI },
@@ -37,7 +37,7 @@ describe('validating landmarks', () => {
     ];
     const out = validateLandmarks(raw, cell)!;
     expect(out.map((l) => l.name)).toEqual(['x'.repeat(120), 'Ledra Hill University', 'Riverside Stadium']);
-    expect(validateLandmarks([...Array(8)].map((_, i) => ({ ...UNI, name: `U${i}` })), cell)).toHaveLength(5);
+    expect(validateLandmarks([...Array(12)].map((_, i) => ({ ...UNI, name: `U${i}` })), cell)).toHaveLength(10);
   });
 
   it('rejects a wrong shape outright', () => {
@@ -178,5 +178,53 @@ describe('key places (sections 5.3 and 6.2)', () => {
     expect(parseAnswer(o.id, 'VISIT', 5_000, o.normalized)).toBeNull();
     expect(parseAnswer(o.id, o.source, 5_000, { ...o.normalized, name: 'Another University' })).toBeNull();
     expect(parseAnswer(o.id, o.source, 5_000, { ...o.normalized, category: 'hospital' })).toBeNull();
+  });
+});
+
+describe('sites: what Apple Maps really returns', () => {
+  // Returned near a café on the University of Cyprus campus: departments, not the campus.
+  const campus: Landmark[] = [
+    { name: 'MBA Program, University of Cyprus', category: 'university', latE4: 351_453, lonE4: 334_113 },
+    { name: 'Management and Business Administration', category: 'university', latE4: 351_453, lonE4: 334_113 },
+    { name: 'Faculty of Economics and Management', category: 'university', latE4: 351_451, lonE4: 334_115 },
+    { name: 'Department of Social and Political Sciences', category: 'university', latE4: 351_446, lonE4: 334_109 },
+    { name: 'University of Cyprus Department of Physics', category: 'university', latE4: 351_446, lonE4: 334_105 },
+  ];
+
+  it('links a place near several departments to the campus, under the name they share', () => {
+    const link = linkPlace({ latE4: 351_451, lonE4: 334_109 }, campus);
+    expect(link).toMatchObject({ kind: 'linked', landmark: { name: 'University of Cyprus', category: 'university' } });
+  });
+
+  it('ignores results whose names do not say what they are', () => {
+    const junk: Landmark[] = [
+      { name: 'nailscy', category: 'university', latE4: 351_473, lonE4: 333_868 },
+      { name: 'Steliou Mavrommati 15', category: 'university', latE4: 351_553, lonE4: 333_532 },
+      { name: 'Kyrenia/Girne Turkse deel', category: 'conventionCenter', latE4: 351_489, lonE4: 333_894 },
+    ];
+    expect(linkPlace({ latE4: 351_487, lonE4: 333_848 }, junk)).toEqual({ kind: 'unknown', reason: 'NONE_NEAR' });
+  });
+
+  it('reads Greek names', () => {
+    const greek: Landmark = { name: 'Πανεπιστήμιο Κύπρου', category: 'university', latE4: 351_453, lonE4: 334_113 };
+    expect(linkPlace({ latE4: 351_451, lonE4: 334_109 }, [greek])).toMatchObject({ kind: 'linked', landmark: { name: 'Πανεπιστήμιο Κύπρου' } });
+  });
+
+  it('keeps two different universities apart, so a place between them stays unlinked', () => {
+    const two: Landmark[] = [
+      { name: 'Philips University', category: 'university', latE4: 351_562, lonE4: 333_656 },
+      { name: 'Han Institute Cyprus', category: 'university', latE4: 351_588, lonE4: 333_611 },
+    ];
+    expect(linkPlace({ latE4: 351_575, lonE4: 333_633 }, two)).toEqual({ kind: 'unknown', reason: 'AMBIGUOUS' });
+  });
+
+  it('joins places nearest different departments into one key place', () => {
+    const at = (merchantId: string, latE4: number, lonE4: number): AnchoredPlace => ({ merchantId, latE4, lonE4, landmarks: campus, observationIds: [`o-${merchantId}`] });
+    const summary = (merchantId: string): PlaceSummary => ({ merchantId, name: merchantId, purchases: 2, lastPurchaseMillis: 1, observationIds: [] });
+    const { keyPlaces: found, landmarkOf } = keyPlaces([at('zorbas', 351_452, 334_112), at('cafe', 351_445, 334_104)], [summary('zorbas'), summary('cafe')], []);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.landmark.name).toBe('University of Cyprus');
+    expect(found[0]!.places.map((p) => p.merchantId).sort()).toEqual(['cafe', 'zorbas']);
+    expect(landmarkOf.zorbas).toEqual(landmarkOf.cafe);
   });
 });

@@ -24,7 +24,7 @@ The first is a fact about places. The second is a conclusion about the person. T
 
 ## 3. Overview
 
-1. **Landmark lookup.** Once a place has an anchor (`docs/visits-design.md`, section 7.3), OX asks Apple Maps once for landmarks near that anchor (section 4).
+1. **Landmark lookup.** Once a place has a position, OX asks Apple Maps once for landmarks near it (section 4). The position is the place's anchor (`docs/visits-design.md`, section 7.3), or, while it has none, the one visit made during an Apple Pay purchase there: the same position the home map pins approximately (`docs/places-map-design.md`, decision G6). **Owner decision, 6 November 2026:** one paid visit is enough, so a place with two purchases during one long stay (Zorbas Hod 1) is looked up without waiting for a second visit. Wherever this note says "anchor" for key places, it means this position.
 2. **Linking.** Fixed rules link a place to a landmark when the place is close enough to it and to no other landmark (section 5).
 3. **Key place.** A landmark becomes a key place when enough of the person's places or purchases are linked to it (section 5.3).
 4. **Question.** For a key place, OX asks the person one neutral question. Only a yes becomes a fact about the person (section 6).
@@ -54,7 +54,7 @@ The allowlist leaves landmarks that reveal health, beliefs or children out witho
 
 ### 4.3 What is kept
 
-For each anchor cell, at most 5 landmarks, nearest first, each with:
+For each anchor cell, at most 10 landmarks, nearest first, each with (10 rather than 5 since 6 November 2026: one campus can return five departments):
 
 | Field | Value |
 | --- | --- |
@@ -96,16 +96,18 @@ The radii follow how large each kind of landmark usually is. A campus point can 
 
 For a place with an anchor and stored landmarks:
 
-1. Keep the landmarks within their category's `linkRadiusM` of the anchor.
-2. None left: the place has no landmark.
-3. If the second-nearest is closer than `linkDominance` × the nearest's distance, the result is `Unknown('AMBIGUOUS')` and the place has no landmark. An example is a café between a university and a stadium.
-4. Otherwise the place links to the nearest landmark.
+1. Keep the landmarks whose name says what they are: it must contain a word for its category, in English or Greek (university, college, institute, faculty, department, school, campus, πανεπιστήμιο…; airport, αεροδρόμιο; stadium, arena, sport, γήπεδο, στάδιο; convention, conference, expo, συνεδρ…). Apple Maps files some shops and addresses under these categories ("nailscy" as a university), and those are dropped rather than guessed. *(Added 6 November 2026.)*
+2. Keep those within their category's `linkRadiusM` of the anchor.
+3. **Sites** *(added 6 November 2026)*: starting from the nearest, landmarks of the same category within `siteRadiusM` (university 300 m, airport 1,500 m, stadium and convention centre 150 m) of it are one site. A site stands at its nearest landmark's point and goes by the longest run of at least two words that two of its landmarks share and that says what it is, else by its nearest landmark's name. Apple returned five departments near Zorbas Hod 1 ("MBA Program, University of Cyprus", "University of Cyprus Department of Physics"…); together they are the site "University of Cyprus".
+4. None left: the place has no landmark.
+5. If the second-nearest site is closer than `linkDominance` × the nearest's distance, the result is `Unknown('AMBIGUOUS')` and the place has no landmark. An example is a café between a university and a stadium.
+6. Otherwise the place links to the nearest site.
 
-A place without an anchor never links. Its position is not known well enough (guardrail 7).
+A place with neither an anchor nor exactly one paid visit never links. With two or more paid visits that disagree (no anchor because they are scattered or ambiguous), its position is not known well enough (guardrail 7).
 
 ### 5.3 Key places
 
-The same landmark (same name, category and E4 point) can be returned for several anchors. Linked places are grouped by it. A group is a key place when it has at least `minPlaces` places, or a single place with at least `minPurchases` purchases. Its output lists the landmark, the linked places, their total purchases, the last purchase and the `observationIds` behind all of it.
+Places are grouped by site: the same name and category within the category's `linkRadiusM`, so places nearest different departments of one campus join one key place. Its ID is the site's name, category and point on a 0.01° grid. A group is a key place when it has at least `minPlaces` places, or a single place with at least `minPurchases` purchases. Its output lists the landmark, the linked places, their total purchases, the last purchase and the `observationIds` behind all of it.
 
 ## 6. The question and the answer
 
@@ -167,7 +169,7 @@ Key places and answers are personal memory. They never enter a lead payload or a
 
 | # | Decision | Recommendation |
 | --- | --- | --- |
-| K1 | Look up landmarks near each place's anchor (section 4), a second purpose for the Apple Maps lookup | Yes, once per anchor, rounded, with its own check and audit |
+| K1 | Look up landmarks near each place's anchor (section 4), a second purpose for the Apple Maps lookup | Yes, once per anchor, rounded, with its own check and audit. **Widened** on 6 November 2026: also the one paid visit of a place without an anchor (section 3) |
 | K2 | Landmark categories: university, airport, stadium, convention centre | Yes; an allowlist keeps health, beliefs and children out |
 | K3 | Link by fixed distances per category, "near" and never "inside", and leave places between two landmarks unlinked (section 5) | Yes (guardrail 7) |
 | K4 | Ask one neutral question for a key place, and store only the person's answer (section 6) | Yes; OX never states a reason on its own |

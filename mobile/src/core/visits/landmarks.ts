@@ -35,13 +35,15 @@ export const KEY_PLACE_POLICY = {
   linkRadiusM: { university: 800, airport: 1_500, stadium: 300, conventionCenter: 300 },
   // The nearest landmark wins only if the next is at least this much farther away.
   linkDominance: 1.5,
+  // Landmarks of one category this close together are one site (a campus's departments).
+  siteRadiusM: { university: 300, airport: 1_500, stadium: 150, conventionCenter: 150 },
   minPlaces: 2, // a key place has at least 2 linked places...
   minPurchases: 6, // ...or one linked place with at least 6 purchases
 } as const;
 
 type Policy = typeof KEY_PLACE_POLICY;
 
-export const MAX_LANDMARKS = 5;
+export const MAX_LANDMARKS = 10;
 const MAX_NAME = 120;
 /** Beyond the 1,500 m search radius plus slack, a result is not near the anchor. */
 const MAX_DISTANCE_M = 2_000;
@@ -54,7 +56,7 @@ const sameLandmark = (a: Landmark, b: Landmark) => a.name === b.name && a.catego
 /**
  * What the native module returned for one anchor cell, checked before anything is stored: names
  * trimmed and bounded, only the four categories, E4 integers, near the cell, no duplicates, nearest
- * first, at most 5. Null when the shape is wrong at all.
+ * first, at most 10. Null when the shape is wrong at all.
  */
 export function validateLandmarks(raw: unknown, cell: Position): Landmark[] | null {
   if (!Array.isArray(raw)) return null;
@@ -114,23 +116,84 @@ export type LandmarkLink =
   | Readonly<{ kind: 'unknown'; reason: 'NONE_NEAR' | 'AMBIGUOUS' }>;
 
 /**
- * Section 5.2: the landmarks within their category's radius of the anchor; none is no link; a second
- * one closer than 1.5 × the nearest's distance is AMBIGUOUS (a café between a campus and a stadium);
- * otherwise the nearest. A place without an anchor is never passed here (guardrail 7).
+ * Words a landmark's name must contain to count for its category, in English or Greek. Apple Maps
+ * also files shops, offices and addresses under these categories ("nailscy" as a university); a
+ * name that doesn't say what it is stays out rather than being guessed (guardrail 7).
+ */
+const NAME_WORDS: Readonly<Record<LandmarkCategory, readonly string[]>> = {
+  university: ['university', 'universit', 'college', 'institute', 'academy', 'faculty', 'department', 'school', 'campus', 'πανεπιστ', 'σχολ', 'κολλ', 'ακαδημ', 'ινστιτ', 'τμήμα'],
+  airport: ['airport', 'αεροδρ', 'αερολιμ'],
+  stadium: ['stadium', 'arena', 'sport', 'γήπεδο', 'στάδιο', 'αθλητ'],
+  conventionCenter: ['convention', 'conference', 'congress', 'expo', 'exhibition', 'συνεδρ', 'εκθεσ'],
+};
+
+const fold = (name: string) => name.toLocaleLowerCase('el').normalize('NFD').replace(/\p{M}/gu, '');
+const saysWhatItIs = (l: Landmark) => NAME_WORDS[l.category].some((w) => fold(l.name).includes(fold(w)));
+const words = (name: string) => name.split(/[\s,;:()\-–/]+/).filter((w) => w.length > 0);
+
+/**
+ * The name a site goes by: the longest run of words that at least two of its landmarks share and
+ * that says what it is ("University of Cyprus" from "MBA Program, University of Cyprus" and
+ * "University of Cyprus Department of Physics"); otherwise the nearest landmark's own name.
+ */
+function siteName(members: readonly Landmark[], category: LandmarkCategory): string {
+  let best = '';
+  for (let i = 0; i < members.length; i++) {
+    for (let j = i + 1; j < members.length; j++) {
+      const a = words(members[i]!.name);
+      const b = words(members[j]!.name);
+      for (let x = 0; x < a.length; x++) {
+        for (let y = 0; y < b.length; y++) {
+          let n = 0;
+          while (x + n < a.length && y + n < b.length && fold(a[x + n]!) === fold(b[y + n]!)) n++;
+          const run = a.slice(x, x + n).join(' ');
+          const fits = NAME_WORDS[category].some((w) => fold(run).includes(fold(w)));
+          if (n >= 2 && fits && (run.length > best.length || (run.length === best.length && compare(run, best) < 0))) best = run;
+        }
+      }
+    }
+  }
+  return best.length > 0 ? best : members[0]!.name;
+}
+
+/**
+ * Section 5.2: the landmarks whose names say what they are, gathered into sites (same category,
+ * within its site radius of the site's nearest landmark), each at its nearest landmark's point and
+ * under its shared name. Then: the sites within their category's link radius; none is no link; a
+ * second one closer than 1.5 × the nearest's distance is AMBIGUOUS (a café between a campus and a
+ * stadium); otherwise the nearest. A place without a position is never passed here (guardrail 7).
  */
 export function linkPlace(anchor: Position, landmarks: readonly Landmark[], policy: Policy = KEY_PLACE_POLICY): LandmarkLink {
   const near = landmarks
     .filter((l, i) => landmarks.findIndex((o) => sameLandmark(o, l)) === i)
+    .filter(saysWhatItIs)
     .map((landmark) => ({ landmark, distanceM: distanceM(anchor, landmark) }))
     .filter((c) => c.distanceM <= policy.linkRadiusM[c.landmark.category])
     .sort((a, b) => a.distanceM - b.distanceM || compare(a.landmark.name, b.landmark.name));
-  const [nearest, second] = near;
+  const sites: { landmark: Landmark; distanceM: number }[] = [];
+  let remaining = near;
+  while (remaining.length > 0) {
+    const head = remaining[0]!;
+    const radius = policy.siteRadiusM[head.landmark.category];
+    const members = remaining.filter((c) => c.landmark.category === head.landmark.category && distanceM(head.landmark, c.landmark) <= radius);
+    const name = siteName(
+      members.map((c) => c.landmark),
+      head.landmark.category,
+    );
+    sites.push({ landmark: { ...head.landmark, name }, distanceM: head.distanceM });
+    remaining = remaining.filter((c) => !members.includes(c));
+  }
+  const [nearest, second] = sites;
   if (nearest === undefined) return { kind: 'unknown', reason: 'NONE_NEAR' };
   if (second !== undefined && second.distanceM < policy.linkDominance * nearest.distanceM) return { kind: 'unknown', reason: 'AMBIGUOUS' };
   return { kind: 'linked', landmark: nearest.landmark, distanceM: Math.round(nearest.distanceM) };
 }
 
-export const keyPlaceId = (l: Landmark) => nameUuid(`key-place:${l.name}:${l.category}:${l.latE4}:${l.lonE4}`);
+/**
+ * A key place's ID: its site's name and category, and its point on a 0.01° grid (about 1 km), so
+ * places near different departments of one campus share it, and an answer outlives small shifts.
+ */
+export const keyPlaceId = (l: Landmark) => nameUuid(`key-place:${l.name}:${l.category}:${Math.round(l.latE4 / 100)}:${Math.round(l.lonE4 / 100)}`);
 
 /** A place with an anchor and the landmarks stored for its cell. */
 export type AnchoredPlace = Readonly<{
@@ -183,9 +246,13 @@ export function keyPlaces(
     if (summary === undefined) continue;
     const link = linkPlace(place, place.landmarks, policy);
     if (link.kind !== 'linked') continue;
-    landmarkOf[place.merchantId] = link.landmark;
-    const id = keyPlaceId(link.landmark);
-    const group = groups.get(id) ?? { landmark: link.landmark, places: [] };
+    // Places near one site (each perhaps nearest a different department) join one key place.
+    const l = link.landmark;
+    const joined = [...groups].find(
+      ([, g]) => g.landmark.name === l.name && g.landmark.category === l.category && distanceM(g.landmark, l) <= policy.linkRadiusM[l.category],
+    );
+    const [id, group] = joined ?? [keyPlaceId(l), { landmark: l, places: [] }];
+    landmarkOf[place.merchantId] = group.landmark;
     group.places.push({ summary, observationIds: place.observationIds });
     groups.set(id, group);
   }

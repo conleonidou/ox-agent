@@ -146,7 +146,7 @@ export async function dailyCheck(): Promise<void> {
   await ingestMessages();
   new HabitRecomputation(store('personal'), systemClock).recomputeAll();
   visits().pruneUnmatched();
-  landmarks('personal').prune(anchorCells());
+  landmarks('personal').prune(placeCells());
   reconcileLeads('personal', new IntelligenceRepository(store('personal')).snapshot());
   const { conversation, notifications } = agent('personal');
   conversation.refresh();
@@ -210,7 +210,8 @@ export function deleteAllVisits(): number {
 export const landmarks = (memory: Memory) => new LandmarkStore(store(memory), clockFor(memory));
 
 /** The anchor cells of personal memory now. */
-const anchorCells = () => visits().anchors().flatMap((a) => (a.kind === 'anchor' ? [{ latE4: a.latE4, lonE4: a.lonE4 }] : []));
+/** Where key places are looked up: each place's map position, exact or from its one visit. */
+const placeCells = () => [...visits().pins().values()].map((p) => ({ latE4: p.latE4, lonE4: p.lonE4 }));
 
 /**
  * Key places as of now, computed from live observations. Personal memory uses its anchors and the
@@ -218,7 +219,7 @@ const anchorCells = () => visits().anchors().flatMap((a) => (a.kind === 'anchor'
  */
 export function keyPlacesOf(memory: Memory, entries = new IntelligenceRepository(store(memory)).snapshot()): KeyPlacesResult {
   if (memory === 'sample') return sampleKeyPlaces(landmarks('sample'), entries);
-  return readKeyPlaces(landmarks('personal'), visits().anchors(), entries);
+  return readKeyPlaces(landmarks('personal'), visits().pins().values(), entries);
 }
 
 /** Yes, No or Not now for a key place that exists now; anything else is ignored. */
@@ -258,7 +259,7 @@ export function lookupLandmarks(): Promise<number> {
     new LandmarkLookupAudit(store('personal'), systemClock, newId),
     systemClock,
     () => ({ recording: OxLocation.status().enabled, keyPlacesOn: OxPlaces.landmarksEnabled() }),
-    anchorCells,
+    placeCells,
     (decision, latE4, lonE4) => OxPlaces.nearbyLandmarks(decision, latE4, lonE4),
     (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   );

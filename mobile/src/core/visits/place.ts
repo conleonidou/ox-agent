@@ -80,6 +80,8 @@ export type PlacePin = Readonly<{
   approximate: boolean;
   /** For an approximate pin, when the visit began; null for an anchor. */
   visitArrival: number | null;
+  /** The visits and purchases the pin rests on, so whatever is derived from it can follow deletion. */
+  observationIds: readonly string[];
 }>;
 
 export function placePins(
@@ -92,14 +94,22 @@ export function placePins(
   for (const anchor of placeAnchors(visits, purchases, policy)) {
     const id = anchor.merchantId;
     if (anchor.kind === 'anchor') {
-      pins.set(id, { merchantId: id, latE4: anchor.latE4, lonE4: anchor.lonE4, approximate: false, visitArrival: null });
+      pins.set(id, { merchantId: id, latE4: anchor.latE4, lonE4: anchor.lonE4, approximate: false, visitArrival: null, observationIds: anchor.observationIds });
       continue;
     }
     if (anchor.reason !== 'NOT_ENOUGH_PURCHASES') continue;
     const seen = new Map(purchases.filter((p) => p.merchantId === id).flatMap((p) => (matches.has(p.id) ? [[matches.get(p.id)!.id, matches.get(p.id)!]] : [])));
     if (seen.size !== 1) continue;
     const [visit] = [...seen.values()];
-    pins.set(id, { merchantId: id, latE4: visit!.latE4, lonE4: visit!.lonE4, approximate: true, visitArrival: visit!.arrival });
+    const purchaseIds = purchases.filter((p) => p.merchantId === id && matches.has(p.id)).map((p) => p.id);
+    pins.set(id, {
+      merchantId: id,
+      latE4: visit!.latE4,
+      lonE4: visit!.lonE4,
+      approximate: true,
+      visitArrival: visit!.arrival,
+      observationIds: [visit!.id, ...purchaseIds].sort(),
+    });
   }
   return pins;
 }

@@ -163,7 +163,7 @@ describe('key places in personal memory', () => {
     const visits = new VisitStore(sql, fixedClock(NOW));
     const store = new LandmarkStore(sql, fixedClock(NOW));
     for (const a of visits.anchors()) if (a.kind === 'anchor') store.record(a, { kind: 'found', landmarks: [UNI] });
-    const read = () => readKeyPlaces(store, visits.anchors(), new IntelligenceRepository(sql).snapshot());
+    const read = () => readKeyPlaces(store, visits.pins().values(), new IntelligenceRepository(sql).snapshot());
     return { sql, zorbas, lab, visits, store, read };
   };
 
@@ -175,6 +175,32 @@ describe('key places in personal memory', () => {
     expect(keyPlaces[0]).toMatchObject({ landmark: UNI, purchases: 4, lastPurchaseMillis: NOW - 2 * DAY + 5 * MIN, answer: null, ask: true });
     expect(keyPlaces[0]!.places.map((p) => p.name).sort()).toEqual(['Lab', 'Zorbas']);
     expect(keyPlaces[0]!.observationIds).toContain('wallet:Zorbas-0');
+  });
+
+  it('looks up and links a place from its one visit during an Apple Pay purchase (owner decision, 6 November 2026)', () => {
+    const sql = openLifeGraph(nodeSqlite());
+    // Two purchases during one long visit: no anchor, but one paid visit gives its position.
+    const visits = new VisitStore(sql, fixedClock(NOW));
+    const recorder = new PurchaseRecorder(sql, fixedClock(NOW));
+    const arrival = NOW - 2 * DAY;
+    visits.record({ arrival, departure: arrival + 4 * HOUR, latE4: 351_702, lonE4: 333_581, accuracyM: 78, receivedAt: arrival + 5 * HOUR });
+    [10, 130].forEach((m, i) => {
+      const p = validateWalletPurchase({ merchant: 'Zorbas', amount: '€4.20', receivedAtMillis: arrival + m * MIN });
+      if (p.kind !== 'purchase') throw new Error(p.reason);
+      recorder.recordWallet(`Zorbas-${i}`, p.value);
+    });
+    recorder.confirmPlace('ZORBAS', 'Zorbas');
+    const zorbas = new IntelligenceRepository(sql).snapshot().find((e) => e.merchant.displayName === 'Zorbas')!.merchant.id;
+    expect(visits.anchors()).toMatchObject([{ kind: 'unknown', reason: 'NOT_ENOUGH_PURCHASES' }]);
+    const pins = [...visits.pins().values()];
+    expect(pins).toMatchObject([{ merchantId: zorbas, latE4: 351_702, approximate: true }]);
+    const store = new LandmarkStore(sql, fixedClock(NOW));
+    store.record(pins[0]!, { kind: 'found', landmarks: [UNI] });
+    const read = () => readKeyPlaces(store, visits.pins().values(), new IntelligenceRepository(sql).snapshot());
+    expect(read().landmarkOf).toEqual({ [zorbas]: UNI });
+    // Deleting the visit removes the position, and the link with it (guardrail 8).
+    expect(visits.delete(visits.recent(1)[0]!.id)).toBe(true);
+    expect(read().landmarkOf).toEqual({});
   });
 
   it('removes the key place at once when a purchase behind its anchor is deleted (guardrail 8)', () => {
