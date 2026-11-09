@@ -7,8 +7,10 @@ import { KeyboardStickyView, useKeyboardState } from 'react-native-keyboard-cont
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MAX_QUESTION, type AgentMessage } from '@/core/agent';
+import { PLACE_QUESTION_TOPIC, PLACE_REPLY_TOPIC, placeName } from '@/core/places';
 import { QUESTION_TOPIC, REPLY_TOPIC } from '@/core/visits';
 import { KeyPlaceReplies } from '@/components/key-place-replies';
+import { PlaceReplies } from '@/components/place-replies';
 import { localDay } from '@/components/visit-time';
 import { useLifeGraph } from '@/state/life-graph';
 import {
@@ -60,31 +62,39 @@ function rows(messages: readonly AgentMessage[]): Row[] {
   return out;
 }
 
+/** The two kinds of question OX asks in the chat, each paired only with its own replies. */
+const ASKS = [
+  { question: QUESTION_TOPIC, reply: REPLY_TOPIC },
+  { question: PLACE_QUESTION_TOPIC, reply: PLACE_REPLY_TOPIC },
+] as const;
+
 /**
- * Key place questions in reading order: each answered one right before its reply, open ones last above
- * their suggested replies (presentation only; the stored order is unchanged).
+ * OX's questions (key places and places) in reading order: each answered one right before its reply,
+ * open ones last above their suggested replies (presentation only; the stored order is unchanged).
  */
 function lastAsked(messages: readonly AgentMessage[], open: readonly { messageId: string }[]): readonly AgentMessage[] {
-  const isQuestion = (m: AgentMessage) => m.topic?.startsWith(QUESTION_TOPIC) === true;
-  const isReply = (m: AgentMessage) => m.role === 'USER' && m.topic?.startsWith(REPLY_TOPIC) === true;
+  const askOf = (m: AgentMessage) => ASKS.findIndex((a) => m.topic?.startsWith(a.question) === true);
+  const replyOf = (m: AgentMessage) => (m.role === 'USER' ? ASKS.findIndex((a) => m.topic?.startsWith(a.reply) === true) : -1);
   const openIds = new Set(open.map((q) => q.messageId));
-  // Each reply is drawn right after the question it answers: the nearest earlier question not yet
-  // paired. Open questions go last, above their suggested replies.
-  const waiting: AgentMessage[] = [];
+  // Each reply is drawn right after the question it answers: the nearest earlier question of its kind
+  // not yet paired. Open questions go last, above their suggested replies.
+  const waiting: AgentMessage[][] = ASKS.map(() => []);
   const out: AgentMessage[] = [];
   for (const m of messages) {
-    if (isQuestion(m)) {
-      if (!openIds.has(m.id)) waiting.push(m);
+    const ask = askOf(m);
+    if (ask !== -1) {
+      if (!openIds.has(m.id)) waiting[ask].push(m);
       continue;
     }
-    if (isReply(m)) {
-      const question = waiting.pop();
+    const reply = replyOf(m);
+    if (reply !== -1) {
+      const question = waiting[reply].pop();
       if (question !== undefined) out.push(question);
     }
     out.push(m);
   }
   // A question whose reply was deleted (Forget this) stays where it was asked, as history.
-  const unpaired = new Set(waiting.map((m) => m.id));
+  const unpaired = new Set(waiting.flat().map((m) => m.id));
   const placed = messages.filter((m) => unpaired.has(m.id));
   const result = out.slice();
   for (const q of placed) {
@@ -174,7 +184,15 @@ function Conversation() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { q, focus } = useLocalSearchParams<{ q?: string; focus?: string }>();
-  const { mode, entries, messages, refreshConversation, ask, thinking, openQuestions } = useLifeGraph();
+  const { mode, entries, messages, refreshConversation, ask, thinking, openQuestions, answerPlaceName } = useLifeGraph();
+  // "Something else" on a place's name hands the composer over for the name on the sign: the one place
+  // in OX's questions where the person types. It ends when the question does.
+  const open = openQuestions.at(-1);
+  const nameQuestion = open?.about === 'place' && open.step === 'name' ? open : null;
+  const [namingFor, setNamingFor] = useState<string | null>(null);
+  const naming = nameQuestion !== null && namingFor === nameQuestion.messageId;
+  const [askDraft, setAskDraft] = useState<string | null>(null);
+  const [invalidName, setInvalidName] = useState(false);
   // Messages not here when the chat opened arrived while it was open, so they animate in.
   const [seen] = useState<ReadonlySet<string>>(() => new Set(messages.map((m) => m.id)));
   // A question handed over from a card is prefilled, never sent on the user's behalf.
@@ -196,8 +214,51 @@ function Conversation() {
     void list.current?.scrollToEnd({ animated: true });
   }, [messages.length, thinking, openQuestions.length]);
 
+  // If the name question closes some other way, the composer goes back to asking.
+  useEffect(() => {
+    if (namingFor === null || naming) return;
+    setNamingFor(null);
+    setInvalidName(false);
+    setDraft(askDraft ?? '');
+    setAskDraft(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [naming, namingFor]);
+  const setNaming = (on: boolean) => {
+    if (nameQuestion === null || on === naming) return;
+    setInvalidName(false);
+    if (on) {
+      // Keep the question the person was writing, and give it back when the naming ends.
+      setAskDraft(draft);
+      setDraft('');
+    } else {
+      setDraft(askDraft ?? '');
+      setAskDraft(null);
+    }
+    setNamingFor(on ? nameQuestion.messageId : null);
+  };
+  // The name is checked by the same fixed rule state applies (placeName); an invalid one stays in the
+  // field with one line saying how to fix it.
+  const sendName = (text: string) => {
+    if (nameQuestion === null) return;
+    const name = placeName(text);
+    if (name === null) {
+      setInvalidName(true);
+      return;
+    }
+    haptic.commit();
+    setNamingFor(null);
+    setInvalidName(false);
+    setDraft(askDraft ?? '');
+    setAskDraft(null);
+    answerPlaceName(nameQuestion.merchantId, name);
+  };
+
   // One haptic per send, on the same frame the message appears; never the only feedback.
   const send = (text: string) => {
+    if (naming) {
+      sendName(text);
+      return;
+    }
     if (text.trim().length === 0 || thinking) return;
     haptic.commit();
     setDraft('');
@@ -225,7 +286,7 @@ function Conversation() {
           maintainVisibleContentPosition={{ startRenderingFromBottom: true, autoscrollToBottomThreshold: 0.2 }}
           ListHeaderComponent={Intro}
           ListEmptyComponent={NoMessages}
-          ListFooterComponent={thinking ? Thinking : KeyPlaceReplies}
+          ListFooterComponent={thinking ? Thinking : open?.about === 'place' ? <PlaceReplies naming={naming} onNaming={setNaming} /> : KeyPlaceReplies}
           ItemSeparatorComponent={Gap}
           renderItem={({ item }) =>
             item.kind === 'day' ? (
@@ -251,23 +312,34 @@ function Conversation() {
             </ScrollView>
           ) : null}
           {failed ? <Text variant="muted">That message could not be saved. Try again.</Text> : null}
+          {naming && invalidName ? <Text variant="muted">Use letters, digits and spaces, up to 40.</Text> : null}
           <View style={styles.row}>
             <Input
+              // A new field for the name, so the keyboard comes up for it and its settings apply.
+              key={naming ? 'name' : 'ask'}
               style={styles.input}
               value={draft}
-              onChangeText={setDraft}
-              placeholder="Ask OX about a place"
-              maxLength={MAX_QUESTION}
-              multiline
-              autoFocus={focus === '1'}
-              accessibilityLabel="Message to OX"
+              onChangeText={(text) => {
+                setDraft(text);
+                if (invalidName) setInvalidName(false);
+              }}
+              placeholder={naming ? 'Name on the sign' : 'Ask OX about a place'}
+              maxLength={naming ? 40 : MAX_QUESTION}
+              multiline={!naming}
+              autoFocus={naming || focus === '1'}
+              autoCapitalize={naming ? 'words' : 'sentences'}
+              autoCorrect={!naming}
+              returnKeyType={naming ? 'send' : 'default'}
+              submitBehavior={naming ? 'submit' : undefined}
+              onSubmitEditing={naming ? () => sendName(draft) : undefined}
+              accessibilityLabel={naming ? 'Name on the sign' : 'Message to OX'}
             />
             <IconButton
               glyph="↑"
               variant="filled"
               style={styles.sendButton}
               onPress={() => send(draft)}
-              disabled={draft.trim().length === 0 || thinking}
+              disabled={draft.trim().length === 0 || (thinking && !naming)}
               accessibilityLabel="Send"
             />
           </View>

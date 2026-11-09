@@ -1,3 +1,4 @@
+import { SymbolView, type SFSymbol } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 
 import { Text } from './text';
@@ -20,28 +21,36 @@ export function Chevron() {
 }
 
 /**
- * A detail page's hero glyph: a large letter (or "OX") inside a thin grey ring. Decorative, hidden
- * from VoiceOver because the name always appears beside it.
+ * A detail page's hero glyph: a large letter (or "OX") inside a thin grey ring, or the SF Symbol of
+ * a place's kind when OX knows it, with the letter as fallback. Decorative, hidden from VoiceOver
+ * because the name always appears beside it.
  */
-export function GlyphRing({ label, size = 88 }: { label: string; size?: number }) {
+export function GlyphRing({ label, size = 88, symbol }: { label: string; size?: number; symbol?: SFSymbol }) {
   const theme = useTheme();
   const inner = size - 16;
+  const letter = (
+    <Text
+      style={{
+        color: theme.foreground,
+        fontSize: inner * (label.length > 1 ? 0.34 : 0.44),
+        lineHeight: inner * 0.5,
+        fontWeight: '700',
+        letterSpacing: label.length > 1 ? -0.4 : 0,
+      }}>
+      {label}
+    </Text>
+  );
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[styles.ring, { width: size, height: size, borderColor: theme.border }]}>
       <View style={[styles.inner, { width: inner, height: inner, backgroundColor: theme.muted }]}>
-        <Text
-          style={{
-            color: theme.foreground,
-            fontSize: inner * (label.length > 1 ? 0.34 : 0.44),
-            lineHeight: inner * 0.5,
-            fontWeight: '700',
-            letterSpacing: label.length > 1 ? -0.4 : 0,
-          }}>
-          {label}
-        </Text>
+        {symbol !== undefined ? (
+          <SymbolView name={symbol} size={inner * 0.46} weight="medium" type="monochrome" tintColor={theme.foreground} fallback={letter} />
+        ) : (
+          letter
+        )}
       </View>
     </View>
   );

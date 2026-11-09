@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Briefing } from '@/components/briefing';
 import { NewPlacesCard, UnreadPurchasesCard } from '@/components/memory-progress';
 import { OxOrb, ORB_SIZE } from '@/components/ox-orb';
+import { PlaceMark, kindWord, placeTitle } from '@/components/place-mark';
 import { PlacesMap } from '@/components/places-map';
 import { SetupCard } from '@/components/setup-card';
 import { LEAD_MIN_PURCHASES_365D } from '@/core/leads';
@@ -26,12 +27,10 @@ import {
   EmptyTitle,
   Footnote,
   LinkRow,
-  Monogram,
   PressableScale,
   SectionHeader,
   Separator,
   Text,
-  initial,
   radius,
   spacing,
   useTheme,
@@ -56,22 +55,25 @@ function placeLine(entry: IntelligenceEntry): string {
 function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
   const theme = useTheme();
   const router = useRouter();
-  const { subscriptions, leadMatch, memoryParams } = useLifeGraph();
+  const { subscriptions, leadMatch, memoryParams, understandingOf } = useLifeGraph();
   const offer = leadMatch(entry);
   const subscribed = subscriptions.some((c) => c.merchantId === entry.merchant.id);
-  const line = subscribed ? `${placeLine(entry)} · subscribed` : placeLine(entry);
+  const understanding = understandingOf[entry.merchant.id] ?? null;
+  const title = placeTitle(understanding, entry.merchant.displayName);
+  // The kind leads the line, quietly: "Petrol station · Learning · 1 of about 3 purchases".
+  const line = [kindWord(understanding), placeLine(entry), subscribed ? 'subscribed' : null].filter((part) => part !== null).join(' · ');
   return (
     <PressableScale
       style={[styles.card, { backgroundColor: theme.card }]}
       accessibilityRole="button"
-      accessibilityLabel={`${entry.merchant.displayName}. ${line}`}
+      accessibilityLabel={`${title}. ${line}`}
       accessibilityHint="Opens this place"
       onPress={() => router.push({ pathname: '/relationship/[merchantId]', params: { merchantId: entry.merchant.id, ...memoryParams } })}>
       <View style={styles.cardTop}>
-        <Monogram label={initial(entry.merchant.displayName)} />
+        <PlaceMark understanding={understanding} cardName={entry.merchant.displayName} />
         <View style={styles.cardText}>
           <Text variant="heading" numberOfLines={1}>
-            {entry.merchant.displayName}
+            {title}
           </Text>
           <Text variant="muted" numberOfLines={2}>
             {line}
