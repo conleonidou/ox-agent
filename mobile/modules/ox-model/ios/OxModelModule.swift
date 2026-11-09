@@ -185,9 +185,15 @@ actor OxModelRuntime {
     return folder
   }()
 
-  private static let answerTokens = 160
+  /**
+   Whether the OX model reasons before answering. Off in every shipped build; `OXModelThinking` in
+   Info.plist turns it on only for a Model check build that measures it (docs/ox-model-design.md,
+   section 10). Reasoning then gets its own budget and is routed apart from the answer.
+   */
+  private static let thinking = Bundle.main.object(forInfoDictionaryKey: "OXModelThinking") as? Bool ?? false
+  private static let answerTokens = thinking ? 1_024 : 160
   private static let purchaseTokens = 128
-  private static let timeLimit: Duration = .seconds(15)
+  private static let timeLimit: Duration = .seconds(thinking ? 60 : 15)
 
   private let model: MLXLanguageModel?
 
@@ -201,7 +207,7 @@ actor OxModelRuntime {
     // renders the chat template with thinking off.
     model = MLXLanguageModel(
       configuration: ModelConfiguration(directory: folder),
-      capabilities: [.guidedGeneration],
+      capabilities: Self.thinking ? [.guidedGeneration, .reasoning] : [.guidedGeneration],
       weightsLocation: { _ in folder },
       load: { _, _ in try await loadModelContainer(from: folder, using: #huggingFaceTokenizerLoader()) }
     )
@@ -218,7 +224,18 @@ actor OxModelRuntime {
   func respond(instructions: String, prompt: String) async throws -> String {
     let session = try session(instructions)
     let options = GenerationOptions(sampling: .greedy, maximumResponseTokens: Self.answerTokens)
-    return try await serialized { try await session.respond(to: prompt, options: options).content }
+    let text = try await serialized { try await session.respond(to: prompt, options: options).content }
+    return Self.finalAnswer(text)
+  }
+
+  /**
+   The answer without any reasoning before it. LFM3 can still think when its template is told not
+   to, writing its reasoning, then `</think>`, then the answer; only the part after the last
+   `</think>` is the answer. The app's validation also refuses any markup left over.
+   */
+  static func finalAnswer(_ text: String) -> String {
+    guard let end = text.range(of: "</think>", options: .backwards) else { return text }
+    return String(text[end.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
   func proposePurchase(instructions: String, message: String) async throws -> [String: Any] {

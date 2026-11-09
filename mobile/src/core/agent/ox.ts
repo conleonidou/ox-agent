@@ -143,6 +143,8 @@ export function factsFor(places: readonly IntelligenceEntry[], now: number, samp
 export const instructionsFor = (facts: string) => `${OX_INSTRUCTIONS}\n\nFACTS:\n${facts}`;
 
 const NUMBER = /\d+(?:[.,]\d+)?/g;
+/** A model's reasoning or chat markup leaking into its answer (LFM3 can think even when told not to). */
+const MARKUP = /<\/?think>|<\|[a-z_]+\|>|<\/?(?:tool_call|channel)>/i;
 const CONTACT = /https?:\/\/|www\.|\S+@\S+\.\S+/i;
 
 /**
@@ -254,7 +256,7 @@ export function validateAnswer(
 ): AgentMessageDraft | null {
   if (raw === null) return null;
   const text = raw.trim().replace(/\s+/g, ' ');
-  if (text.length === 0 || text.length > MAX_OX_ANSWER || CONTACT.test(text)) return null;
+  if (text.length === 0 || text.length > MAX_OX_ANSWER || CONTACT.test(text) || MARKUP.test(text)) return null;
   const allowedNumbers = new Set([...(facts.match(NUMBER) ?? []), ...(question.match(NUMBER) ?? [])]);
   if ((text.match(NUMBER) ?? []).some((n) => !allowedNumbers.has(n))) return null;
   const { named } = names(text, known);

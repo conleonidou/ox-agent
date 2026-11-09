@@ -124,6 +124,12 @@ describe('validateAnswer', () => {
   const facts = factsFor([coffee], NOW, false);
   const check = (text: string, question = 'How is Coffee Lab?') => validateAnswer(text, question, facts, [coffee], [coffee, bakery], false);
 
+  it('refuses an answer with reasoning or chat markup in it', () => {
+    expect(check('I should check the gap first.</think>You usually go to Coffee Lab every 7 days.')).toBeNull();
+    expect(check('<think></think>You usually go to Coffee Lab every 7 days.')).toBeNull();
+    expect(check('You usually go to Coffee Lab every 7 days.<|im_end|>')).toBeNull();
+  });
+
   it('accepts a grounded answer and ties it to the purchases it was given', () => {
     expect(check('  You usually go to Coffee Lab every 7 days, but your last visit was 35 days ago. ')).toEqual({
       role: 'AGENT',
