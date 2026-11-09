@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import OxModel from '../../modules/ox-model';
-import { EVAL_MESSAGES } from '@/eval/cases';
+import { EVAL_MEMORIES, EVAL_MESSAGES } from '@/eval/cases';
 import { MESSAGE_INSTRUCTIONS, MERCHANT_INSTRUCTIONS } from '@/core/agent';
 import { p95, runModelCheck, type ModelCheckResult } from '@/eval/model-check';
 import { modelAvailability, modelFor, type ModelBackend } from '@/platform/model';
@@ -108,6 +108,8 @@ export default function ModelCheck() {
   // oxagent://model-check?run=1 starts the check on opening; every=2 runs every other case only.
   const { run: autorun, backends: named, every: everyParam } = useLocalSearchParams<{ run?: string; backends?: string; every?: string }>();
   const every = Math.max(1, Math.min(10, Number.parseInt(everyParam ?? '1', 10) || 1));
+  const questionCount = Math.ceil(EVAL_MEMORIES.reduce((n, m) => n + m.questions.length, 0) / every);
+  const messageCount = Math.ceil(EVAL_MESSAGES.length / every);
   const backends = named === undefined ? DEFAULT_BACKENDS : named.split(',').filter((b): b is ModelBackend => b === 'system' || b === 'ox');
 
   const run = async () => {
@@ -146,7 +148,7 @@ export default function ModelCheck() {
       <Card>
         <CardHeader>
           <CardTitle>Model check</CardTitle>
-          <CardDescription>80 questions over 5 fictional memories and 60 made-up bank messages, through the OX model and the app’s own checks.</CardDescription>
+          <CardDescription>{`${questionCount} questions over 5 fictional memories and ${messageCount} made-up bank messages${every > 1 ? ` (every ${every === 2 ? 'other' : `${every}th`} one)` : ''}, through the OX model and the app’s own checks.`}</CardDescription>
         </CardHeader>
         <CardContent>
           {running !== null ? (
