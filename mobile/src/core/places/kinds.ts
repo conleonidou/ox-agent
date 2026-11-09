@@ -66,19 +66,29 @@ export type EvidenceKey = (typeof EVIDENCE_KEYS)[number];
 
 export const isEvidenceKey = (v: unknown): v is EvidenceKey => typeof v === 'string' && (EVIDENCE_KEYS as readonly string[]).includes(v);
 
-export type ProposalConfidence = 'low' | 'medium' | 'high';
+export type PlaceConfidence = 'low' | 'medium' | 'high';
 
 /** A proposal that passed validatePlaceProposal (section 3.3). knownAs is only ever a question. */
 export type PlaceProposal = Readonly<{
   kind: PlaceKind | 'unsure';
-  confidence: ProposalConfidence;
+  confidence: PlaceConfidence;
   because: readonly EvidenceKey[];
   /** A name the person might know it by, or ''. */
   knownAs: string;
 }>;
 
-/** What the model reads about one place: the lines of `text`, each prefixed by its key. */
-export type PlaceEvidencePack = Readonly<{ merchantId: string; keys: readonly EvidenceKey[]; text: string }>;
+/**
+ * What the model reads about one place (section 3.1). `items` holds each key's short lines
+ * ("20.00 EUR", "Sat 13:05"); a key with no lines is absent, and `keys` lists those present, in
+ * EVIDENCE_KEYS order. `text` is the same lines as the model reads them, each prefixed by its key
+ * ("amounts: 20.00 EUR"). No coordinates and no dates beyond weekday and hour.
+ */
+export type PlaceEvidence = Readonly<{
+  merchantId: string;
+  keys: readonly EvidenceKey[];
+  items: Readonly<Partial<Record<EvidenceKey, readonly string[]>>>;
+  text: string;
+}>;
 
 /** What OX holds about a place's nature, for the UI and the facts. */
 export type PlaceUnderstanding = Readonly<{
