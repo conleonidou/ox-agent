@@ -107,6 +107,9 @@ function PlaceLines({ places }: { places: PlaceScore }) {
       {places.wrongHighTexts.map((t) => (
         <Text key={t} variant="muted">{t}</Text>
       ))}
+      {places.failedTexts.map((t, i) => (
+        <Text key={`failed-${i}`} variant="muted">{`No valid proposal: ${t}`}</Text>
+      ))}
     </>
   );
 }

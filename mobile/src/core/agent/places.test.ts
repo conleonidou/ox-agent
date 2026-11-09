@@ -89,6 +89,24 @@ describe('parsePlaceProposal', () => {
   });
 });
 
+describe('parsePlaceProposal with the pack', () => {
+  it('reads quoted evidence as the key whose line holds it, as the OX model wrote on the iPhone', () => {
+    const iphone = '{"kind":"unsure","confidence":"low","because":["Coral - Ps54","Sat 13:05"],"knownAs":""}';
+    expect(parsePlaceProposal(iphone)).toBeNull();
+    expect(parsePlaceProposal(iphone, CORAL)).toEqual({ kind: 'unsure', confidence: 'low', because: ['name', 'times'], knownAs: '' });
+    expect(parsePlaceProposal('{"kind":"fuel","confidence":"medium","because":["stays: 47 min","BoomToys","20.00 EUR"],"knownAs":""}', CORAL)?.because).toEqual([
+      'stays',
+      'nearby',
+      'amounts',
+    ]);
+  });
+
+  it('still refuses evidence the pack does not hold', () => {
+    for (const because of ['["Shell logo"]', '["landmark: University of Cyprus"]', '["m"]', '["brand"]'])
+      expect(parsePlaceProposal(`{"kind":"fuel","confidence":"medium","because":${because},"knownAs":""}`, CORAL)).toBeNull();
+  });
+});
+
 describe('validatePlaceProposal', () => {
   it('keeps a proposal resting on evidence the pack has', () => {
     expect(validatePlaceProposal(proposal({ because: ['name', 'stays', 'name'], knownAs: '  Shell  ' }), CORAL)).toEqual(proposal({ because: ['name', 'stays'], knownAs: 'Shell' }));

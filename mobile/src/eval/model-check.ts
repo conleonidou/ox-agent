@@ -89,7 +89,13 @@ export type PlaceScore = {
   /** The app's peak memory during this mode, in MB, when measured; else 0. */
   peakMB: number;
   wrongHighTexts: string[];
+  /** The first few replies that gave no valid proposal, as read after any reasoning, to see why. */
+  failedTexts: string[];
 };
+
+/** How many failed replies a mode keeps, and how much of each. */
+const FAILED_SHOWN = 3;
+const FAILED_CHARS = 200;
 
 const comparable = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
@@ -215,13 +221,19 @@ export async function runModelCheck(
       ceilings: 0,
       peakMB: options.memoryMB?.() ?? 0,
       wrongHighTexts: [],
+      failedTexts: [],
     };
     scores.push(places);
     for (const c of placeCases) {
       const start = now();
       // The check runs one request at a time, so nothing should stop a proposal; one that is stopped
     // counts as no proposal.
-    const proposal = await proposePlace(model, c.pack, { think }).catch(() => null);
+      let reply: string | null = null;
+      const recording: OxModel = {
+        respond: async (...args) => (reply = await model.respond(...args)),
+        proposePurchase: (...args) => model.proposePurchase(...args),
+      };
+      const proposal = await proposePlace(recording, c.pack, { think }).catch(() => null);
       places.millis.push(now() - start);
       const measured = (await options.lastRun?.().catch(() => null)) ?? null;
       if (measured != null) {
@@ -240,6 +252,12 @@ export async function runModelCheck(
         places.right += 1;
       }
       if (proposal !== null) places.valid += 1;
+      else if (places.failedTexts.length < FAILED_SHOWN) {
+        const text: string = reply ?? '(no reply)';
+        const at = text.lastIndexOf('</think>');
+        const answer = (at < 0 ? text : text.slice(at + '</think>'.length)).trim();
+        places.failedTexts.push(`${c.pack.items.name?.[0] ?? c.pack.merchantId} → ${answer.slice(0, FAILED_CHARS) || '(empty after reasoning)'}`);
+      }
       if (proposal?.kind === 'unsure') places.unsure += 1;
       if (proposal !== null && proposal.kind !== 'unsure' && proposal.confidence === 'high') {
         places.high += 1;
