@@ -272,7 +272,7 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
           {kind === null ? standing : `${kind} · ${standing}`}
         </DetailHeader>
         {understanding?.knownAs != null ? (
-          <Text variant="muted" style={styles.near}>{`${entry.merchant.displayName} on your card`}</Text>
+          <Text variant="muted" style={styles.card}>{`${entry.merchant.displayName} on your card`}</Text>
         ) : null}
         <NearLine merchantId={entry.merchant.id} />
         <AskedInChat merchantId={entry.merchant.id} />
@@ -488,6 +488,8 @@ const styles = StyleSheet.create({
   // The near line sits close under the header's own line; its 44 pt row overlaps the header's gap.
   title: { gap: 0, alignItems: 'center' },
   near: { textAlign: 'center', marginTop: spacing[1] },
+  // The card name under a name the person gave; room below for the near line's 44 pt row to overlap.
+  card: { textAlign: 'center', marginTop: spacing[1], marginBottom: spacing[2] },
   nearText: { textAlign: 'center', flexShrink: 1 },
   // A 44 pt row around the one line, centred under the name.
   nearLink: { minHeight: 44, marginTop: -spacing[2], flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[1], paddingHorizontal: spacing[3] },

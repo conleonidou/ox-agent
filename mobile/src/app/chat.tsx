@@ -224,7 +224,7 @@ function Conversation() {
   // The name is checked by the same fixed rule state applies (placeName); an invalid one stays in the
   // field with one line saying how to fix it.
   const sendName = (text: string) => {
-    if (nameQuestion === null) return;
+    if (nameQuestion === null || text.trim().length === 0) return;
     const name = placeName(text);
     if (name === null) {
       setInvalidName(true);
@@ -313,6 +313,7 @@ function Conversation() {
               autoCapitalize={naming ? 'words' : 'sentences'}
               autoCorrect={!naming}
               returnKeyType={naming ? 'send' : 'default'}
+              enablesReturnKeyAutomatically={naming}
               submitBehavior={naming ? 'submit' : undefined}
               onSubmitEditing={naming ? () => sendName(nameDraft) : undefined}
               accessibilityLabel={naming ? 'Name on the sign' : 'Message to OX'}
