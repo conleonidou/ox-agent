@@ -120,6 +120,8 @@ public class OxModelModule: Module {
   }
 
   static let unavailable = Exception(name: "ModelUnavailable", description: "The on-device model is not available")
+  /// A background (thinking-first) request stopped so the person's request could run; ask again later.
+  static let cancelled = Exception(name: "ModelCancelled", description: "Stopped for a request from the person", code: "ERR_MODEL_CANCELLED")
 }
 
 enum Backend: String {
@@ -195,6 +197,13 @@ enum OxLanguageModel {
  aren't time-sensitive, so they get no reasoning budget, only a ceiling the healthy case never reaches.
  Thinking uses LFM3's reasoning sampling from its model card (temperature 1.0, top-p 0.95, top-k 20,
  no repetition penalty) with the same fixed seed, so the same evidence gives the same proposal.
+
+ The person always comes first: a thinking-first request is background work, so any other request
+ (a chat answer, the Home briefing, a bank message) cancels it, running or queued, and runs at once.
+ Generation stops within a token: this loop checks for cancellation after every event, and ending
+ the stream cancels MLX's generation task, whose token loop checks `Task.isCancelled` each step. The
+ cancelled request fails with `ModelCancelled` (`ERR_MODEL_CANCELLED`), so its caller can tell it
+ from a failure and ask again later.
  */
 @available(iOS 27.0, *)
 actor OxModelRuntime {
@@ -225,8 +234,10 @@ actor OxModelRuntime {
     let millis: Double
     /// True when it stopped at the token ceiling or the time limit.
     let ceiling: Bool
+    /// True when a request from the person stopped it.
+    let cancelled: Bool
 
-    var dictionary: [String: Any] { ["think": think, "tokens": tokens, "millis": millis, "ceiling": ceiling] }
+    var dictionary: [String: Any] { ["think": think, "tokens": tokens, "millis": millis, "ceiling": ceiling, "cancelled": cancelled] }
   }
 
   private var container: ModelContainer?
@@ -248,7 +259,20 @@ actor OxModelRuntime {
   /// The request before this one; each waits for it, so calls run one at a time.
   private var last: Task<Void, Never> = Task {}
 
+  /// Thinking-first requests running or queued, and those a request from the person stopped.
+  private var background: [UUID: Task<Run, Error>] = [:]
+  private var stopped: Set<UUID> = []
+
+  /// Stops every background request at once, so the person's request runs next.
+  private func stopBackground() {
+    for (id, task) in background {
+      stopped.insert(id)
+      task.cancel()
+    }
+  }
+
   func respond(instructions: String, prompt: String, think: Bool = false) async throws -> String {
+    if !think { stopBackground() }
     let container = try await loaded()
     var parameters = container.defaultGenerateParameters
     parameters.seed = Self.seed
@@ -264,7 +288,10 @@ actor OxModelRuntime {
     let generateParameters = parameters
     let limit = think ? Self.thinkingTimeLimit : Self.timeLimit
     let started = ContinuousClock.now
-    let run = try await serialized(limit: limit + .seconds(5)) {
+    let id = UUID()
+    let task = enqueue(limit: limit + .seconds(5)) {
+      // Stopped while it waited for the request before it: never starts.
+      if Task.isCancelled { return Run(answer: "", tokens: 0, ceiling: false, timedOut: false, cancelled: true) }
       let session = ChatSession(
         container, instructions: instructions, generateParameters: generateParameters,
         additionalContext: ["enable_thinking": think])
@@ -275,8 +302,14 @@ actor OxModelRuntime {
       var pieces = 0
       var stoppedAtLength = false
       var timedOut = false
+      var cancelled = false
       let deadline = ContinuousClock.now + limit
       for try await event in session.streamDetails(to: prompt) {
+        // Leaving the loop ends the stream, which cancels MLX's generation between tokens.
+        if Task.isCancelled {
+          cancelled = true
+          break
+        }
         switch event {
         case .chunk(let text):
           answer += text
@@ -292,10 +325,24 @@ actor OxModelRuntime {
           break
         }
       }
-      return Run(answer: answer, tokens: tokens ?? pieces, ceiling: stoppedAtLength || timedOut, timedOut: timedOut)
+      return Run(answer: answer, tokens: tokens ?? pieces, ceiling: stoppedAtLength || timedOut, timedOut: timedOut, cancelled: cancelled || Task.isCancelled)
+    }
+    if think { background[id] = task }
+    defer {
+      background[id] = nil
+      stopped.remove(id)
+    }
+    let run: Run
+    do {
+      run = try await task.value
+    } catch {
+      // A stopped request can also end in the time limit's or MLX's cancellation error.
+      if stopped.contains(id) { throw OxModelModule.cancelled }
+      throw error
     }
     let elapsed = ContinuousClock.now - started
-    lastRun = RunMeasure(think: think, tokens: run.tokens, millis: elapsed / .milliseconds(1), ceiling: run.ceiling)
+    lastRun = RunMeasure(think: think, tokens: run.tokens, millis: elapsed / .milliseconds(1), ceiling: run.ceiling, cancelled: run.cancelled)
+    if run.cancelled || stopped.contains(id) { throw OxModelModule.cancelled }
     // Without the chat limits, a request that hit its time limit failed, as before. A thought cut
     // off at the ceiling has no answer, so it gives none rather than half a thought.
     if run.timedOut && !think { throw OxModelModule.unavailable }
@@ -308,6 +355,7 @@ actor OxModelRuntime {
     let tokens: Int
     let ceiling: Bool
     let timedOut: Bool
+    let cancelled: Bool
   }
 
   /**
@@ -330,14 +378,16 @@ actor OxModelRuntime {
     return loaded
   }
 
-  private func serialized<T: Sendable>(limit: Duration, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
+  /// Queues `work` after the request before it, so calls run one at a time; cancelling the returned
+  /// task stops `work` (the time limit's group passes the cancellation on).
+  private func enqueue<T: Sendable>(limit: Duration, _ work: @escaping @Sendable () async throws -> T) -> Task<T, Error> {
     let previous = last
     let task = Task {
       await previous.value
       return try await Self.limited(limit, work)
     }
     last = Task { _ = try? await task.value }
-    return try await task.value
+    return task
   }
 
   /// Runs `work`, failing after `limit`.

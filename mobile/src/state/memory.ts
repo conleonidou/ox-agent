@@ -5,6 +5,7 @@ import {
   factPlaces,
   factsFor,
   MESSAGE_INSTRUCTIONS,
+  ModelCancelledError,
   NO_KEY_PLACES,
   placeProposalsLeftToday,
   proposePlace,
@@ -32,6 +33,7 @@ import type { PlaceQuestion } from '@/core/places';
 import {
   PlaceChat,
   PlaceProposalRunner,
+  PROPOSAL_CANCELLED,
   PlaceUnderstandingStore,
   readPlaces,
   type KindAnswer,
@@ -330,12 +332,17 @@ export function useCardName(memory: Memory, merchantId: string): void {
 const proposalAsks: number[] = [];
 
 /**
- * The model's checked proposal for a place's pack, thinking first (core/agent/places.ts). Each ask
- * counts towards MAX_PLACE_PROPOSALS_PER_DAY, whatever the model replies.
+ * The model's checked proposal for a place's pack, thinking first (core/agent/places.ts). One the
+ * person's own request stopped (ModelCancelledError) is PROPOSAL_CANCELLED: the runner then stores
+ * nothing, doesn't count it and asks again on its next run.
  */
-const proposeWith: ProposePlace = (pack) => {
-  proposalAsks.push(systemClock.now());
-  return proposePlace(deviceModel, pack);
+const proposeWith: ProposePlace = async (pack) => {
+  try {
+    return await proposePlace(deviceModel, pack);
+  } catch (e) {
+    if (e instanceof ModelCancelledError) return PROPOSAL_CANCELLED;
+    throw e;
+  }
 };
 
 let placeProposals: PlaceProposalRunner | null = null;
@@ -374,7 +381,8 @@ export function proposePlaces(): Promise<number> {
     () => modelAvailability() === 'available',
     proposeWith,
     systemClock.zone,
-    { paused: () => chatOpen },
+    // Each finished ask counts towards the day's 5, whatever the model replied; a cancelled one doesn't.
+    { paused: () => chatOpen, onAsked: () => proposalAsks.push(systemClock.now()) },
   );
   return placeProposals.run(left);
 }

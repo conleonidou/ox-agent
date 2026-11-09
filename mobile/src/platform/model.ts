@@ -1,5 +1,5 @@
 import OxModel, { type ModelAvailability, type ModelBackend } from '../../modules/ox-model';
-import { MERCHANT_INSTRUCTIONS, type OxModel as Model } from '@/core/agent';
+import { MERCHANT_INSTRUCTIONS, ModelCancelledError, type OxModel as Model } from '@/core/agent';
 import { proposalFromMerchant } from '@/core/transactions/message';
 
 export type { ModelAvailability, ModelBackend };
@@ -36,13 +36,17 @@ export const modelAvailability = (backend?: ModelBackend): ModelAvailability => 
  * message; fixed rules read the amount and currency (docs/ox-model-design.md, section 3). The system
  * model fills the structure directly.
  */
+const isCancelled = (e: unknown) => typeof e === 'object' && e !== null && (e as { code?: unknown }).code === 'ERR_MODEL_CANCELLED';
+
 export function modelFor(backend?: ModelBackend): Model {
   return {
     respond: async (instructions, question, options) => {
       if (modelAvailability(backend) !== 'available') return null;
       try {
         return await OxModel.respond(instructions, question, backend ?? activeBackend(), options?.think === true ? { think: true } : undefined);
-      } catch {
+      } catch (e) {
+        // A place proposal stopped so the person's request could run: the caller asks again later.
+        if (options?.think === true && isCancelled(e)) throw new ModelCancelledError();
         return null;
       }
     },

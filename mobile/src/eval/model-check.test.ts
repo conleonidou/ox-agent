@@ -1,4 +1,4 @@
-import { checkEvidence, PLACE_INSTRUCTIONS, type OxModel } from '@/core/agent';
+import { checkEvidence, ModelCancelledError, PLACE_INSTRUCTIONS, type OxModel } from '@/core/agent';
 import type { MessageProposal } from '@/core/transactions/message';
 import { readMoney, validateMessagePurchase } from '@/core/transactions/message';
 
@@ -157,6 +157,14 @@ describe('the place evaluation set', () => {
     const places = (await runModelCheck(bad, clock())).places[1]!;
     expect(places.valid).toBe(EVAL_PLACES.filter((c) => c.pack.keys.includes('landmark')).length);
     expect(places.unsure).toBe(0);
+  });
+
+  it('counts a stopped proposal as no proposal', async () => {
+    const stopped = withPlaces(answer, () => {
+      throw new ModelCancelledError();
+    });
+    const places = (await runModelCheck(stopped, clock())).places[1]!;
+    expect(places).toMatchObject({ total: EVAL_PLACES.length, valid: 0, high: 0 });
   });
 
   it('runs every other place when asked for half', async () => {

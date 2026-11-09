@@ -1,6 +1,6 @@
 import type { IntelligenceEntry } from '../model';
 import type { PlaceEvidence, PlaceProposal, PlaceUnderstanding } from '../places/kinds';
-import { addsReason, factsFor, validateAnswer, type OxModel } from './ox';
+import { addsReason, factsFor, ModelCancelledError, validateAnswer, type OxModel } from './ox';
 import {
   MAX_PLACE_PROPOSALS_PER_DAY,
   parsePlaceProposal,
@@ -145,6 +145,10 @@ describe('proposePlace', () => {
     expect(await proposePlace(fake(new Error('busy')).model, CORAL)).toBeNull();
     expect(await proposePlace(fake('a petrol station, probably').model, CORAL)).toBeNull();
     expect(await proposePlace(fake('{"kind":"fuel","confidence":"high","because":["landmark"],"knownAs":""}').model, CORAL)).toBeNull();
+  });
+
+  it('passes on a stop for the person’s own request, so the caller asks again later', async () => {
+    await expect(proposePlace(fake(new ModelCancelledError()).model, CORAL)).rejects.toBeInstanceOf(ModelCancelledError);
   });
 
   it('does not ask about an empty pack', async () => {

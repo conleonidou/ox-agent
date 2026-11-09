@@ -72,6 +72,8 @@ As built in U-1 (`mobile/src/core/agent/places.ts`): both backends get `PLACE_IN
 - stops only at a safety ceiling the healthy case never reaches: 8,192 tokens or 5 minutes. A thought cut off there gives no answer, so the place stays "not sure";
 - keeps the answer after the last `</think>`, as before, and runs one request at a time with every other call.
 
+**The person comes first.** A thinking-first request is background work. Any other request (a chat answer, the Home briefing, a bank message) cancels it, whether it is running or still queued, and runs at once. Generation stops within a token: the module checks for cancellation after every event, and ending the stream cancels MLX's own token loop. A stopped proposal fails with `ERR_MODEL_CANCELLED`, which `proposePlace` passes on as `ModelCancelledError`. The runner then stores nothing, doesn't count it, and asks again on its next run. Proposals also wait while the chat is open.
+
 The system model has no thinking switch and ignores the option. Chat answers, the Home briefing and bank messages are unchanged (thinking off, 160 tokens, 15 seconds). To keep a backlog from heating the phone, at most `MAX_PLACE_PROPOSALS_PER_DAY` (5) places are proposed per local day; the rest wait for the next day (`placeProposalsLeftToday`, used by `proposePlaces` in `mobile/src/state/memory.ts`). Both the asks made since the app started and the proposals stored today count, so restarting the app doesn't reopen the day's allowance; only asks the model gave no valid proposal for are forgotten on a restart.
 
 ### 3.3 Checks (deterministic)

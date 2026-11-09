@@ -8,6 +8,18 @@ import { checkEvidence } from './evidence';
 import type { AgentMessageDraft } from './message';
 
 /**
+ * A thinking-first (background) request that the model stopped because the person asked something:
+ * not a failure, so the caller doesn't count it and asks again later. Only `respond` with
+ * `think: true` throws it; every other failure is null.
+ */
+export class ModelCancelledError extends Error {
+  constructor() {
+    super('Stopped for a request from the person');
+    this.name = 'ModelCancelledError';
+  }
+}
+
+/**
  * OX's on-device language model (modules/ox-model), behind this interface so the core stays
  * pure and works without it (guardrail 12). Both calls return null when the model is unavailable or
  * fails, and everything they return is checked here before it counts.
@@ -16,6 +28,8 @@ export interface OxModel {
   /**
    * OX's reply to `question`, following `instructions`. `think` lets the OX model reason first, with
    * no reasoning budget (place proposals only; owner decision, 9 November 2026); off by default.
+   * Such a request is background work: any other request stops it, and it rejects with
+   * ModelCancelledError.
    */
   respond(instructions: string, question: string, options?: { think?: boolean }): Promise<string | null>;
   /** What the model reads in one bank text message; validated by validateMessagePurchase. */

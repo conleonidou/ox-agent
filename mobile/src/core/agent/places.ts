@@ -1,6 +1,6 @@
 import { isEvidenceKey, isPlaceKind, PLACE_KINDS, type EvidenceKey, type PlaceConfidence, type PlaceEvidence, type PlaceProposal } from '../places/kinds';
 import { UTC, type TimeZone } from '../time';
-import type { OxModel } from './ox';
+import { ModelCancelledError, type OxModel } from './ox';
 
 /**
  * What a place is (docs/place-kinds-design.md, section 3): the model reads one place's evidence pack
@@ -178,7 +178,9 @@ export function validatePlaceProposal(p: PlaceProposal | null, pack: PlaceEviden
 
 /**
  * The model's proposal for one place, checked: null without the model, when it fails, or when its
- * reply doesn't parse or pass validatePlaceProposal. Never throws; nothing is stored here.
+ * reply doesn't parse or pass validatePlaceProposal. Nothing is stored here. It throws only
+ * ModelCancelledError, when a request from the person stopped it: not a failure, so the caller
+ * doesn't count it and proposes the place again later.
  *
  * The model thinks first (owner decision, 9 November 2026): proposals run in the background and
  * aren't time-sensitive, so the OX model reasons with no budget, only the module's safety ceiling.
@@ -190,7 +192,8 @@ export async function proposePlace(model: OxModel, pack: PlaceEvidence, { think 
   let reply: string | null = null;
   try {
     reply = await model.respond(PLACE_INSTRUCTIONS, placePrompt(pack), { think });
-  } catch {
+  } catch (e) {
+    if (e instanceof ModelCancelledError) throw e;
     reply = null;
   }
   return validatePlaceProposal(parsePlaceProposal(reply), pack);

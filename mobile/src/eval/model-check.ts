@@ -219,7 +219,9 @@ export async function runModelCheck(
     scores.push(places);
     for (const c of placeCases) {
       const start = now();
-      const proposal = await proposePlace(model, c.pack, { think });
+      // The check runs one request at a time, so nothing should stop a proposal; one that is stopped
+    // counts as no proposal.
+    const proposal = await proposePlace(model, c.pack, { think }).catch(() => null);
       places.millis.push(now() - start);
       const measured = (await options.lastRun?.().catch(() => null)) ?? null;
       if (measured != null) {
