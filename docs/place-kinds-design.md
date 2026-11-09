@@ -79,23 +79,29 @@ Each accepted proposal is a `PLACE_PROPOSAL` observation tied to the evidence it
 
 ## 4. Showing it and asking
 
+As built in phase U-3 (`mobile/src/components/place-replies.tsx`, `place-mark.tsx`, `app/chat.tsx`, `app/index.tsx`, `app/relationship/[merchantId].tsx`):
+
 | Proposal | What the person sees |
 | --- | --- |
-| `high`, never answered | "Probably a petrol station" under the name, with the kind's SF Symbol in the circle |
+| `high`, never answered | "Probably a petrol station" leading the place's line, with the kind's SF Symbol in the circle; only once the 5% gate has passed (until then it is asked, like the rest) |
 | `medium` or `low` | Nothing on the place yet. OX asks in the chat (below) |
 | `unsure` | Nothing. OX asks only once the place has at least 2 purchases, so a one-off doesn't trigger a question |
-| answered by the person | Their answer, without "probably" |
+| answered by the person | The kind's SF Symbol in the circle in place of the letter, and the kind, without "probably", leading the line under the name: "Petrol station · Learning · 1 of about 3 purchases" |
 
-**In the chat**, through the same flow and red badge as key places. OX asks at most one place question at a time, so it never piles up questions:
+The symbols are SF Symbols (`expo-symbols`, owner approval 9 November 2026), outline as HIG SF Symbols advises for lists: `fuelpump`, `cart`, `cross.case`, `cup.and.saucer`, `birthday.cake`, `fork.knife`, `wineglass`, `tshirt`, `laptopcomputer`, `sofa`, `stethoscope`, `scissors`, `dumbbell`, `bus`, `parkingsign`, `ticket`, `graduationcap` and `wrench.and.screwdriver`. `other` keeps the letter and shows no word.
+
+**In the chat**, through the same flow, reply style and red badge as key places. OX asks at most one place question at a time, and never alongside a key place question, so questions never pile up:
 
 > I think Coral - Ps54 is a petrol station. Is it?
 
-The one-tap replies are **Yes**, **No, it's…** and **Not sure**:
+The one-tap replies sit on the person's side, each the outline of the bubble it becomes: **Yes**, **No, it's…** and **Not sure**.
 
-- **No, it's…** opens a row of kind chips: the three likeliest kinds from the model, plus **Other**. Nothing is typed.
-- If `knownAs` is set, the confirmation is followed by "What's it called on the sign?", with chips for `knownAs`, the card name, and **Skip**. For Coral, the model may well propose "Shell" here. If it doesn't, the person can choose **Something else** and type the name; that is the only typing anywhere in this flow.
+- **No, it's…** fills in and opens the kind chips beside it: the three likeliest kinds ("a supermarket", "a café", "a pharmacy", so the reply reads "No, it's a supermarket"), then "something else" (`other`). Tapping it again closes them. Nothing is typed. The model gives one kind; the other two are the kinds the person has given for other places, most used first, then the vocabulary in its fixed order.
+- Without a guess (`unsure`) OX asks "What kind of place is Coral - Ps54?" and the chips show at once ("A supermarket" … "Something else"), followed by **Not sure**.
+- If `knownAs` is set, the answer is followed by "What's it called on the sign?", with chips for `knownAs`, the card name, **Skip** and **Something else**. For Coral, the model may well propose "Shell" here. **Something else** hands the message field over ("Name on the sign", up to 40 characters); that is the only typing anywhere in this flow. The name is checked by the same fixed rule state applies (`placeName`: letters, digits, spaces and ' & . -); an invalid one stays in the field with "Use letters, digits and spaces, up to 40." Choosing the card name stores no name.
+- One haptic per answer: a light impact for a kind or a name, the selection tick for **Not sure** and **Skip**; none for opening the chips. The rows only fade (200 ms in, 150 ms out), so Reduce Motion changes nothing, and VoiceOver hears "Choose what it is" when the chips open.
 
-**Answers are facts.** Yes, a chosen kind, or a chosen name is a `PLACE_DESCRIBED` observation. The place shows it plainly. A name the person gives becomes the title, with "Coral - Ps54 on your card" under it. The answer also feeds `similar` for every later proposal, which is how OX learns the person's world: confirm one Coral as fuel, and the next Coral is proposed with that example in view. **Use the card name** and **Forget this** on the place page delete the answer.
+**Answers are facts.** Yes, a chosen kind, or a chosen name is a `PLACE_DESCRIBED` observation. The place shows it plainly. A name the person gives becomes the title, on home and on the place page, with "Coral - Ps54 on your card" under it on the page. The answer also feeds `similar` for every later proposal, which is how OX learns the person's world: confirm one Coral as fuel, and the next Coral is proposed with that example in view. On the place page, under the header and only once there is an answer, **Use the card name** (after a name) drops the name, and **Forget this** deletes the kind and the name; OX asks again only after newer evidence. While the question is open, the page shows "OX asked about this in the chat ›".
 
 ## 5. What OX says
 
