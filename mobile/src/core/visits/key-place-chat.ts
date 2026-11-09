@@ -88,13 +88,13 @@ export function answerMessages(place: KeyPlace, answer: KeyPlaceAnswer, answerOb
   ];
 }
 
-export type OpenQuestion = Readonly<{ keyPlaceId: string; messageId: string; landmark: string }>;
+export type OpenQuestion = Readonly<{ about: 'key-place'; keyPlaceId: string; messageId: string; landmark: string }>;
 
 /** Questions waiting for an answer, oldest first: due now, and of the current round. */
 export function openQuestions(result: KeyPlacesResult, answers: readonly StoredKeyPlaceAnswer[], messages: readonly AgentMessage[]): OpenQuestion[] {
   const due = new Map(result.keyPlaces.filter((k) => k.ask).map((k) => [questionTopic(k.id, answers), k]));
   return messages.flatMap((m) => {
     const place = m.topic === null ? undefined : due.get(m.topic);
-    return place === undefined ? [] : [{ keyPlaceId: place.id, messageId: m.id, landmark: place.landmark.name }];
+    return place === undefined ? [] : [{ about: 'key-place' as const, keyPlaceId: place.id, messageId: m.id, landmark: place.landmark.name }];
   });
 }

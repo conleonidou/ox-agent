@@ -4,8 +4,9 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import OxModel from '../../modules/ox-model';
 import { EVAL_MEMORIES, EVAL_MESSAGES } from '@/eval/cases';
-import { MESSAGE_INSTRUCTIONS, MERCHANT_INSTRUCTIONS } from '@/core/agent';
-import { p95, runModelCheck, type ModelCheckResult } from '@/eval/model-check';
+import { MESSAGE_INSTRUCTIONS, MERCHANT_INSTRUCTIONS, PLACE_INSTRUCTIONS, placePrompt } from '@/core/agent';
+import { median, passesHighGate, p95, runModelCheck, type ModelCheckResult, type PlaceScore } from '@/eval/model-check';
+import { EVAL_PLACES } from '@/eval/places';
 import { modelAvailability, modelFor, type ModelBackend } from '@/platform/model';
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Progress, Text, spacing, useTheme } from '@/ui';
 
@@ -16,7 +17,7 @@ import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Empt
  */
 const ENABLED = process.env.EXPO_PUBLIC_OX_MODEL_CHECK === '1';
 
-type Run = ModelCheckResult & { backend: ModelBackend; firstMillis: number; peakMB: number; sample: string; firstError: string | null };
+type Run = ModelCheckResult & { backend: ModelBackend; firstMillis: number; peakMB: number; sample: string; placeSample: string; firstError: string | null };
 
 /**
  * The built-in model's results are stable across runs (60 of 60 answers, 18 of 30 purchases; see
@@ -27,6 +28,7 @@ const DEFAULT_BACKENDS: readonly ModelBackend[] = ['ox'];
 const LABEL: Record<ModelBackend, string> = { system: 'Built-in model', ox: 'OX model' };
 
 const seconds = (millis: number) => `${(millis / 1000).toFixed(2)} s`;
+const percent = (part: number, whole: number) => (whole === 0 ? '–' : `${Math.round((part / whole) * 100)}%`);
 
 async function measure(backend: ModelBackend, onProgress: (fraction: number) => void, every: number): Promise<Run> {
   await OxModel.release();
@@ -44,6 +46,11 @@ async function measure(backend: ModelBackend, onProgress: (fraction: number) => 
       onProgress(done / total);
     },
     every,
+    {
+      // Only the OX model reports its tokens; the built-in model's runs show times alone.
+      lastRun: async () => (backend === 'ox' ? await OxModel.lastRun() : null),
+      memoryMB: () => OxModel.memoryFootprintMB(),
+    },
   );
   // One purchase message read directly, so a failure shows its error rather than a fallback.
   let sample: string;
@@ -54,6 +61,13 @@ async function measure(backend: ModelBackend, onProgress: (fraction: number) => 
         : JSON.stringify(await OxModel.proposePurchase(MESSAGE_INSTRUCTIONS, EVAL_MESSAGES[0]!.text, backend));
   } catch (e) {
     sample = `error: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  // The first place's raw reply, before parsing, so a reply that never parses shows why.
+  let placeSample: string;
+  try {
+    placeSample = JSON.stringify(await OxModel.respond(PLACE_INSTRUCTIONS, placePrompt(EVAL_PLACES[0]!.pack), backend, { think: true }));
+  } catch (e) {
+    placeSample = `error: ${e instanceof Error ? e.message : String(e)}`;
   }
   // The first error the native call gives, which the app's own path turns into "no proposal". Over
   // the same cases as the run, so a half run (every=2) doesn't read every message again.
@@ -67,11 +81,41 @@ async function measure(backend: ModelBackend, onProgress: (fraction: number) => 
       break;
     }
   }
-  return { ...result, backend, firstMillis, peakMB, sample, firstError };
+  return { ...result, backend, firstMillis, peakMB, sample, placeSample, firstError };
+}
+
+/** One mode's place measures (docs/place-kinds-design.md, section 8). */
+function PlaceLines({ places }: { places: PlaceScore }) {
+  const mode = places.think ? 'Places, thinking first' : 'Places, thinking off';
+  return (
+    <>
+      <Text>{`${mode}: ${places.right} of ${places.total} right`}</Text>
+      <Text>{`Proposals passing validation: ${places.valid} of ${places.total}`}</Text>
+      <Text>{`Proposed as unsure: ${places.unsure} of ${places.total} (${percent(places.unsure, places.total)})`}</Text>
+      <Text>{`Wrong high proposals: ${places.wrongHigh} of ${places.high} high (${percent(places.wrongHigh, places.high)}), gate ${passesHighGate(places) ? 'passes' : 'not passed'}`}</Text>
+      <Text>{`Names on the sign proposed: ${places.knownAsRight} of ${places.knownAsExpected}`}</Text>
+      <Text>{`Time per place: median ${seconds(median(places.millis))}, 95th percentile ${seconds(p95(places.millis))}`}</Text>
+      <Text>
+        {places.tokens.length === 0
+          ? 'Tokens per place: not measured'
+          : `Tokens per place: median ${median(places.tokens)}, most ${Math.max(...places.tokens)}; ${places.ceilings} hit the ceiling`}
+      </Text>
+      <Text>{`Peak app memory: ${Math.round(places.peakMB)} MB`}</Text>
+      {Object.entries(places.byKind).map(([kind, k]) => (
+        <Text key={kind} variant="muted">{`Expected ${kind}: ${k.right} of ${k.total}`}</Text>
+      ))}
+      {places.wrongHighTexts.map((t) => (
+        <Text key={t} variant="muted">{t}</Text>
+      ))}
+      {places.failedTexts.map((t, i) => (
+        <Text key={`failed-${i}`} variant="muted">{`No valid proposal: ${t}`}</Text>
+      ))}
+    </>
+  );
 }
 
 function Result({ run }: { run: Run }) {
-  const { answers, messages } = run;
+  const { answers, messages, places } = run;
   return (
     <Card>
       <CardHeader>
@@ -90,12 +134,16 @@ function Result({ run }: { run: Run }) {
         <Text>{`First answer, including loading: ${seconds(run.firstMillis)}`}</Text>
         <Text>{`Peak app memory: ${Math.round(run.peakMB)} MB`}</Text>
         <Text variant="muted">{`First message read as: ${run.sample}`}</Text>
+        <Text variant="muted">{`First place read as: ${run.placeSample}`}</Text>
         {run.firstError !== null ? <Text variant="muted">{`First error: ${run.firstError}`}</Text> : null}
         {Object.entries(messages.misses).map(([why, n]) => (
           <Text key={why} variant="muted">{`Missed purchases, ${why}: ${n}`}</Text>
         ))}
         {[...answers.identityTexts, ...answers.reasonTexts].map((t) => (
           <Text key={t} variant="muted">{t}</Text>
+        ))}
+        {places.map((p) => (
+          <PlaceLines key={String(p.think)} places={p} />
         ))}
       </CardContent>
     </Card>
@@ -111,6 +159,7 @@ export default function ModelCheck() {
   const every = Math.max(1, Math.min(10, Number.parseInt(everyParam ?? '1', 10) || 1));
   const questionCount = Math.ceil(EVAL_MEMORIES.reduce((n, m) => n + m.questions.length, 0) / every);
   const messageCount = Math.ceil(EVAL_MESSAGES.length / every);
+  const placeCount = Math.ceil(EVAL_PLACES.length / every);
   const backends = named === undefined ? DEFAULT_BACKENDS : named.split(',').filter((b): b is ModelBackend => b === 'system' || b === 'ox');
 
   const run = async () => {
@@ -149,7 +198,7 @@ export default function ModelCheck() {
       <Card>
         <CardHeader>
           <CardTitle>Model check</CardTitle>
-          <CardDescription>{`${questionCount} questions over 5 fictional memories and ${messageCount} made-up bank messages${every > 1 ? ` (every ${every === 2 ? 'other' : `${every}th`} one)` : ''}, through the OX model and the app’s own checks.`}</CardDescription>
+          <CardDescription>{`${questionCount} questions over 5 fictional memories and ${messageCount} made-up bank messages and ${placeCount} made-up places (thinking off, then first)${every > 1 ? ` (every ${every === 2 ? 'other' : `${every}th`} one)` : ''}, through the OX model and the app’s own checks.`}</CardDescription>
         </CardHeader>
         <CardContent>
           {running !== null ? (

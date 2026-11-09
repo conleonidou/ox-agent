@@ -96,7 +96,9 @@ export function requireConfidence(value: number): void {
  * completed iOS visit (docs/visits-design.md), and `VISIT_PLACES`, the shops Apple Maps found near one
  * (docs/place-lookup-design.md). `PLACE_LANDMARKS` are the landmarks Apple Maps found near a place's
  * anchor, and `KEY_PLACE_CONFIRMED`, `KEY_PLACE_DECLINED` and `KEY_PLACE_HIDDEN` the person's answers
- * about a key place (docs/key-places-design.md).
+ * about a key place (docs/key-places-design.md). `PLACE_PROPOSAL` is a checked model proposal of
+ * what a place is, `PLACE_DESCRIBED` the person's answer and `PLACE_DESCRIBE_HIDDEN` a dismissal
+ * (docs/place-kinds-design.md).
  */
 export const SIGNAL_SOURCES = [
   'SYNTHETIC',
@@ -111,6 +113,9 @@ export const SIGNAL_SOURCES = [
   'KEY_PLACE_CONFIRMED',
   'KEY_PLACE_DECLINED',
   'KEY_PLACE_HIDDEN',
+  'PLACE_PROPOSAL',
+  'PLACE_DESCRIBED',
+  'PLACE_DESCRIBE_HIDDEN',
 ] as const;
 export type SignalSource = (typeof SIGNAL_SOURCES)[number];
 

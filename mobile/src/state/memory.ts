@@ -5,9 +5,14 @@ import {
   factPlaces,
   factsFor,
   MESSAGE_INSTRUCTIONS,
+  ModelCancelledError,
   NO_KEY_PLACES,
+  placeProposalsLeftToday,
+  proposePlace,
+  SHOW_UNASKED_HIGH,
   type KeyPlaceFacts,
 } from '@/core/agent';
+import type { PlaceUnderstanding } from '@/core/places/kinds';
 import { matchLead, type LeadMatch } from '@/core/leads';
 import type { IntelligenceEntry } from '@/core/model';
 import { DeterministicPrivacyGate, type MapDisplayDecision } from '@/core/privacy';
@@ -24,13 +29,25 @@ import { PlaceLookupAudit, PlaceLookupRunner } from '@/data/place-lookup';
 import { KeyPlaceChat, LandmarkLookupAudit, LandmarkLookupRunner, LandmarkStore, readKeyPlaces } from '@/data/landmarks';
 import type { KeyPlaceAnswer, KeyPlacesResult, OpenQuestion } from '@/core/visits';
 import { VisitStore } from '@/data/visits';
+import type { PlaceQuestion } from '@/core/places';
+import {
+  PlaceChat,
+  PlaceProposalRunner,
+  PROPOSAL_CANCELLED,
+  PlaceUnderstandingStore,
+  readPlaces,
+  type KindAnswer,
+  type PlaceLandmarks,
+  type PlacesNow,
+  type ProposePlace,
+} from '@/data/place-understanding';
 import { AgentConversationRepository, HabitRecomputation, IntelligenceRepository, ObservationRepository } from '@/data/repositories';
 import { SAMPLE_EVALUATED_AT, sampleKeyPlaces } from '@/data/sample';
 import type { Sql } from '@/data/sql';
 import { notificationPoster, OxNotifications, type Memory } from '@/platform/notifications';
 import { verifiedCatalog } from '@/platform/catalog';
 import { deviceCipher } from '@/platform/cipher';
-import { deviceModel } from '@/platform/model';
+import { deviceModel, modelAvailability } from '@/platform/model';
 import { OxPlaces } from '@/platform/places';
 import { OxLocation } from '@/platform/visits';
 import { OxIntents } from '@/platform/wallet';
@@ -96,7 +113,7 @@ export function agent(memory: Memory): Agent {
     const clock = clockFor(memory);
     const messages = new AgentConversationRepository(sql, clock, newId);
     const repo = new IntelligenceRepository(sql);
-    const source = { snapshot: () => repo.snapshot(), keyPlaces: () => keyPlaceFacts(memory) };
+    const source = { snapshot: () => repo.snapshot(), keyPlaces: () => keyPlaceFacts(memory), placeUnderstanding: () => placeFacts(memory) };
     const conversation = new AgentConversation(messages, source, clock, sample, deviceModel);
     const enabledSince = () => {
       const since = OxNotifications.enabledSince();
@@ -123,16 +140,29 @@ function keyPlaceFacts(memory: Memory, entries?: IntelligenceEntry[]): KeyPlaceF
   }
 }
 
+/**
+ * What OX holds about each place's nature, for its facts (docs/place-kinds-design.md, section 5). A
+ * read error leaves them out: OX then answers without place kind lines, never with wrong ones.
+ */
+function placeFacts(memory: Memory, entries?: IntelligenceEntry[]): PlaceUnderstanding[] {
+  try {
+    return Object.values(placesOf(memory, entries).understandingOf);
+  } catch {
+    return [];
+  }
+}
+
 /** OX's briefing over `entries` in its own words, or null to show the deterministic text. */
 export function briefing(memory: Memory, entries: readonly IntelligenceEntry[]): Promise<string | null> {
   const clock = clockFor(memory);
   const now = clock.now();
   const sample = memory === 'sample';
   const keyPlaces = keyPlaceFacts(memory, [...entries]);
-  const facts = factsFor(factPlaces(entries), now, sample, keyPlaces, clock.zone);
+  const understood = placeFacts(memory, [...entries]);
+  const facts = factsFor(factPlaces(entries), now, sample, keyPlaces, clock.zone, understood);
   const cached = briefings.get(memory);
   if (cached?.facts === facts) return cached.text;
-  const text = composeBriefing(deviceModel, entries, now, sample, keyPlaces, clock.zone);
+  const text = composeBriefing(deviceModel, entries, now, sample, keyPlaces, clock.zone, understood);
   briefings.set(memory, { facts, text });
   return text;
 }
@@ -149,6 +179,7 @@ export async function dailyCheck(): Promise<void> {
   new HabitRecomputation(store('personal'), systemClock).recomputeAll();
   visits().pruneUnmatched();
   landmarks('personal').prune(placeCells());
+  placeStore('personal').prune(placesOf('personal').bases);
   reconcileLeads('personal', new IntelligenceRepository(store('personal')).snapshot());
   const { conversation, notifications } = agent('personal');
   conversation.refresh();
@@ -233,13 +264,149 @@ export function answerKeyPlace(memory: Memory, id: string, answer: KeyPlaceAnswe
 const keyPlaceChat = (memory: Memory) => new KeyPlaceChat(landmarks(memory), agent(memory).messages);
 
 /**
- * Puts each due key place question in the chat once and removes key place messages with nothing
- * behind them; returns the questions still waiting for an answer (docs/key-places-design.md, 6.1).
+ * Puts each due key place question and place question in the chat once and removes messages with
+ * nothing behind them; returns the questions still waiting for an answer (docs/key-places-design.md,
+ * 6.1; docs/place-kinds-design.md, 4). A place question is asked only while no key place question
+ * is open, and no key place question while a place question is.
  */
-export function syncKeyPlaceChat(memory: Memory, result: KeyPlacesResult = keyPlacesOf(memory)): OpenQuestion[] {
+export function syncKeyPlaceChat(memory: Memory, result: KeyPlacesResult = keyPlacesOf(memory), places: PlacesNow = placesOf(memory, undefined, result)): ChatQuestion[] {
   const chat = keyPlaceChat(memory);
-  chat.sync(result);
-  return chat.open(result);
+  const placeChat = placeChatOf(memory);
+  chat.sync(result, placeChat.open(places) === null);
+  const keyPlaceQuestions = chat.open(result);
+  const placeQuestion = placeChat.sync(places, keyPlaceQuestions.length > 0);
+  return placeQuestion === null ? keyPlaceQuestions : [...keyPlaceQuestions, placeQuestion];
+}
+
+/** A question in the chat waiting for an answer: about a key place, or about what a place is. */
+export type ChatQuestion = OpenQuestion | PlaceQuestion;
+
+/** Proposals and answers about places in one memory (docs/place-kinds-design.md). */
+export const placeStore = (memory: Memory) => new PlaceUnderstandingStore(store(memory), clockFor(memory));
+const placeChatOf = (memory: Memory) => new PlaceChat(placeStore(memory), agent(memory).messages);
+
+/** The landmark each place is linked to, and the observations the link rests on. */
+function placeLandmarks(memory: Memory, result: KeyPlacesResult): PlaceLandmarks {
+  if (memory === 'sample') return new Map(Object.entries(result.landmarkOf).map(([id, l]) => [id, { name: l.name, observationIds: [] }]));
+  const out = new Map<string, { name: string; observationIds: string[] }>();
+  for (const pin of visits().pins().values()) {
+    const landmark = result.landmarkOf[pin.merchantId];
+    const found = landmark === undefined ? null : landmarks('personal').forCell(pin);
+    if (landmark !== undefined && found !== null) out.set(pin.merchantId, { name: landmark.name, observationIds: [...pin.observationIds, found.observationId] });
+  }
+  return out;
+}
+
+/**
+ * The places of one memory as they stand now: evidence, proposals, answers and due questions.
+ * Personal memory reads its paid visits; the sample has none and is never proposed about.
+ */
+export function placesOf(memory: Memory, entries = new IntelligenceRepository(store(memory)).snapshot(), result = keyPlacesOf(memory, entries)): PlacesNow {
+  const paidVisits = memory === 'personal' ? visits().paidVisits() : new Map();
+  return readPlaces(placeStore(memory), { entries, paidVisits, landmarks: placeLandmarks(memory, result) }, SHOW_UNASKED_HIGH);
+}
+
+/** Yes, Not sure or a chosen kind for a place; with its question open, the exchange goes in the chat. */
+export function answerPlaceKind(memory: Memory, merchantId: string, answer: KindAnswer): void {
+  placeChatOf(memory).answerKind(placesOf(memory), merchantId, answer);
+}
+
+/** The name on the sign; null is Skip, the card name keeps the card name, an invalid name is ignored. */
+export function answerPlaceName(memory: Memory, merchantId: string, name: string | null): void {
+  placeChatOf(memory).answerName(placesOf(memory), merchantId, name);
+}
+
+/** "Forget this": deletes what the person said and what OX proposed; asks again only after newer evidence. */
+export function forgetPlaceDescription(memory: Memory, merchantId: string): void {
+  const basis = placesOf(memory).bases.find((b) => b.merchantId === merchantId);
+  if (basis !== undefined) placeStore(memory).forget(basis);
+}
+
+/** "Use the card name": deletes the name the person gave. */
+export function useCardName(memory: Memory, merchantId: string): void {
+  const basis = placesOf(memory).bases.find((b) => b.merchantId === merchantId);
+  if (basis !== undefined) placeStore(memory).useCardName(basis);
+}
+
+/** When each place proposal was asked for in this app session, for the daily cap. */
+const proposalAsks: number[] = [];
+
+/**
+ * The model's checked proposal for a place's pack, thinking first (core/agent/places.ts). One the
+ * person's own request stopped (ModelCancelledError) is PROPOSAL_CANCELLED: the runner then stores
+ * nothing, doesn't count it and asks again on its next run.
+ */
+const proposeWith: ProposePlace = async (pack) => {
+  try {
+    return await proposePlace(deviceModel, pack);
+  } catch (e) {
+    if (e instanceof ModelCancelledError) return PROPOSAL_CANCELLED;
+    throw e;
+  }
+};
+
+let placeProposals: PlaceProposalRunner | null = null;
+
+/**
+ * Whether the chat or the Model check screen is showing. The person comes first: while one is, no place is proposed, and a
+ * run stops before its next place (a proposal already thinking is cancelled by the model module
+ * as soon as the person asks).
+ */
+let chatOpen = false;
+export function setChatOpen(open: boolean): void {
+  chatOpen = open;
+}
+
+/**
+ * Asks the model what each changed, unanswered place is, one at a time, after the daily check.
+ * Personal memory only. Without the model nothing happens (guardrail 12). Resolves with how many
+ * proposals were stored.
+ */
+export function proposePlaces(): Promise<number> {
+  if (chatOpen) return Promise.resolve(0);
+  // At most 5 places a day, so a backlog never keeps the model thinking for long (the rest wait).
+  // Today's stored proposals count too, so restarting the app doesn't reopen the day's allowance.
+  const now = systemClock.now();
+  let stored: number[] = [];
+  try {
+    stored = placeStore('personal').records().proposals.map((p) => p.atMillis);
+  } catch {
+    stored = [];
+  }
+  const left = Math.min(placeProposalsLeftToday(proposalAsks, now, systemClock.zone), placeProposalsLeftToday(stored, now, systemClock.zone));
+  if (left === 0) return Promise.resolve(0);
+  placeProposals ??= new PlaceProposalRunner(
+    placeStore('personal'),
+    () => placesOf('personal'),
+    () => modelAvailability() === 'available',
+    proposeWith,
+    systemClock.zone,
+    // Each finished ask counts towards the day's 5, whatever the model replied; a cancelled one doesn't.
+    { paused: () => chatOpen, onAsked: () => proposalAsks.push(systemClock.now()) },
+  );
+  return placeProposals.run(left);
+}
+
+/** How long after launch, foregrounding or leaving the chat proposals wait, so the Home card goes first. */
+export const PROPOSALS_DELAY_MS = 15_000;
+let soon: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Proposes a little later: after PROPOSALS_DELAY_MS and once the Home briefing asked of the model
+ * meanwhile has its answer, and only if the chat isn't open then. A newer call replaces a waiting one.
+ */
+export function proposePlacesSoon(delayMs: number = PROPOSALS_DELAY_MS): Promise<number> {
+  if (soon !== null) clearTimeout(soon);
+  return new Promise<number>((resolve) => {
+    soon = setTimeout(() => {
+      soon = null;
+      const home = briefings.get('personal')?.text ?? Promise.resolve(null);
+      void home
+        .catch(() => null)
+        .then(() => (chatOpen ? 0 : proposePlaces()))
+        .then(resolve, () => resolve(0));
+    }, delayMs);
+  });
 }
 
 /** "Forget this" for a key place that exists now: deletes its answer and asks again only after a newer purchase. */

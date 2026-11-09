@@ -63,13 +63,26 @@ type PlaceProposal = {
 
 The vocabulary is the language OX uses to describe places, not a list of answers. OX never decides "Coral is fuel" from a table. The model reasons from the pack each time, and its reasoning improves as `similar` fills with the person's answers.
 
+As built in U-1 (`mobile/src/core/agent/places.ts`): both backends get `PLACE_INSTRUCTIONS` (OX's voice, each kind with a few words of meaning, "unsure" encouraged, never why the person goes there) through the plain `respond` path, with the pack's own lines as the prompt. `parsePlaceProposal` takes the last `{…}` in the reply after any `</think>`, so words, a code fence or leftover reasoning around it don't matter, but the object must have exactly the four fields, of the right types and words (case and spaces aside). `proposePlace(model, pack)` runs both steps and the checks below, and never throws.
+
+**Thinking first (owner decision, 9 November 2026).** Place proposals run in the background and aren't time-sensitive, so the OX model may reason before it answers, with no reasoning budget. `proposePlace` calls `respond` with `{ think: true }`, and `mobile/modules/ox-model` then:
+
+- renders LFM3's template with `enable_thinking: true`;
+- samples as LFM3's model card recommends for reasoning (temperature 1.0, top-p 0.95, top-k 20, no repetition penalty), with the same fixed seed, so the same evidence gives the same proposal;
+- stops only at a safety ceiling the healthy case never reaches: 8,192 tokens or 5 minutes. A thought cut off there gives no answer, so the place stays "not sure";
+- keeps the answer after the last `</think>`, as before, and runs one request at a time with every other call.
+
+**The person comes first.** A thinking-first request is background work. Any other request (a chat answer, the Home briefing, a bank message) cancels it, whether it is running or still queued, and runs at once. Generation stops within a token: the module checks for cancellation after every event, and ending the stream cancels MLX's own token loop. A stopped proposal fails with `ERR_MODEL_CANCELLED`, which `proposePlace` passes on as `ModelCancelledError`. The runner then stores nothing, doesn't count it, and asks again on its next run. Proposals also wait while the chat is open.
+
+The system model has no thinking switch and ignores the option. Chat answers, the Home briefing and bank messages are unchanged (thinking off, 160 tokens, 15 seconds). To keep a backlog from heating the phone, at most `MAX_PLACE_PROPOSALS_PER_DAY` (5) places are proposed per local day; the rest wait for the next day (`placeProposalsLeftToday`, used by `proposePlaces` in `mobile/src/state/memory.ts`). Both the asks made since the app started and the proposals stored today count, so restarting the app doesn't reopen the day's allowance; only asks the model gave no valid proposal for are forgotten on a restart.
+
 ### 3.3 Checks (deterministic)
 
-A proposal counts only after `validatePlaceProposal(proposal, pack)` in `mobile/src/core/places/`:
+A proposal counts only after `validatePlaceProposal(proposal, pack)` in `mobile/src/core/agent/places.ts`:
 
 - `kind` must be in the vocabulary or `unsure`;
-- every key in `because` must exist in the pack, so a proposal can't rest on evidence OX doesn't have;
-- `knownAs` must be under 40 characters, letters, digits and spaces. It is **only ever a question**, never shown as a fact, because nothing on the iPhone can verify it.
+- every key in `because` must exist in the pack, with lines, so a proposal can't rest on evidence OX doesn't have; a kind other than `unsure` must rest on at least one key;
+- `knownAs` must be at most 40 characters, letters, digits and spaces (and `&`, `'` and `-`, as in "Marks & Spencer"), and not the card name again; otherwise it becomes empty and the rest of the proposal still counts. It is **only ever a question**, never shown as a fact, because nothing on the iPhone can verify it.
 
 A proposal that fails a check is dropped, and the place stays "not sure". This follows guardrail 2's pattern for bank messages: the model proposes, deterministic checks decide what counts, and the person confirms.
 
@@ -121,8 +134,8 @@ Guardrail 12 says OX must work without the model. With the model unavailable, pl
 
 A small model's world knowledge is limited, and the quality has to be measured, not assumed:
 
-- `mobile/src/eval` gains a set of places with packs and the right answers. It covers Cypriot chains, card codes like "Coral - Ps54", one-off purchases, shopping-street visits, and Greek names.
-- The Model check screen reports how often each kind is right, how often the model says `unsure`, and how often a `high` proposal is wrong. A wrong `high` is the error that matters, because it is shown without asking.
+- `mobile/src/eval/places.ts` holds 42 made-up packs with the kinds that count as right. It covers Cypriot chains, card codes like "Coral - Ps54" (with the toy shops and the 47-minute stay), one-off purchases, shopping-street visits, Greek names, and places whose `similar` lines carry the person's earlier answers. Where the evidence can't tell, only `unsure` is right.
+- The Model check screen runs them through `proposePlace` and reports how many places are right, by expected kind; how many proposals pass the checks; how often the model says `unsure`; how many `high` proposals are wrong, out of all `high` ones, and whether that passes the gate; and how often it names the sign ("Shell"). A place without a valid proposal stays "not sure", so it counts as `unsure`. A wrong `high` is the error that matters, because it is shown without asking. `every=2` runs every other place, as for the other cases. The place set runs twice, thinking off and thinking first, and each mode also reports its time per place (median and 95th percentile), the tokens generated per place, reasoning included (median and most), how many reached the ceiling, and the peak app memory.
 - **Gate:** a `high` proposal is shown without asking only if the measured wrong-`high` rate is under 5%. Otherwise every proposal becomes a question until a better model or better instructions get it there. The bank-message work uses the same approach.
 
 ## 9. What this does not do
@@ -147,8 +160,8 @@ The owner approved U1–U6 on 9 November 2026. Until the evaluation of section 8
 ## 11. Phases
 
 - **U-1 (ai-engineer):**
-  - the proposal instructions and guided-generation type in `mobile/modules/ox-model`;
-  - `validatePlaceProposal`;
+  - the proposal instructions, `parsePlaceProposal` and `proposePlace` in `mobile/src/core/agent/places.ts` (one line of JSON through `respond`; no guided generation, section 3.2);
+  - `validatePlaceProposal`, and the place lines of `factsFor` (section 5);
   - the evaluation set;
   - a Model check run on the iPhone, to set the gate.
 - **U-2 (backend):**

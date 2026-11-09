@@ -78,7 +78,7 @@ export default function KeyPlaceDetail() {
         </DetailHeader>
       </Animated.View>
 
-      {openQuestions.some((q) => q.keyPlaceId === keyPlace.id) ? (
+      {openQuestions.some((q) => q.about === 'key-place' && q.keyPlaceId === keyPlace.id) ? (
         <PressableScale
           style={styles.toChat}
           hitSlop={8}

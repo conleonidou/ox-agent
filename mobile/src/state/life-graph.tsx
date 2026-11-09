@@ -1,12 +1,13 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useLocalSearchParams, usePathname, useRouter } from 'expo-router';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 import type { AgentMessage } from '@/core/agent';
 import type { IntelligenceEntry } from '@/core/model';
 import type { MapDisplayDecision } from '@/core/privacy';
 import type { MemoryProgress } from '@/data/purchases';
-import type { KeyPlace, KeyPlaceAnswer, Landmark, OpenQuestion, PlacePin, PlaceVisits } from '@/core/visits';
+import type { PlaceKind, PlaceUnderstanding } from '@/core/places';
+import type { KeyPlace, KeyPlaceAnswer, Landmark, PlacePin, PlaceVisits } from '@/core/visits';
 import type { StoredVisit } from '@/data/visits';
 import { IntelligenceRepository } from '@/data/repositories';
 import { loadCoffeeLabSample } from '@/data/sample';
@@ -21,10 +22,13 @@ import type { LeadConsent } from '@/data/leads';
 import {
   agent,
   answerKeyPlace,
+  answerPlaceKind,
+  answerPlaceName,
   dailyCheck,
   deleteAllVisits,
   deleteObservation,
   forgetKeyPlace,
+  forgetPlaceDescription,
   forgetUnread,
   handleNativeWork,
   keyPlacesOf,
@@ -32,13 +36,18 @@ import {
   leadMatchFor,
   leads,
   lookupLandmarks,
+  placesOf,
+  proposePlacesSoon,
+  setChatOpen,
   syncKeyPlaceChat,
   lookupPlaces,
   mapDisplay,
   recorder,
   store,
   unreadPurchases,
+  useCardName,
   visits,
+  type ChatQuestion,
   type Memory,
   type UnreadPurchase,
 } from './memory';
@@ -70,8 +79,13 @@ type Snapshot = {
   landmarkOf: Readonly<Record<string, Landmark>>;
   /** The "Find key places" switch; off until the person turns it on (section 8). */
   findKeyPlaces: boolean;
-  /** Key place questions in the chat still waiting for an answer, oldest first (the Ask OX badge). */
-  openQuestions: readonly OpenQuestion[];
+  /**
+   * Questions in the chat still waiting for an answer, oldest first (the Ask OX badge): key place
+   * questions (`about: 'key-place'`) and at most one place question (`about: 'place'`).
+   */
+  openQuestions: readonly ChatQuestion[];
+  /** What OX holds about each place's nature, by merchant ID (docs/place-kinds-design.md). */
+  understandingOf: Readonly<Record<string, PlaceUnderstanding>>;
   error: string | null;
 };
 
@@ -117,6 +131,14 @@ type LifeGraph = Snapshot & {
   answerKeyPlace(id: string, answer: KeyPlaceAnswer): void;
   /** "Forget this": deletes the person's answer; OX asks again only after a newer purchase at a linked place. */
   forgetKeyPlace(id: string): void;
+  /** Yes, Not sure or a chosen kind for a place; with its question open, adds the exchange to the chat. */
+  answerPlaceKind(merchantId: string, answer: 'YES' | 'NOT_SURE' | PlaceKind): void;
+  /** The name on the sign; null is Skip. The card name stores no name; an invalid name is ignored. */
+  answerPlaceName(merchantId: string, name: string | null): void;
+  /** "Forget this": deletes the person's answers and OX's proposal; asks again only after newer evidence. */
+  forgetPlaceDescription(merchantId: string): void;
+  /** "Use the card name": deletes the name the person gave. */
+  useCardName(merchantId: string): void;
   /** "Find key places": on starts landmark lookups; off stops them at once. */
   setFindKeyPlaces(on: boolean): void;
   /** "Delete key places": deletes every landmark lookup and every answer. */
@@ -132,11 +154,14 @@ type LifeGraph = Snapshot & {
   unsubscribe(consentId: string): void;
 };
 
+/** Screens where the person uses the model themselves: no place is proposed while one shows. */
+const MODEL_SCREENS: readonly string[] = ['/chat', '/model-check'];
+
 /** How many visits the visit sheet lists (docs/place-lookup-design.md, section 6). */
 const RECENT_VISITS = 20;
 
 const NO_MAP: MapDisplayDecision = { kind: 'DENY', reason: 'NOT_PERSONAL' };
-const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, recentVisits: [], placeVisits: new Map(), placePins: new Map(), mapDecision: NO_MAP, keyPlaces: [], landmarkOf: {}, findKeyPlaces: false, openQuestions: [], error: null };
+const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, recentVisits: [], placeVisits: new Map(), placePins: new Map(), mapDecision: NO_MAP, keyPlaces: [], landmarkOf: {}, findKeyPlaces: false, openQuestions: [], understandingOf: {}, error: null };
 
 /** One memory as read now. Subscriptions are read apart, so one unreadable receipt cannot hide the rest. */
 function read(memory: Memory): Snapshot {
@@ -178,12 +203,15 @@ function read(memory: Memory): Snapshot {
     let keyPlaces: Snapshot['keyPlaces'] = [];
     let landmarkOf: Snapshot['landmarkOf'] = {};
     let openQuestions: Snapshot['openQuestions'] = [];
+    let understandingOf: Snapshot['understandingOf'] = {};
     try {
       const result = keyPlacesOf(memory, entries);
       ({ keyPlaces, landmarkOf } = result);
-      // Idempotent: due questions are added once and stale key place messages removed, before the
+      const places = placesOf(memory, entries, result);
+      understandingOf = places.understandingOf;
+      // Idempotent: due questions are added once and stale question messages removed, before the
       // conversation is read below.
-      openQuestions = syncKeyPlaceChat(memory, result);
+      openQuestions = syncKeyPlaceChat(memory, result, places);
     } catch {
       // Shown as no key places; the next reload reads again.
     }
@@ -202,6 +230,7 @@ function read(memory: Memory): Snapshot {
       landmarkOf,
       findKeyPlaces: memory === 'personal' && OxPlaces.landmarksEnabled(),
       openQuestions,
+      understandingOf,
       error: null,
     };
   } catch {
@@ -247,6 +276,17 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
     [revision, sampleReady],
   );
 
+  // The person comes first: no place is proposed while the chat or Model check shows (a measurement
+  // never runs behind or alongside a proposal), and leaving them lets proposals resume.
+  const pathname = usePathname();
+  const inChat = useRef(false);
+  useEffect(() => {
+    const open = MODEL_SCREENS.includes(pathname);
+    setChatOpen(open);
+    if (inChat.current && !open) void proposePlacesSoon().then((stored) => stored > 0 && reload(), () => undefined);
+    inChat.current = open;
+  }, [pathname, reload]);
+
   // The daily check on launch and foreground, plus replies, taps and background refreshes.
   useEffect(() => {
     const onOpen = (memory: Memory) => {
@@ -260,6 +300,9 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
         // Lookups wait between requests; they finish in the background and show when done.
         if (check) void lookupPlaces().then((answered) => answered > 0 && reload(), () => undefined);
         if (check) void lookupLandmarks().then((answered) => answered > 0 && reload(), () => undefined);
+        // One place at a time through the on-device model, a little later so the Home card goes
+        // first, and never while the chat is open; nothing without the model.
+        if (check) void proposePlacesSoon().then((stored) => stored > 0 && reload(), () => undefined);
         const authorization = await OxNotifications.authorizationStatus();
         setNotificationState({ enabled: OxNotifications.enabledSince() !== null, authorization });
       } catch {
@@ -407,6 +450,34 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
       forgetKeyPlace: (id) => {
         try {
           forgetKeyPlace(memory, id);
+        } finally {
+          reload();
+        }
+      },
+      answerPlaceKind: (merchantId, answer) => {
+        try {
+          answerPlaceKind(memory, merchantId, answer);
+        } finally {
+          reload();
+        }
+      },
+      answerPlaceName: (merchantId, name) => {
+        try {
+          answerPlaceName(memory, merchantId, name);
+        } finally {
+          reload();
+        }
+      },
+      forgetPlaceDescription: (merchantId) => {
+        try {
+          forgetPlaceDescription(memory, merchantId);
+        } finally {
+          reload();
+        }
+      },
+      useCardName: (merchantId) => {
+        try {
+          useCardName(memory, merchantId);
         } finally {
           reload();
         }

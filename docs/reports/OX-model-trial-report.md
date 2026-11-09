@@ -227,3 +227,24 @@ At the owner's request (3 November 2026), the work of reading a bank message was
 - **Messages without guided generation (recommended next):** ask the OX model for plain text such as `merchant | amount | currency` and parse it deterministically before `validateMessagePurchase`. That avoids the step that fails at every size. It needs a message-specific output format, which changes decision M9's "same instructions" for messages, so it needs the owner's decision.
 - **Report it upstream:** the scrambled fields are reproducible with the evaluation set, and could be reported to `ml-explore/mlx-swift-lm`.
 - **Warm-up:** the 6.19 s first load is the one-time Metal shader compile after install. `MLXLanguageModel.prewarm` at launch would move it off the first answer.
+
+## Place understanding, first run (LFM3-1.7B, 9 November 2026)
+
+The half set, on the iPhone 16 Pro: 21 of the 42 place packs, each read twice. First with thinking off, then thinking first, as the app proposes (`docs/place-kinds-design.md`, section 8). The same run's answers and messages: 35 of 40 answers and 13 of 15 purchases, 2 wrong purchases accepted, answers 4.64 s at the 95th percentile, peak memory 1,238 MB.
+
+| Places | Thinking off | Thinking first |
+| --- | --- | --- |
+| Right | 5 of 21 | 7 of 21 |
+| Passing validation | 3 of 21 | 5 of 21 |
+| Proposed as unsure | 0 | 2 |
+| High, of which wrong | 0, 0 (gate not passed) | 0, 0 (gate not passed) |
+| Name on the sign proposed | 0 of 1 | 0 of 1 |
+| Time per place, median / 95th pct. | 2.77 s / 5.50 s | 60.4 s / 136.7 s |
+| Tokens, median / most | 37 / 160 (2 hit the ceiling) | 1,945 / 4,289 (none hit the ceiling) |
+| Peak memory | 1,134 MB | 1,238 MB |
+
+**Why it scored low.** The output format was the problem, not the kinds the model chose. Most replies failed validation, so they counted as "not sure". The one reply shown, `{"kind":"unsure","confidence":"low","because":["Coral - Ps54","Sat 13:05"],"knownAs":""}`, quoted the evidence in `because` instead of naming its keys (`name`, `times`). The parser refused it. Most "right" answers were unsure-expected packs that were right only because their proposal failed.
+
+**Fix.** With the pack at hand, a `because` entry that quotes a line of the pack, part of a line, or a line with its key in front now reads as that line's key. An entry that matches no line still fails the proposal, so a proposal can still rest only on evidence OX holds. The instruction now asks for the word before the colon, not the evidence itself. The Model check also shows the first three replies per mode that gave no valid proposal, so the next run says why any remain.
+
+**Not decided yet.** Whether thinking stays on, and the 5% gate (`SHOW_UNASKED_HIGH` stays false), wait for the rerun with this fix. Thinking first cost about 60 s and 2,000 tokens per place. At five places a day in the background, that's about five minutes of model time a day.

@@ -1,5 +1,6 @@
 import { loadCatalog, resolveMerchant } from '../core/merchants';
 import type { IntelligenceEntry } from '../core/model';
+import { proposalObservation, type PlaceProposal } from '../core/places';
 import { fixedClock } from '../core/time';
 import { keyPlaces, type KeyPlacesResult, type Landmark } from '../core/visits';
 import { placeSummaries, type LandmarkStore } from './landmarks';
@@ -70,7 +71,23 @@ export function loadCoffeeLabSample(sql: Sql): void {
       }
     }
     new HabitRecomputation(sql, clock).recomputeAll();
+    loadSampleProposal(sql);
   });
+}
+
+/**
+ * The sample's fictional proposal of what Coffee Lab is (docs/place-kinds-design.md), so the place
+ * questions can be reviewed where no model runs: a café, with a name on the sign to ask about. It
+ * is fixed here, never asked of a model, and rests on the eight purchases; deleting one makes it
+ * stale, as in personal memory. Loading again never restores it once deleted.
+ */
+export const SAMPLE_PROPOSAL: PlaceProposal = { kind: 'cafe', confidence: 'medium', because: ['name', 'amounts', 'times'], knownAs: 'Coffee Lab Ledra' };
+
+function loadSampleProposal(sql: Sql): void {
+  const evidence = Array.from({ length: 8 }, (_, i) => `sample:${SAMPLE_ID}:txn-00${i + 1}`);
+  const observation = proposalObservation(CATALOG.merchants[0]!.id, SAMPLE_PROPOSAL, evidence, SAMPLE_EVALUATED_AT);
+  if (sql.get('SELECT 1 FROM observations WHERE id = ?', observation.id) !== undefined) return;
+  new ObservationRepository(sql, fixedClock(SAMPLE_EVALUATED_AT)).ingest(observation);
 }
 
 /**
