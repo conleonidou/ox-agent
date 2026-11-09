@@ -154,6 +154,9 @@ type LifeGraph = Snapshot & {
   unsubscribe(consentId: string): void;
 };
 
+/** Screens where the person uses the model themselves: no place is proposed while one shows. */
+const MODEL_SCREENS: readonly string[] = ['/chat', '/model-check'];
+
 /** How many visits the visit sheet lists (docs/place-lookup-design.md, section 6). */
 const RECENT_VISITS = 20;
 
@@ -273,11 +276,12 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
     [revision, sampleReady],
   );
 
-  // The person comes first: no place is proposed while the chat shows, and leaving it lets them resume.
+  // The person comes first: no place is proposed while the chat or Model check shows (a measurement
+  // never runs behind or alongside a proposal), and leaving them lets proposals resume.
   const pathname = usePathname();
   const inChat = useRef(false);
   useEffect(() => {
-    const open = pathname === '/chat';
+    const open = MODEL_SCREENS.includes(pathname);
     setChatOpen(open);
     if (inChat.current && !open) void proposePlacesSoon().then((stored) => stored > 0 && reload(), () => undefined);
     inChat.current = open;

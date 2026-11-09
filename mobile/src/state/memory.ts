@@ -324,7 +324,7 @@ const proposeWith: ProposePlace | null = null;
 let placeProposals: PlaceProposalRunner | null = null;
 
 /**
- * Whether the chat is showing. The person comes first: while it is, no place is proposed, and a
+ * Whether the chat or the Model check screen is showing. The person comes first: while one is, no place is proposed, and a
  * run stops before its next place (a proposal already thinking is cancelled by the model module
  * as soon as the person asks).
  */
