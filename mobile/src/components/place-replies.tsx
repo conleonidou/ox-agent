@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 import { kindPhrase, type PlaceKind } from '@/core/places/kinds';
@@ -26,10 +26,9 @@ const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function PlaceReplies({ naming, onNaming }: { naming: boolean; onNaming: (on: boolean) => void }) {
   const { openQuestions, answerPlaceKind, answerPlaceName } = useLifeGraph();
   const question = openQuestions.at(-1);
-  const [choosing, setChoosing] = useState(false);
-  const messageId = question?.messageId;
-  // A new question starts closed.
-  useEffect(() => setChoosing(false), [messageId]);
+  // The chips are open for one question only, so a new question starts closed.
+  const [choosingFor, setChoosingFor] = useState<string | null>(null);
+  const choosing = question !== undefined && choosingFor === question.messageId;
   if (question?.about !== 'place') return null;
   const id = question.merchantId;
 
@@ -85,7 +84,7 @@ export function PlaceReplies({ naming, onNaming }: { naming: boolean; onNaming: 
 
   const toggle = () => {
     const next = !choosing;
-    setChoosing(next);
+    setChoosingFor(next ? question.messageId : null);
     if (next) AccessibilityInfo.announceForAccessibility('Choose what it is');
   };
   return (

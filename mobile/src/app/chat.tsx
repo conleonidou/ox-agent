@@ -191,7 +191,8 @@ function Conversation() {
   const nameQuestion = open?.about === 'place' && open.step === 'name' ? open : null;
   const [namingFor, setNamingFor] = useState<string | null>(null);
   const naming = nameQuestion !== null && namingFor === nameQuestion.messageId;
-  const [askDraft, setAskDraft] = useState<string | null>(null);
+  // The name has its own draft, so a question being written is still there when naming ends.
+  const [nameDraft, setNameDraft] = useState('');
   const [invalidName, setInvalidName] = useState(false);
   // Messages not here when the chat opened arrived while it was open, so they animate in.
   const [seen] = useState<ReadonlySet<string>>(() => new Set(messages.map((m) => m.id)));
@@ -214,26 +215,10 @@ function Conversation() {
     void list.current?.scrollToEnd({ animated: true });
   }, [messages.length, thinking, openQuestions.length]);
 
-  // If the name question closes some other way, the composer goes back to asking.
-  useEffect(() => {
-    if (namingFor === null || naming) return;
-    setNamingFor(null);
-    setInvalidName(false);
-    setDraft(askDraft ?? '');
-    setAskDraft(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [naming, namingFor]);
   const setNaming = (on: boolean) => {
     if (nameQuestion === null || on === naming) return;
     setInvalidName(false);
-    if (on) {
-      // Keep the question the person was writing, and give it back when the naming ends.
-      setAskDraft(draft);
-      setDraft('');
-    } else {
-      setDraft(askDraft ?? '');
-      setAskDraft(null);
-    }
+    setNameDraft('');
     setNamingFor(on ? nameQuestion.messageId : null);
   };
   // The name is checked by the same fixed rule state applies (placeName); an invalid one stays in the
@@ -247,18 +232,12 @@ function Conversation() {
     }
     haptic.commit();
     setNamingFor(null);
-    setInvalidName(false);
-    setDraft(askDraft ?? '');
-    setAskDraft(null);
+    setNameDraft('');
     answerPlaceName(nameQuestion.merchantId, name);
   };
 
   // One haptic per send, on the same frame the message appears; never the only feedback.
   const send = (text: string) => {
-    if (naming) {
-      sendName(text);
-      return;
-    }
     if (text.trim().length === 0 || thinking) return;
     haptic.commit();
     setDraft('');
@@ -318,9 +297,13 @@ function Conversation() {
               // A new field for the name, so the keyboard comes up for it and its settings apply.
               key={naming ? 'name' : 'ask'}
               style={styles.input}
-              value={draft}
+              value={naming ? nameDraft : draft}
               onChangeText={(text) => {
-                setDraft(text);
+                if (!naming) {
+                  setDraft(text);
+                  return;
+                }
+                setNameDraft(text);
                 if (invalidName) setInvalidName(false);
               }}
               placeholder={naming ? 'Name on the sign' : 'Ask OX about a place'}
@@ -331,15 +314,15 @@ function Conversation() {
               autoCorrect={!naming}
               returnKeyType={naming ? 'send' : 'default'}
               submitBehavior={naming ? 'submit' : undefined}
-              onSubmitEditing={naming ? () => sendName(draft) : undefined}
+              onSubmitEditing={naming ? () => sendName(nameDraft) : undefined}
               accessibilityLabel={naming ? 'Name on the sign' : 'Message to OX'}
             />
             <IconButton
               glyph="↑"
               variant="filled"
               style={styles.sendButton}
-              onPress={() => send(draft)}
-              disabled={draft.trim().length === 0 || (thinking && !naming)}
+              onPress={() => (naming ? sendName(nameDraft) : send(draft))}
+              disabled={naming ? nameDraft.trim().length === 0 : draft.trim().length === 0 || thinking}
               accessibilityLabel="Send"
             />
           </View>
