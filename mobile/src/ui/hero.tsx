@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { SFSymbol } from 'expo-symbols';
 import { StyleSheet, View, type ViewProps } from 'react-native';
 
 import { GlyphRing } from './glyph';
@@ -21,16 +22,18 @@ export function Hero({ style, ...props }: ViewProps) {
  */
 export function DetailHeader({
   glyph,
+  symbol,
   title,
   children,
 }: {
   glyph: string;
+  symbol?: SFSymbol;
   title: string;
   children?: ReactNode;
 }) {
   return (
     <View style={styles.detail}>
-      <GlyphRing label={glyph} />
+      <GlyphRing label={glyph} symbol={symbol} />
       <View style={styles.detailText}>
         <Text variant="title" accessibilityRole="header" style={styles.center}>
           {title}

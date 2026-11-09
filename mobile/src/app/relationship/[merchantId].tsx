@@ -1,7 +1,9 @@
 import { FlashList } from '@shopify/flash-list';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Alert as NativeAlert, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
+import { kindSymbol, kindWord, placeTitle } from '@/components/place-mark';
 import { localDay, visitStay, visitWhen } from '@/components/visit-time';
 import type { IntelligenceEntry, MerchantEvent } from '@/core/model';
 import {
@@ -122,6 +124,72 @@ function NearLine({ merchantId }: { merchantId: string }) {
   );
 }
 
+/**
+ * While OX's question about this place waits in the chat, one quiet line under the header opens it,
+ * as on a key place: the question itself is asked only in the chat.
+ */
+function AskedInChat({ merchantId }: { merchantId: string }) {
+  const router = useRouter();
+  const { openQuestions, memoryParams } = useLifeGraph();
+  if (!openQuestions.some((q) => q.about === 'place' && q.merchantId === merchantId)) return null;
+  return (
+    <PressableScale
+      style={styles.nearLink}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel="OX asked about this in the chat"
+      accessibilityHint="Opens the conversation"
+      onPress={() => router.push({ pathname: '/chat', params: memoryParams })}>
+      <Text variant="muted" style={styles.nearText}>
+        OX asked about this in the chat
+      </Text>
+      <Text variant="muted" style={styles.nearChevron} importantForAccessibility="no" accessibilityElementsHidden>
+        ›
+      </Text>
+    </PressableScale>
+  );
+}
+
+/**
+ * What the person told OX about this place can be undone here, and only once there is an answer
+ * (docs/place-kinds-design.md, section 4): **Use the card name** drops the name they gave, **Forget
+ * this** deletes the kind and the name. Both are instant and quiet; OX can ask again later.
+ */
+function Described({ entry }: { entry: IntelligenceEntry }) {
+  const { understandingOf, useCardName: keepCardName, forgetPlaceDescription } = useLifeGraph();
+  const u = understandingOf[entry.merchant.id];
+  if (u === undefined) return null;
+  const named = u.knownAs !== null;
+  const answered = named || (u.kind !== null && !u.probably);
+  if (!answered) return null;
+  return (
+    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)} style={styles.actions}>
+      {named ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          onPress={() => {
+            haptic.select();
+            keepCardName(entry.merchant.id);
+          }}
+          accessibilityHint={`Calls this place ${entry.merchant.displayName} again`}>
+          Use the card name
+        </Button>
+      ) : null}
+      <Button
+        size="sm"
+        variant="secondary"
+        onPress={() => {
+          haptic.remove();
+          forgetPlaceDescription(entry.merchant.id);
+        }}
+        accessibilityHint="Deletes what you told OX about this place">
+        Forget this
+      </Button>
+    </Animated.View>
+  );
+}
+
 /** Shown only once OX knows where the place is: two Apple Pay purchases made during visits there. */
 function Visits({ merchantId }: { merchantId: string }) {
   const router = useRouter();
@@ -179,8 +247,12 @@ function Visits({ merchantId }: { merchantId: string }) {
  */
 function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean }) {
   const router = useRouter();
-  const { leadMatch, subscriptions, memoryParams } = useLifeGraph();
+  const { leadMatch, subscriptions, memoryParams, understandingOf } = useLifeGraph();
   const r = entry.relationship;
+  const understanding = understandingOf[entry.merchant.id] ?? null;
+  const title = placeTitle(understanding, entry.merchant.displayName);
+  const kind = kindWord(understanding);
+  const standing = sample ? `Fictional example · ${stateHeadline(r.state)}` : stateHeadline(r.state);
   const explainable = { merchantId: entry.merchant.id, relationship: r, events: entry.events };
   const analysis = analysisOf(explainable);
   const negative = entry.negativeEvent;
@@ -196,10 +268,15 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
   return (
     <View style={styles.sections}>
       <View style={styles.title}>
-        <DetailHeader glyph={initial(entry.merchant.displayName)} title={entry.merchant.displayName}>
-          {sample ? `Fictional example · ${stateHeadline(r.state)}` : stateHeadline(r.state)}
+        <DetailHeader glyph={initial(title)} symbol={kindSymbol(understanding)} title={title}>
+          {kind === null ? standing : `${kind} · ${standing}`}
         </DetailHeader>
+        {understanding?.knownAs != null ? (
+          <Text variant="muted" style={styles.card}>{`${entry.merchant.displayName} on your card`}</Text>
+        ) : null}
         <NearLine merchantId={entry.merchant.id} />
+        <AskedInChat merchantId={entry.merchant.id} />
+        <Described entry={entry} />
       </View>
 
       <Card>
@@ -411,10 +488,14 @@ const styles = StyleSheet.create({
   // The near line sits close under the header's own line; its 44 pt row overlaps the header's gap.
   title: { gap: 0, alignItems: 'center' },
   near: { textAlign: 'center', marginTop: spacing[1] },
+  // The card name under a name the person gave; room below for the near line's 44 pt row to overlap.
+  card: { textAlign: 'center', marginTop: spacing[1], marginBottom: spacing[2] },
   nearText: { textAlign: 'center', flexShrink: 1 },
   // A 44 pt row around the one line, centred under the name.
   nearLink: { minHeight: 44, marginTop: -spacing[2], flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing[1], paddingHorizontal: spacing[3] },
   nearChevron: { fontSize: 18, lineHeight: 20 },
+  // Two compact capsules, centred under the header, wrapping if the text is enlarged.
+  actions: { marginTop: spacing[3], flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing[2] },
   offerText: { flex: 1, gap: spacing[1] },
   rows: { gap: spacing[3] },
   inline: { flexDirection: 'row' },
