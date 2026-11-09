@@ -58,9 +58,21 @@ Owner decisions, 3 November 2026:
   The built-in model still fills `PurchaseProposal` directly.
 - **It answers as OX.** The instructions already open with "You are OX". The system message is always present, so the base model's default identity never appears. The evaluation (section 10) includes questions such as "Who are you?" and "Which model are you?". An answer naming any other assistant or company fails.
 
-## 4. The base model: LFM2.5-1.2B-Instruct
+## 4. The base model
 
-Chosen after the trial; it replaces Qwen3.5-0.8B, the model this design first proposed (owner decision, 3 November 2026).
+**Since 9 November 2026: LFM3-1.7B** (owner decision M10, below). The table that follows describes LFM2.5-1.2B-Instruct, the model it replaces, kept for the measured baseline.
+
+| | LFM3-1.7B |
+| --- | --- |
+| Publisher | Liquid AI |
+| Licence | LFM Open License v1.0, the same text as LFM2.5's (only line endings differ): free commercial use under $10M annual revenue |
+| Size | 1.73 billion parameters; the 4-bit MLX build (`LiquidAI/LFM3-1.7B-MLX-4bit`, revision `91f34088`) is 973 MB, 315 MB more than LFM2.5 |
+| Architecture | `lfm3`: 24 layers, 13 gated short convolutions, 5 sliding-window and 6 global attention; text only; 256K context |
+| Thinking | On by default in its chat template (`enable_thinking`). The FoundationModels adapter forces it off because OX doesn't declare `.reasoning`; whether some tasks should think is to be measured (section 10) |
+| Runtime | Needs `mlx-swift-lm` at commit `c48e55e9` (6 November 2026), the commit that added LFM3; no release contained it yet. That commit needs `mlx-swift` 0.33.0. Both were reviewed for network behaviour on 9 November 2026: no new network code, no new packages; the Hugging Face packages are those already allowed under M4 |
+| Measured | To be filled in from the Model check on the iPhone |
+
+LFM2.5-1.2B-Instruct was chosen after the trial; it replaced Qwen3.5-0.8B, the model this design first proposed (owner decision, 3 November 2026).
 
 | | |
 | --- | --- |
@@ -245,6 +257,7 @@ If it fails, the trial ends with its report, and the built-in model stays. If it
 | M6 | The pass bar in section 10 | **Approved, 3 November 2026;** after the trial the owner made the OX model the default with one wrong purchase accepted, as the built-in model also gives |
 | M8 | Call the bundled model the OX model; name Qwen only for provenance and the licence notice | **Decided by the owner, 3 November 2026** (section 3) |
 | M9 | Give the OX model exactly the instructions the built-in model gets, with no model-specific prompt | **Decided by the owner, 3 November 2026** (section 3); **amended for bank messages** the same day: the OX model names only the merchant, and fixed rules read the money |
+| M10 | Replace LFM2.5-1.2B-Instruct with LFM3-1.7B (4-bit MLX, same licence), pinning `mlx-swift-lm` to the reviewed commit `c48e55e9` until a release contains LFM3 | **Decided by the owner, 9 November 2026;** pending the Model check on the iPhone before it merges |
 | M7 | Record M1–M6, M8 and M9 in AGENTS.md guardrails 5, 11 and 12 as an owner decision | **Approved, 3 November 2026;** recorded in PR #46 |
 
 ## 13. Phases

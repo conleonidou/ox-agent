@@ -76,7 +76,7 @@ Delivery follows the slices in the [iOS architecture plan](docs/ios-architecture
 | PR #38, #43 | The Home briefing in OX's own words |
 | [Shop lookup L-1 to L-3](docs/place-lookup-design.md) (PRs #40–#42) | Full-precision visits, Recent visits, nearby shops from Apple Maps behind an audited check, and the shop named when an Apple Pay purchase confirms it |
 | [Visits V-2](docs/visits-design.md) (PR #45) | Where each place is, learned from two Apple Pay purchases made during visits; a Visits card on the place with **Not me**; unmatched visits deleted after 30 days |
-| [The OX model](docs/reports/OX-model-trial-report.md) (PR #47) | OX's own on-device model, built on LFM2.5-1.2B-Instruct and run with MLX, behind the same answer instructions and checks. For bank messages, fixed rules read the money and the model names the merchant. Now the default, with the built-in model as fallback |
+| [The OX model](docs/reports/OX-model-trial-report.md) (PR #47) | OX's own on-device model, built on LFM3-1.7B (LFM2.5-1.2B-Instruct until 9 November 2026) and run with MLX, behind the same answer instructions and checks. For bank messages, fixed rules read the money and the model names the merchant. Now the default, with the built-in model as fallback |
 
 **Next:**
 - **Visits V-1b and V-3:** a Shortcuts fallback for visit delivery, and OX mentioning visit counts once V-2 has run on the iPhone for a few weeks ([visits design](docs/visits-design.md)).

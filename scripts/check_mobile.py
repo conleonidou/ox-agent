@@ -53,12 +53,15 @@ FORBIDDEN_SWIFT = {
     ),
     "Hugging Face client import": re.compile(r"\bimport\s+(?:HuggingFace|Hub)\b"),
 }
-# The only Swift packages the app may link, at exact versions (owner decisions M1 and M4).
+# The only Swift packages the app may link, each at one exact version or commit (owner decisions M1,
+# M4 and M10: mlx-swift-lm at the reviewed commit that added LFM3, 9 November 2026).
 ALLOWED_SPM = {
-    "https://github.com/ml-explore/mlx-swift-lm": "3.32.3",
-    "https://github.com/huggingface/swift-transformers": "1.4.0",
+    "https://github.com/ml-explore/mlx-swift-lm": ("revision", "c48e55e908b24fc8e54b3bc7db3ef33c965ec60e"),
+    "https://github.com/huggingface/swift-transformers": ("exactVersion", "1.4.0"),
 }
-SPM_DEPENDENCY = re.compile(r"spm_dependency\(\s*s,\s*url:\s*'([^']+)',\s*requirement:\s*\{\s*kind:\s*'(\w+)',\s*version:\s*'([^']+)'")
+SPM_DEPENDENCY = re.compile(
+    r"spm_dependency\(\s*s,\s*url:\s*'([^']+)',\s*requirement:\s*\{\s*kind:\s*'(\w+)',\s*(?:version|revision):\s*'([^']+)'"
+)
 
 # The one reviewed remote address (owner decision, 1 November 2026): an iCloud shortcut link, opened
 # by iOS in the Shortcuts app. Any other http(s) URL in shipped sources must be reviewed first.
@@ -114,7 +117,7 @@ for spec in (mobile / "modules").rglob("*.podspec"):
     if text.count("spm_dependency(") != len(found):
         errors.append(f"Swift package dependency without an exact version: {spec.relative_to(root)}")
     for url, kind, version in found:
-        if ALLOWED_SPM.get(url) != version or kind != "exactVersion":
+        if ALLOWED_SPM.get(url) != (kind, version):
             errors.append(f"Unreviewed Swift package {url} {kind} {version}: {spec.relative_to(root)}")
 
 if errors:

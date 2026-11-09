@@ -18,10 +18,11 @@ Pod::Spec.new do |s|
   # The OX model's weights, fetched by scripts/fetch_model.py; absent in builds without them.
   s.resource_bundles = { 'OXModel' => ['OXModel/*'] }
 
-  # Exact versions, reviewed in docs/ox-model-design.md (owner decisions M1 and M4).
+  # Exact versions or one exact commit, reviewed in docs/ox-model-design.md (owner decisions M1, M4
+  # and M10: mlx-swift-lm at the commit that added LFM3, reviewed 9 November 2026).
   spm_dependency(s,
     url: 'https://github.com/ml-explore/mlx-swift-lm',
-    requirement: { kind: 'exactVersion', version: '3.32.3' },
+    requirement: { kind: 'revision', revision: 'c48e55e908b24fc8e54b3bc7db3ef33c965ec60e' },
     products: ['MLXLLM', 'MLXLMCommon', 'MLXFoundationModels', 'MLXHuggingFace'])
   spm_dependency(s,
     url: 'https://github.com/huggingface/swift-transformers',
