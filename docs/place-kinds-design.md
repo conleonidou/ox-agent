@@ -1,6 +1,6 @@
-# Place kinds and known names: design proposal
+# Understanding places: design proposal
 
-Status: **Proposal, awaiting the owner's decisions** (section 9). Nothing here is built.
+Status: **Proposal, awaiting the owner's decisions** (section 10). Nothing here is built. This replaces an earlier draft that used a fixed table of chain names. The owner rejected that draft: "we are trying to build an intelligent agent here not fixed sets of rules for every case".
 
 Written against: `main` at `9a3904b` (after PR #70).
 
@@ -8,123 +8,156 @@ Written against: `main` at `9a3904b` (after PR #70).
 
 > This purchase here has been done to a petrol station, do we have any way to identify the nature/type of place that the purchase has been done. For example this says Coral, which might be the name of the company used for payments to the card machine, I know for a fact that the petrol station there is Shell.
 
-There are two separate questions here:
+> Coral should not strictly adhere to a petrol station this is the wrong thinking here, we are trying to build an intelligent agent here not fixed sets of rules for every case.
 
-1. **Kind.** What sort of place is it (petrol station, pharmacy, supermarket, café)?
-2. **Known name.** What do people call it? A card terminal often carries the operator's name ("Coral - Ps54"), not the brand on the sign ("Shell").
+OX should understand what a place is: its kind, and the name people know it by. It should get there by reasoning over everything it has seen, and get better as the person answers it. It should not depend on a hand-written rule for every merchant.
 
 ## 2. What the data shows
 
-On the owner's iPhone, the €20 Coral payment on Saturday 7 November at 13:05 fell inside a 47-minute visit that iOS had placed within 3 m. For that visit, the existing shop lookup (`docs/place-lookup-design.md`) asked Apple Maps for shops within 30 m. It got back three shops: "ANNITA'S STUDIO Boutique Miniatures", "Mental Vault" and "BoomToys". No petrol station was among them. Apple places a petrol station at one point on its forecourt, and that point was further than 30 m away.
+On the owner's iPhone, the €20 Coral payment on Saturday 7 November at 13:05 fell inside a 47-minute visit, located within 3 m. The shop lookup (`docs/place-lookup-design.md`) found three shops within 30 m: a miniatures boutique, "Mental Vault" and "BoomToys". It found no petrol station.
 
-What follows from this:
+What this shows:
 
-- **The nearby shops can't be relied on for the kind.** A rule "the kind of the nearest shop" would have called Coral a toy store. Even the stricter rule "every shop nearby has the same kind" would have called it a store.
-- **The name on the card is often enough by itself.** "Coral" is a fuel company. "Pharmacy" in "Kypros Savvides Pharmacy" says pharmacy. A short fixed list of well-known names and words would recognise most of the owner's places with no lookup at all.
-- **The known name can't come from the lookup either.** "Shell" never appeared. Only the person knows it reliably, so OX asks once (section 5).
+- **No single signal is enough.** The card name hints at fuel. The nearby shops suggest a shopping street. The visit lasted 47 minutes, too long for a fuel stop. The amount is round, as fuel often is. A useful answer weighs all of these: perhaps "a petrol station on a shopping street", or "not sure". A rule that reads only one of them is wrong in one case or another.
+- **Uncertainty is the normal case.** Even a much better model would often be unsure about a place it has seen once. So OX has to be able to say "probably" and to ask, and it learns from the answers.
+- **Some knowledge only the person has.** No lookup returned "Shell". The person knows it, so OX asks.
 
-As far as the author knows, Coral Energy operates the Shell-branded stations in Cyprus. That is why the terminal says Coral and the sign says Shell. This is not something OX should state as fact. If the operator changed, a fixed "Coral means Shell" rule would quietly become wrong. So OX doesn't hold that rule. It asks.
+## 3. How OX reasons about a place
 
-## 3. Overview
+```
+evidence pack (deterministic, local)  →  the OX model proposes  →  checks (deterministic)  →  shown as "probably …" or asked
+                                                         ↑                                                          ↓
+                                       the person's earlier answers  ←———————————  one-tap answers in the chat
+```
 
-1. **Kind from the name** (section 4.1). A fixed local list of chain names and words gives a place its kind: Coral → petrol station, "… Pharmacy" → pharmacy, Alphamega → supermarket.
-2. **Kind from nearby shops, only as a fallback** (section 4.2). This applies when the name gives nothing and the place's paid visits agree.
-3. **Known name, only from the person** (section 5). For a place whose kind is known but whose card name is a code, OX asks in the chat: "What's Coral - Ps54 called on the sign?" The person taps one of the brands for that kind, or Skip. Nothing is typed unless they choose to.
-4. **Shown quietly** (section 6). The kind replaces the letter in the place's circle with an SF Symbol and adds a word under the name. A known name becomes the title, with the card name under it.
+### 3.1 Evidence pack
 
-Every step is deterministic, local and needs no new network request. The model is not involved.
+For each place, `placeEvidence(placeId)` in `mobile/src/core/places/evidence.ts` (pure TypeScript) gathers what OX already holds on the iPhone, each item with a short key:
 
-## 4. Kind
+| Key | Evidence |
+| --- | --- |
+| `name` | the name on the card or bank message ("Coral - Ps54") |
+| `amounts` | the purchase amounts and currency ("20.00 EUR") |
+| `times` | local weekday and hour of each purchase ("Sat 13:05") |
+| `stays` | how long each paid visit lasted ("47 min") |
+| `nearby` | the shop names and Apple Maps categories near each paid visit ("BoomToys, store, 25 m") |
+| `landmark` | a linked key place, if any ("near University of Cyprus") |
+| `similar` | up to 5 of the person's own places they have already described, with the answer they gave ("Kypros Savvides Pharmacy: pharmacy, you said") |
 
-### 4.1 From the name (primary)
+The pack holds no coordinates and no dates beyond weekday and hour. It is built when the place gains evidence, not on a timer.
 
-`placeKind(displayName)` in `mobile/src/core/merchants/kinds.ts` is pure TypeScript with a fixed table, checked into the repository and reviewed like code. It is not downloaded, and a model doesn't fill it in.
+### 3.2 The proposal
 
-| Kind | Chain names (whole words, case and accents ignored) | Words |
-| --- | --- | --- |
-| `fuel` | Coral, Shell, Esso, EKO, Petrolina, AG Petrolina, Agip, TotalEnergies, Total, BP, Staroil | petrol, fuel, gas station, πρατήριο, καύσιμα |
-| `pharmacy` | — | pharmacy, pharmacie, φαρμακείο |
-| `supermarket` | Alphamega, Sklavenitis, Σκλαβενίτης, Lidl, Metro, Carrefour, Papantoniou, Athienitis | supermarket, υπεραγορά |
-| `cafe` | Costa, Starbucks, Coffee Island, Gloria Jean's | café, cafe, coffee, espresso, καφέ |
-| `bakery` | Zorbas | bakery, φούρνος, αρτοποιείο |
-| `restaurant` | — | restaurant, taverna, ταβέρνα, grill |
-| `clothing` | Mothercare, Zara, H&M, Bershka, Pull&Bear | boutique |
+The OX model, or the system model, which receives the same instructions, gets the pack and returns a structured proposal through guided generation, as it already does for bank messages (`proposePurchase`):
 
-Rules:
+```ts
+type PlaceProposal = {
+  kind: PlaceKind | 'unsure';     // from a broad, fixed vocabulary: fuel, supermarket, pharmacy, cafe, bakery,
+                                  // restaurant, bar, clothing, electronics, home, health, beauty, sport,
+                                  // transport, parking, entertainment, education, services, other
+  confidence: 'low' | 'medium' | 'high';
+  because: string[];              // evidence keys the proposal rests on, e.g. ["name", "amounts"]
+  knownAs: string;                // a name the person might know it by, or empty
+};
+```
 
-- **Exact matching.** A chain name must match whole words, so "Shell" doesn't match "Shellfish". A word like "Pharmacy" must appear as a word.
-- **No guessing on a conflict.** If the name matches two kinds, the place gets no kind (guardrail 7).
-- **Table changes are code changes.** Each entry is tested. Adding one is a pull request, never a server update.
+The vocabulary is the language OX uses to describe places, not a list of answers. OX never decides "Coral is fuel" from a table. The model reasons from the pack each time, and its reasoning improves as `similar` fills with the person's answers.
 
-Against the owner's places today, the table gives: Coral - Ps54 → fuel, Kypros Savvides Pharmacy → pharmacy, Alphamega Acropolis → supermarket, Zorbas Hod 1 and Zorbas Plati → bakery, Ipanema Espresso → café (from "espresso"), Mothercare → clothing. All Organic and Leathermaster LTD → none.
+### 3.3 Checks (deterministic)
 
-### 4.2 From nearby shops (fallback)
+A proposal counts only after `validatePlaceProposal(proposal, pack)` in `mobile/src/core/places/`:
 
-The shop lookup already stores, for each visit, up to 5 shops within the visit's accuracy, each with its MapKit category. A place with no kind from its name gets a kind from these only when all of the following hold:
+- `kind` must be in the vocabulary or `unsure`;
+- every key in `because` must exist in the pack, so a proposal can't rest on evidence OX doesn't have;
+- `knownAs` must be under 40 characters, letters, digits and spaces. It is **only ever a question**, never shown as a fact, because nothing on the iPhone can verify it.
 
-- it has at least two paid visits (Apple Pay during the visit);
-- for each of them, every stored shop has the same kind, after mapping the MapKit categories: `.gasStation` → fuel, `.pharmacy` → pharmacy, `.foodMarket` → supermarket, `.cafe` → café, `.bakery` → bakery, `.restaurant` → restaurant;
-- the visits agree with each other.
+A proposal that fails a check is dropped, and the place stays "not sure". This follows guardrail 2's pattern for bank messages: the model proposes, deterministic checks decide what counts, and the person confirms.
 
-`.store` maps to nothing, because it is too broad. In the Coral case the shops were all `.store`, so this rule gives nothing, rather than "store". Rules this strict rarely fire. Their only job is to avoid a wrong answer.
+### 3.4 What is stored
 
-### 4.3 Storage
+Each accepted proposal is a `PLACE_PROPOSAL` observation tied to the evidence it used (provenance), stored at reduced confidence. New evidence for the place, such as a new purchase, visit or answer, replaces the proposal. Deleting the evidence deletes it (guardrail 8). A proposal never writes `merchants.category`, because the resolver scores categories and the golden fixtures freeze it.
 
-A kind is computed whenever the place is read, from its name and its stored lookups. It is never stored, so deleting purchases or visits changes it at once (guardrail 8). It does **not** write `merchants.category`, because the merchant resolver scores categories and its behaviour is frozen by the golden fixtures.
+## 4. Showing it and asking
 
-## 5. Known name
+| Proposal | What the person sees |
+| --- | --- |
+| `high`, never answered | "Probably a petrol station" under the name, with the kind's SF Symbol in the circle |
+| `medium` or `low` | Nothing on the place yet. OX asks in the chat (below) |
+| `unsure` | Nothing. OX asks only once the place has at least 2 purchases, so a one-off doesn't trigger a question |
+| answered by the person | Their answer, without "probably" |
 
-### 5.1 When OX asks
+**In the chat**, through the same flow and red badge as key places. OX asks at most one place question at a time, so it never piles up questions:
 
-Only for a place whose kind is `fuel` and whose name matched a chain name that operates stations of other brands. For now that is just Coral. Most places' card names are already the names people use, so OX doesn't ask about them.
+> I think Coral - Ps54 is a petrol station. Is it?
 
-The question is asked once per place, in the chat like the key place question, with the same red badge on the OX orb:
+The one-tap replies are **Yes**, **No, it's…** and **Not sure**:
 
-> What's Coral - Ps54 called on the sign?
+- **No, it's…** opens a row of kind chips: the three likeliest kinds from the model, plus **Other**. Nothing is typed.
+- If `knownAs` is set, the confirmation is followed by "What's it called on the sign?", with chips for `knownAs`, the card name, and **Skip**. For Coral, the model may well propose "Shell" here. If it doesn't, the person can choose **Something else** and type the name; that is the only typing anywhere in this flow.
 
-The suggested replies are the fuel brands from the table ("Shell", "EKO", "Esso", "Petrolina", "AG Petrolina", "Total", "BP") plus **Skip**, shown as one-tap reply chips. In the chat as built, three reply chips fit on one line. With eight, they wrap onto lines of chips, and the frontend decides how. No typing is needed. A "Something else" chip opens the keyboard, for the rare brand not on the list, and that text is validated as a name (letters, digits, spaces, at most 40 characters).
+**Answers are facts.** Yes, a chosen kind, or a chosen name is a `PLACE_DESCRIBED` observation. The place shows it plainly. A name the person gives becomes the title, with "Coral - Ps54 on your card" under it. The answer also feeds `similar` for every later proposal, which is how OX learns the person's world: confirm one Coral as fuel, and the next Coral is proposed with that example in view. **Use the card name** and **Forget this** on the place page delete the answer.
 
-### 5.2 What is stored
+## 5. What OX says
 
-- **A brand:** a `PLACE_NAME_CONFIRMED` observation tied to the merchant, with the name and when it was given. The place's title becomes "Shell", with "Coral - Ps54 on your card" under it. The merchant's name, aliases and resolution are unchanged, so new Coral purchases still resolve to this place.
-- **Skip:** a `PLACE_NAME_DECLINED` observation. OX doesn't ask again for this place.
-- **Removal:** the place page has **Use the card name**, which deletes the confirmation. Deleting the place, or "Same place as…", deletes or moves it with the place (guardrail 8).
+`factsFor` gains:
 
-The known name never goes to merchants and never enters a lead summary (guardrail 4). A test checks this, as one does for key places.
+- "Coral - Ps54: a petrol station (you said), known as Shell", for an answered place;
+- "Coral - Ps54: probably a petrol station", for a `high` proposal;
+- nothing, for a low-confidence proposal.
 
-## 6. Where it shows
+The key places rule applies here too: the model may say what a place is, never why the person goes there.
 
-- **Place row and page:** the kind's SF Symbol in the circle instead of the letter. For example, `fuelpump` for fuel, `cross.case` for pharmacy, `cart` for supermarket, `cup.and.saucer` for café, `birthday.cake` or `basket` for bakery, `fork.knife` for restaurant, `tshirt` for clothing. The frontend chooses with `/apple-hig`. A place without a kind keeps its letter.
-- **Under the name:** one quiet word, "Petrol station", next to "Just started" or the routine line.
-- **OX's facts** (`factsFor`): "Coral - Ps54 (Shell, a petrol station)". The model may say it. As with key places, it may not add why the person goes there.
+## 6. Without the model
 
-## 7. What this does not do
+Guardrail 12 says OX must work without the model. With the model unavailable, places get no proposals and stay exactly as they are today, and the person's earlier answers still show. No fixed table steps in to replace the model's judgement.
 
-- **No new lookup.** No wider search radius for petrol stations, and no lookup by brand. A wider search would send the same position for a new purpose and would need its own decision.
-- **No model guessing kinds.** A small model would confidently call "Leathermaster LTD" anything.
-- **No "Coral means Shell" rule.** Section 2 explains why.
+## 7. Privacy
 
-## 8. Testing
+- The pack and the proposal never leave the iPhone. The model runs on the device.
+- No new lookup, and nothing new is sent to Apple.
+- Answers and proposals never go to merchants or into a lead summary (guardrail 4). A test checks this.
 
-- Tests for the table: every row, whole-word matching, conflicts giving no kind, Greek and accented names, and the owner's places from section 4.1.
-- Tests for the nearby-shop fallback: the Coral case gives nothing, two agreeing pharmacy visits give pharmacy, and visits that disagree give nothing.
-- Tests for the known name: asked only for Coral, once; a reply chip stores it; Skip stops further asks; deletion propagates; lead summaries are unchanged.
-- **On the iPhone:** Coral - Ps54 shows the fuel pump and "Petrol station", OX asks once in the chat, and tapping Shell retitles the place.
+## 8. Measuring whether it is any good
 
-## 9. Decisions for the owner
+A small model's world knowledge is limited, and the quality has to be measured, not assumed:
+
+- `mobile/src/eval` gains a set of places with packs and the right answers. It covers Cypriot chains, card codes like "Coral - Ps54", one-off purchases, shopping-street visits, and Greek names.
+- The Model check screen reports how often each kind is right, how often the model says `unsure`, and how often a `high` proposal is wrong. A wrong `high` is the error that matters, because it is shown without asking.
+- **Gate:** a `high` proposal is shown without asking only if the measured wrong-`high` rate is under 5%. Otherwise every proposal becomes a question until a better model or better instructions get it there. The bank-message work uses the same approach.
+
+## 9. What this does not do
+
+- No fixed table of chains or words, in any form.
+- No wider or new lookup. If the evaluation shows that nearby shops are often missing, a wider search is a separate decision.
+- No Google Maps (discussed 9 November 2026: per-request billing, an API key with no server to hold it, limits on storing results, and positions sent to an advertiser).
+
+## 10. Decisions for the owner
 
 | # | Decision | Recommendation |
 | --- | --- | --- |
-| T1 | Give places a kind from a fixed local table of chain names and words (section 4.1) | Yes; offline, reviewable, right for most of your places today |
-| T2 | Use nearby shops only as a strict fallback: two agreeing paid visits, `.store` ignored (section 4.2) | Yes; it would have mislabelled Coral otherwise |
-| T3 | Ask for the name on the sign only for fuel operators that run other brands' stations (Coral for now), once, in the chat, with one-tap brand chips and Skip (section 5) | Yes |
-| T4 | Show the kind as an SF Symbol and one word; show a confirmed name as the title with the card name under it (section 6) | Yes |
-| T5 | No wider lookup, no model guessing and no "Coral means Shell" rule (section 7) | Yes |
+| U1 | The OX model proposes a place's kind and a known name from a local evidence pack, as structured output (section 3) | Yes; an owner decision extending guardrail 2's propose-then-validate pattern from bank messages to place understanding |
+| U2 | Deterministic checks: the vocabulary, evidence keys that exist, and `knownAs` only ever a question (section 3.3) | Yes |
+| U3 | Show `high` proposals as "probably …", ask about the rest in the chat, one place at a time, with one-tap answers (section 4) | Yes, subject to the 5% gate (U5) |
+| U4 | The person's answers are facts and teach later proposals (section 4) | Yes |
+| U5 | Gate unasked `high` proposals on a measured wrong-`high` rate under 5% (section 8) | Yes |
+| U6 | Withdraw the fixed-table draft; no tables of chains or words (section 9) | Yes |
 
-## 10. Phases
+## 11. Phases
 
-- **T-1 (backend):** `kinds.ts` with the table and tests, the fallback in `mobile/src/core/visits`, the known-name observations, the chat question and its badge entry, and the egress test.
-- **T-2 (frontend):** the symbols and the kind word on rows and the place page, the brand chips in the chat, and **Use the card name**. Checked in the Simulator with the fictional example, which gets a fictional fuel place.
-- **T-3 (ai-engineer):** the facts line and evaluation cases.
+- **U-1 (ai-engineer):**
+  - the proposal instructions and guided-generation type in `mobile/modules/ox-model`;
+  - `validatePlaceProposal`;
+  - the evaluation set;
+  - a Model check run on the iPhone, to set the gate.
+- **U-2 (backend):**
+  - `placeEvidence`;
+  - the proposal and answer observations with provenance and deletion;
+  - re-proposing when evidence changes;
+  - the chat question and its badge;
+  - the egress test.
+- **U-3 (frontend):**
+  - "probably …" and the kind symbols;
+  - the chat replies with kind and name chips;
+  - **Use the card name** and **Forget this**.
 
-The chain names in section 4.1 are a starting list written from general knowledge. The owner should check them against the places actually in use before T-1 is merged.
+  To be shown in the Simulator with a fictional place before it goes on the iPhone.
