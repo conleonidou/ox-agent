@@ -1,11 +1,20 @@
+import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, Text as RNText, type TextProps } from 'react-native';
 
 import { useTheme } from './theme';
 
 type Variant = 'stat' | 'display' | 'title' | 'section' | 'lead' | 'cardTitle' | 'heading' | 'body' | 'muted' | 'footnote';
 
-/** Typography with semantic colors only; text always lives in a Text component. */
-export function Text({ variant = 'body', inverted = false, style, ...props }: TextProps & { variant?: Variant; inverted?: boolean }) {
+/**
+ * Typography with semantic colors only; text always lives in a Text component. `ref` reaches the
+ * native text, so a screen can move VoiceOver focus to its title.
+ */
+export function Text({
+  variant = 'body',
+  inverted = false,
+  style,
+  ...props
+}: TextProps & { variant?: Variant; inverted?: boolean; ref?: Ref<ComponentRef<typeof RNText>> }) {
   const theme = useTheme();
   const quiet = variant === 'muted' || variant === 'footnote';
   // `inverted` for text on a primary surface (a filled Monogram, your own chat bubble).

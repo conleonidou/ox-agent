@@ -11,7 +11,7 @@ export { Chevron, GlyphRing } from './glyph';
 export { DetailHeader, Hero, Stat, StatRow } from './hero';
 export { Input } from './input';
 export { Item, ItemActions, ItemContent, ItemDescription, ItemTitle, LinkRow } from './item';
-export { EASE_OUT, haptic, PressableScale } from './motion';
+export { EASE_OUT, EASE_OUT_CSS, haptic, PressableScale } from './motion';
 export { initial, Monogram } from './monogram';
 export { Progress } from './progress';
 export { SectionHeader } from './section';

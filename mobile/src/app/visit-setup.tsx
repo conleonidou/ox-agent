@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert as NativeAlert, AppState, Linking, ScrollView, StyleSheet } from 'react-native';
+import { Alert as NativeAlert, Linking, ScrollView, StyleSheet } from 'react-native';
 import Animated, { FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { FindKeyPlaces } from '@/components/find-key-places';
+import { useVisitRecording } from '@/components/visit-recording';
 import { visitStay, visitWhen } from '@/components/visit-time';
+import type { VisitStage } from '@/core/setup';
 import { nearLine } from '@/core/visits';
 import { OxPlaces } from '@/platform/places';
-import { OxLocation, type VisitStatus } from '@/platform/visits';
 import { useLifeGraph } from '@/state/life-graph';
 import type { StoredVisit } from '@/data/visits';
 import {
@@ -50,18 +50,8 @@ function placeLine(visit: StoredVisit): string {
   return nearLine(visit.places) ?? `No shops found nearby · within about ${visit.accuracyM} m`;
 }
 
-/** What the sheet shows for the current permission and recording state (docs/visits-design.md, 5.1). */
-type Step = 'start' | 'needsAlways' | 'needsPrecise' | 'blocked' | 'ready' | 'recording';
-
-function stepOf(s: VisitStatus): Step {
-  if (s.authorization === 'denied' || s.authorization === 'restricted') return 'blocked';
-  if (s.authorization === 'notDetermined') return 'start';
-  if (s.authorization === 'whenInUse') return 'needsAlways';
-  if (!s.precise) return 'needsPrecise';
-  return s.enabled ? 'recording' : 'ready';
-}
-
-const COPY: Record<Step, { title: string; body: string }> = {
+/** What the sheet shows for each stage of the permission and recording (docs/visits-design.md, 5.1). */
+const COPY: Record<VisitStage, { title: string; body: string }> = {
   start: { title: 'Visit recording is off', body: 'iOS asks twice. Choose Always the second time.' },
   needsAlways: { title: 'OX needs Always', body: 'Without it, iOS can’t report visits.' },
   needsPrecise: { title: 'Turn on Precise Location', body: 'Without it, visits are too rough to tell shops apart.' },
@@ -81,44 +71,11 @@ export default function VisitSetup() {
 
 function VisitRecording() {
   const theme = useTheme();
-  const { visitCount, recentVisits, deleteVisit, deleteAllVisits, setPlaceLookup, setMap, reload } = useLifeGraph();
+  const { visitCount, recentVisits, deleteVisit, deleteAllVisits, setPlaceLookup, setMap } = useLifeGraph();
   // Read on every render: the life graph reloads after the switch changes.
   const naming = OxPlaces.enabled();
   const mapOn = OxPlaces.mapEnabled();
-  const [status, setStatus] = useState<VisitStatus>(() => OxLocation.status());
-  // Set by turning on Record visits or a tap on Continue: recording starts as soon as iOS reports Always and
-  // Precise Location, whenever that is (after a prompt, or back from Settings).
-  const wantsOn = useRef(false);
-  const refresh = useCallback(() => {
-    const now = OxLocation.status();
-    if (wantsOn.current && now.authorization === 'always' && now.precise && !now.enabled) {
-      wantsOn.current = false;
-      OxLocation.start();
-      haptic.commit();
-      setStatus({ ...now, enabled: true });
-    } else {
-      setStatus(now);
-    }
-    reload();
-  }, [reload]);
-
-  // Back from Settings: read the permission again.
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refresh();
-    });
-    return () => sub.remove();
-  }, [refresh]);
-
-  const step = stepOf(status);
-
-  const turnOn = async () => {
-    wantsOn.current = true;
-    let authorization = status.authorization;
-    if (authorization === 'notDetermined') authorization = await OxLocation.requestWhenInUse();
-    if (authorization === 'whenInUse') await OxLocation.requestAlways();
-    refresh();
-  };
+  const { status, stage: step, turnOn, turnOff: stopRecording, refresh } = useVisitRecording();
 
   const confirmDelete = () =>
     NativeAlert.alert(
@@ -142,11 +99,7 @@ function VisitRecording() {
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Turn off',
-        onPress: () => {
-          wantsOn.current = false;
-          OxLocation.stop();
-          refresh();
-        },
+        onPress: stopRecording,
       },
     ]);
 

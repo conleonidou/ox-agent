@@ -87,6 +87,9 @@ export default function RootLayout() {
             <Stack.Screen name="visit-setup" options={{ ...sheet, title: 'Visit recording', sheetAllowedDetents: [0.6, 1] }} />
             <Stack.Screen name="lead/[merchantId]" options={{ ...sheet, title: 'Subscribe', sheetAllowedDetents: [1] }} />
             <Stack.Screen name="same-place/[merchantId]" options={{ ...sheet, title: 'Same place as…', sheetAllowedDetents: [1] }} />
+            {/* The welcome and the guided setup cover home, which is already loaded behind them (docs/welcome-setup-design.md, 3.2). */}
+            <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal', headerShown: false }} />
+            <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', headerShown: false }} />
             {/* Asking OX unfolds from the bottom over home rather than moving to another screen. */}
             <Stack.Screen name="chat" options={{ ...sheet, title: 'OX', sheetAllowedDetents: [1] }} />
           </Stack>
