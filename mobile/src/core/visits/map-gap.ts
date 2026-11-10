@@ -52,7 +52,8 @@ const during = (stop: RejectedStop, t: number, policy: Policy) =>
 
 /**
  * The line for one place, or null when it is pinned (anchored, or its one paid visit; see
- * `placePins`), has no live Apple Pay purchase (bank messages are never matched to visits, D5), or
+ * `placePins`), is one of `placed` (the places the person pinned themselves, which are on the map
+ * whatever their visits show; docs/places-map-design.md, G7), has no live Apple Pay purchase (bank messages are never matched to visits, D5), or
  * no row applies.
  *
  * Rows, in order: recording was off at every purchase here; a rejected stop during a purchase here
@@ -68,7 +69,9 @@ export function mapGap(
   rejected: readonly RejectedStop[],
   recording: RecordingHistory,
   policy: Policy = DEFAULT_VISIT_POLICY,
+  placed: ReadonlySet<string> = new Set(),
 ): MapGap | null {
+  if (placed.has(merchantId)) return null;
   return gapOf(merchantId, purchases, matchPurchases(visits, purchases, policy), rejected, recording, policy);
 }
 
@@ -111,10 +114,12 @@ export function mapGaps(
   rejected: readonly RejectedStop[],
   recording: RecordingHistory,
   policy: Policy = DEFAULT_VISIT_POLICY,
+  placed: ReadonlySet<string> = new Set(),
 ): ReadonlyMap<string, MapGap> {
   const matches = matchPurchases(visits, purchases, policy);
   const out = new Map<string, MapGap>();
   for (const merchantId of [...new Set(purchases.map((p) => p.merchantId))].sort()) {
+    if (placed.has(merchantId)) continue;
     const gap = gapOf(merchantId, purchases, matches, rejected, recording, policy);
     if (gap !== null) out.set(merchantId, gap);
   }

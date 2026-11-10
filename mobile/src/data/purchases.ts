@@ -4,6 +4,7 @@ import { normalizeMerchant, resolveMerchant } from '../core/merchants';
 import type { Clock } from '../core/time';
 import type { WalletPurchase } from '../core/transactions/wallet';
 import { decodeInstant, decodePayload, encodeInstant } from './codec';
+import { PlacePinStore } from './place-pins';
 import { PlaceUnderstandingStore } from './place-understanding';
 import { HabitRecomputation, MerchantEventRepository, MerchantRepository, ObservationRepository } from './repositories';
 import type { Sql } from './sql';
@@ -195,12 +196,18 @@ export class PurchaseRecorder {
   /**
    * "Same place as…": moves every purchase and name of `fromId` to `intoId`, removes `fromId` and
    * recomputes `intoId`. Later purchases under either name resolve to `intoId`.
+   *
+   * The two then share one location (owner decision, 10 November 2026). Anchors and pins are worked
+   * out from live purchases each time they are read, so `intoId`'s come from the paid visits of
+   * both; nothing about where a place is was ever stored under `fromId`, except a pin the person
+   * placed, which moves here unless `intoId` has its own.
    */
   mergePlace(fromId: string, intoId: string): void {
     this.sql.atomic(() => {
       for (const s of new MerchantRepository(this.sql).merge(fromId, intoId)) this.recordEvent(s.observationId, intoId, s.confidence);
       // What the person told OX about the place moves with it (docs/place-kinds-design.md).
       new PlaceUnderstandingStore(this.sql, this.clock).merge(fromId, intoId);
+      new PlacePinStore(this.sql, this.clock).merge(fromId, intoId);
       new HabitRecomputation(this.sql, this.clock).recompute(intoId);
     });
   }

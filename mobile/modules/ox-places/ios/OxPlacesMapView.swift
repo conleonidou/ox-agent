@@ -1,6 +1,40 @@
 import ExpoModulesCore
 import MapKit
 
+extension MKMapView {
+  /**
+   An Apple map that asks for map tiles and nothing else (docs/places-map-design.md, decisions G4
+   and G7): no points of interest, no traffic, no user location, compass, pitch or rotation. The
+   home map and the pin picker are both made here, so neither can ask for more than the other.
+   */
+  fileprivate static func oxTilesOnly(frame: CGRect) -> MKMapView {
+    let map = MKMapView(frame: frame)
+    let configuration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
+    configuration.pointOfInterestFilter = .excludingAll
+    configuration.showsTraffic = false
+    map.preferredConfiguration = configuration
+    map.showsUserLocation = false
+    map.isPitchEnabled = false
+    map.isRotateEnabled = false
+    map.showsCompass = false
+    return map
+  }
+
+  /**
+   MapKit places the Apple Maps logo (bottom leading) and the Legal link (bottom trailing) inside the
+   map's layout margins. HIG Maps: 7 pt at the sides and 10 pt above and below. The card's rounded
+   corners would clip them, so the side margins also clear the corner: past `cornerRadius` from the
+   side the bottom edge is straight (a continuous corner bends a little further, but by well under a
+   point at that distance), and the 10 pt above the bottom keeps the attribution clear of it. The
+   margins are the same on opposite sides, so the map's centre stays the view's centre.
+   */
+  fileprivate func oxAttributionMargins(cornerRadius: CGFloat) {
+    insetsLayoutMarginsFromSafeArea = false
+    let side = cornerRadius + 7
+    directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: side, bottom: 10, trailing: side)
+  }
+}
+
 /** One place to pin: its merchant ID, name, position in degrees × 10⁴, and whether it is approximate. */
 struct MapPin: Record {
   @Field var id: String = ""
@@ -110,17 +144,8 @@ final class OxPlacesMapView: ExpoView, MKMapViewDelegate {
     if let map { applyAttributionMargins(map) }
   }
 
-  /**
-   MapKit places the Apple Maps logo (bottom leading) and the Legal link (bottom trailing) inside the
-   map's layout margins. HIG Maps: 7 pt at the sides and 10 pt above and below. The card's rounded
-   corners would clip them, so the side margins also clear the corner: past `cornerRadius` from the
-   side the bottom edge is straight (a continuous corner bends a little further, but by well under a
-   point at that distance), and the 10 pt above the bottom keeps the attribution clear of it.
-   */
   private func applyAttributionMargins(_ map: MKMapView) {
-    map.insetsLayoutMarginsFromSafeArea = false
-    let side = cornerRadius + 7
-    map.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 10, leading: side, bottom: 10, trailing: side)
+    map.oxAttributionMargins(cornerRadius: cornerRadius)
   }
 
   func setDecision(_ decision: [String: String]) {
@@ -172,15 +197,7 @@ final class OxPlacesMapView: ExpoView, MKMapViewDelegate {
   }
 
   private func makeMap() -> MKMapView {
-    let map = MKMapView(frame: bounds)
-    let configuration = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
-    configuration.pointOfInterestFilter = .excludingAll
-    configuration.showsTraffic = false
-    map.preferredConfiguration = configuration
-    map.showsUserLocation = false
-    map.isPitchEnabled = false
-    map.isRotateEnabled = false
-    map.showsCompass = false
+    let map = MKMapView.oxTilesOnly(frame: bounds)
     map.delegate = self
     applyAttributionMargins(map)
     map.register(MKMarkerAnnotationView.self, forAnnotationViewWithReuseIdentifier: "place")
@@ -229,5 +246,120 @@ final class OxPlacesMapView: ExpoView, MKMapViewDelegate {
     guard let place = annotation as? PlaceAnnotation else { return }
     mapView.deselectAnnotation(annotation, animated: false)
     onPinPress(["id": place.id])
+  }
+}
+
+/** Where the pin picker opens: its centre in degrees × 10⁴ and the width of the area shown, in metres. */
+struct PickerStart: Record {
+  @Field var latE4: Int = 0
+  @Field var lonE4: Int = 0
+  @Field var spanM: Double = 500
+}
+
+/**
+ The pin picker (docs/places-map-design.md, decision G7): the person moves the map under a marker
+ fixed at its centre, and each time the map comes to rest the view reports the point under the
+ marker, already rounded to 4 decimals. Like the home map it makes iOS fetch Apple map tiles for the
+ area on screen and asks for nothing else: no search, no points of interest, no user location, no
+ geocoding. The map is created only after an ALLOW from the same map-display check and while "Show
+ the map" is on, so no tile is requested before both. The chosen point is never sent anywhere by
+ this view; JavaScript stores it on the iPhone.
+ */
+final class OxPlacesPinPickerView: ExpoView, MKMapViewDelegate {
+  let onCentreChange = EventDispatcher()
+  private var map: MKMapView?
+  private let marker = UIImageView(
+    image: UIImage(systemName: "mappin", withConfiguration: UIImage.SymbolConfiguration(pointSize: 34, weight: .semibold)))
+  /** The exact point reported, under the marker's tip. */
+  private let point = UIView()
+  private var start: PickerStart?
+  /** The start the map was last centred on, so a re-render with the same start never moves it back. */
+  private var applied: PickerStart?
+  private var allowed = false
+  private var cornerRadius: CGFloat = 0
+
+  required init(appContext: AppContext? = nil) {
+    super.init(appContext: appContext)
+    clipsToBounds = true
+    marker.tintColor = .label
+    marker.contentMode = .bottom
+    marker.isUserInteractionEnabled = false
+    marker.isAccessibilityElement = false
+    marker.isHidden = true
+    point.backgroundColor = UIColor.label.withAlphaComponent(0.35)
+    point.layer.cornerRadius = 3
+    point.isUserInteractionEnabled = false
+    point.isHidden = true
+    addSubview(point)
+    addSubview(marker)
+  }
+
+  func setCornerRadius(_ radius: Double) {
+    cornerRadius = CGFloat(max(0, radius))
+    map?.oxAttributionMargins(cornerRadius: cornerRadius)
+  }
+
+  func setDecision(_ decision: [String: String]) {
+    allowed = decision["kind"] == "ALLOW" && decision["reason"] == "ALLOWED"
+    update()
+  }
+
+  func setStart(_ start: PickerStart) {
+    let valid = abs(start.latE4) <= 900_000 && abs(start.lonE4) <= 1_800_000 && start.spanM.isFinite && start.spanM > 0
+    self.start = valid ? start : nil
+    update()
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    map?.frame = bounds
+    // The marker's tip, the bottom of the glyph, sits on the centre; the dot marks that exact point.
+    let size = marker.intrinsicContentSize
+    marker.frame = CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height, width: size.width, height: size.height)
+    point.frame = CGRect(x: bounds.midX - 3, y: bounds.midY - 3, width: 6, height: 6)
+    centreOnStart()
+  }
+
+  private func update() {
+    guard allowed, OxPlacesModule.mapEnabled, start != nil else {
+      // Removing the view stops every tile request.
+      map?.removeFromSuperview()
+      map = nil
+      applied = nil
+      marker.isHidden = true
+      point.isHidden = true
+      return
+    }
+    if map == nil {
+      let map = MKMapView.oxTilesOnly(frame: bounds)
+      map.delegate = self
+      map.oxAttributionMargins(cornerRadius: cornerRadius)
+      insertSubview(map, at: 0)
+      self.map = map
+    }
+    marker.isHidden = false
+    point.isHidden = false
+    centreOnStart()
+  }
+
+  /** Centres the map on a new start once the view has a size; the same start again changes nothing. */
+  private func centreOnStart() {
+    guard let map, let start, !bounds.isEmpty else { return }
+    if let applied, applied.latE4 == start.latE4, applied.lonE4 == start.lonE4, applied.spanM == start.spanM { return }
+    applied = start
+    let span = min(max(start.spanM, 100), 200_000)
+    let centre = CLLocationCoordinate2D(latitude: Double(start.latE4) / 1e4, longitude: Double(start.lonE4) / 1e4)
+    map.setRegion(MKCoordinateRegion(center: centre, latitudinalMeters: span, longitudinalMeters: span), animated: false)
+  }
+
+  /** The map came to rest: reports the point under the marker, rounded to 4 decimals (about 10 m). */
+  func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+    guard applied != nil, !bounds.isEmpty else { return }
+    let centre = mapView.convert(CGPoint(x: bounds.midX, y: bounds.midY), toCoordinateFrom: self)
+    guard CLLocationCoordinate2DIsValid(centre) else { return }
+    onCentreChange([
+      "latE4": Int((centre.latitude * 1e4).rounded()),
+      "lonE4": Int((centre.longitude * 1e4).rounded()),
+    ])
   }
 }
