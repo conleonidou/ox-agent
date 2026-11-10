@@ -3,7 +3,10 @@ import type { Clock } from '../core/time';
 import { PLACE_LOOKUP_POLICY } from '../core/privacy';
 import {
   confirmedShop,
+  mapGaps,
   matchPurchases,
+  rejectedStopObservation,
+  REJECTED_STOP_RETENTION_DAYS,
   DEFAULT_VISIT_POLICY,
   parseCandidates,
   PURCHASE_GRACE_MS,
@@ -19,8 +22,12 @@ import {
   type PlacedVisit,
   type PlacePin,
   type PlacePurchase,
+  type MapGap,
   type PlacesResult,
   type PlaceVisits,
+  type RecordingHistory,
+  type RejectedReason,
+  type RejectedStop,
   type VisitInput,
   type VisitReason,
 } from '../core/visits';
@@ -32,6 +39,8 @@ import type { Sql } from './sql';
  * Stores validated iOS visits as Life Graph observations (docs/visits-design.md, sections 6 and 8),
  * and the shops found near each (docs/place-lookup-design.md, section 4.4) as VISIT_PLACES
  * observations that name their visit. Deleting a visit deletes those with it (guardrail 8).
+ * Stops OX rejects as too short or too rough are kept as VISIT_REJECTED observations, times and
+ * reason only, for 30 days (docs/welcome-setup-design.md, section 6.1); Delete all visits deletes them.
  */
 
 export type VisitOutcome = 'STORED' | 'ALREADY_STORED' | 'DELETED' | VisitReason;
@@ -53,6 +62,7 @@ export type StoredVisit = Readonly<{
 export type PendingLookup = Readonly<{ id: string; arrival: number; latE4: number; lonE4: number; lat: number; lon: number; accuracyM: number }>;
 
 const LIVE_PLACES = "deletedAt IS NULL AND sourceType = 'VISIT_PLACES'";
+const LIVE_REJECTED = "deletedAt IS NULL AND sourceType = 'VISIT_REJECTED'";
 
 const DAY = 86_400_000;
 
@@ -62,10 +72,23 @@ export class VisitStore {
     private readonly clock: Clock,
   ) {}
 
-  /** Idempotent: a visit delivered again is kept once, and one the person deleted is never recreated. */
+  /**
+   * Idempotent: a visit delivered again is kept once, and one the person deleted is never recreated.
+   * A stop rejected as `TOO_SHORT` or `INACCURATE` is kept as its times and reason only, also once.
+   */
   record(input: VisitInput): VisitOutcome {
     const result = validateVisit(input);
-    if (result.kind === 'unresolved') return result.reason;
+    if (result.kind === 'unresolved') {
+      const rejected = rejectedStopObservation(input, result.reason);
+      if (rejected !== null) {
+        this.sql.atomic(() => {
+          if (this.sql.get('SELECT 1 FROM observations WHERE id = ?', rejected.id) === undefined) {
+            new ObservationRepository(this.sql, this.clock).ingest(rejected);
+          }
+        });
+      }
+      return result.reason;
+    }
     const observation = visitObservation(result.value);
     return this.sql.atomic(() => {
       const old = this.sql.get<{ deletedAt: string | null }>('SELECT deletedAt FROM observations WHERE id = ?', observation.id);
@@ -74,6 +97,39 @@ export class VisitStore {
       if (old !== undefined) return 'ALREADY_STORED';
       new ObservationRepository(this.sql, this.clock).ingest(observation);
       return 'STORED';
+    });
+  }
+
+  /** Live rejected stops, oldest first: times and reason only. */
+  rejectedStops(): RejectedStop[] {
+    return this.sql
+      .all<{ id: string; json: string }>(`SELECT id, normalizedPayloadJson AS json FROM observations WHERE ${LIVE_REJECTED} ORDER BY occurredAt, id`)
+      .map(({ id, json }) => {
+        const p = decodePayload(json);
+        return { id, arrival: Number(p.arrival), departure: Number(p.departure), reason: p.reason as RejectedReason };
+      });
+  }
+
+  /**
+   * Why each place with Apple Pay purchases isn't on the map, by merchant ID, as of now; pinned
+   * places and places no line fits are absent (docs/welcome-setup-design.md, section 6.1).
+   */
+  mapGaps(recording: RecordingHistory): ReadonlyMap<string, MapGap> {
+    return mapGaps(this.placedVisits(), this.placePurchases(), this.rejectedStops(), recording);
+  }
+
+  /** The daily rule for rejected stops: those that arrived more than 30 days ago are deleted. */
+  pruneRejected(): number {
+    const cutoff = encodeInstant(this.clock.now() - REJECTED_STOP_RETENTION_DAYS * DAY);
+    return this.deleteRejected('AND occurredAt < ?', cutoff);
+  }
+
+  private deleteRejected(condition: string, ...args: string[]): number {
+    return this.sql.atomic(() => {
+      const ids = this.sql.all<{ id: string }>(`SELECT id FROM observations WHERE ${LIVE_REJECTED} ${condition}`, ...args).map((r) => r.id);
+      const observations = new ObservationRepository(this.sql, this.clock);
+      ids.forEach((id) => observations.delete(id));
+      return ids.length;
     });
   }
 
@@ -279,9 +335,12 @@ export class VisitStore {
     return this.deleteWhere('AND occurredAt < ?', cutoff);
   }
 
-  /** "Delete all visits". */
+  /** "Delete all visits": every visit, what was found near each, and every rejected stop. Returns the visits deleted. */
   deleteAll(): number {
-    return this.deleteWhere('');
+    return this.sql.atomic(() => {
+      this.deleteRejected('');
+      return this.deleteWhere('');
+    });
   }
 
   private deleteWhere(condition: string, ...args: string[]): number {

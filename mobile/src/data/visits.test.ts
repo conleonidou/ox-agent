@@ -237,5 +237,62 @@ describe('VisitStore', () => {
       expect(store.count()).toBe(4);
       expect(store.pruneUnmatched()).toBe(0);
     });
+
+    it('explains why a place is not on the map, and follows deletion', () => {
+      const { sql, store } = setup();
+      const on = { knownSince: NOW - 60 * DAY, periods: [{ from: NOW - 60 * DAY, to: null }] };
+      const id = coffee(sql, [9]);
+      expect(store.mapGaps(on).get(id)?.reason).toBe('NO_STOP');
+      expect(store.mapGaps({ knownSince: NOW - 60 * DAY, periods: [] }).get(id)?.reason).toBe('RECORDING_OFF');
+      // iOS reported a 2-minute stop at the purchase, which OX rejected.
+      store.record(visit(NOW - 9 * DAY + 4 * MIN, { departure: NOW - 9 * DAY + 6 * MIN, receivedAt: NOW - 9 * DAY + 7 * MIN }));
+      expect(store.mapGaps(on).get(id)).toMatchObject({ reason: 'TOO_SHORT', line: 'This stop was too short to record.' });
+      store.deleteAll();
+      expect(store.mapGaps(on).get(id)?.reason).toBe('NO_STOP');
+      // A visit during the purchase pins it: no line.
+      store.record(visit(NOW - 9 * DAY + MIN, { latE4: 351_710 }));
+      expect(store.mapGaps(on).has(id)).toBe(false);
+    });
+  });
+
+  describe('rejected stops', () => {
+    const short = (arrival: number) => visit(arrival, { departure: arrival + 2 * MIN, receivedAt: arrival + 5 * MIN });
+
+    it('keeps a too-short or too-rough stop once, as its times and reason only', () => {
+      const { sql, store } = setup();
+      expect(store.record(short(NOW - DAY))).toBe('TOO_SHORT');
+      expect(store.record(short(NOW - DAY))).toBe('TOO_SHORT');
+      expect(store.record(visit(NOW - 2 * DAY, { accuracyM: 500 }))).toBe('INACCURATE');
+      expect(store.record(visit(NOW - 3 * DAY, { departure: NOW - 2 * DAY, receivedAt: NOW - 2 * DAY }))).toBe('TOO_LONG');
+      expect(store.count()).toBe(0);
+      expect(store.rejectedStops()).toEqual([
+        { id: expect.any(String), arrival: NOW - 2 * DAY, departure: NOW - 2 * DAY + 20 * MIN, reason: 'INACCURATE' },
+        { id: expect.any(String), arrival: NOW - DAY, departure: NOW - DAY + 2 * MIN, reason: 'TOO_SHORT' },
+      ]);
+      const payloads = sql.all<{ json: string }>("SELECT normalizedPayloadJson AS json FROM observations WHERE sourceType = 'VISIT_REJECTED'").map((r) => r.json);
+      expect(payloads).toHaveLength(2);
+      for (const json of payloads) expect(Object.keys(JSON.parse(json)).sort()).toEqual(['arrival', 'departure', 'reason', 'type']);
+    });
+
+    it('deletes them after 30 days', () => {
+      const { store } = setup();
+      store.record(short(NOW - 30 * DAY - MIN));
+      store.record(short(NOW - 30 * DAY + MIN));
+      expect(store.pruneRejected()).toBe(1);
+      expect(store.rejectedStops().map((r) => r.arrival)).toEqual([NOW - 30 * DAY + MIN]);
+    });
+
+    it('are deleted by Delete all visits, leaving nothing behind (guardrail 8)', () => {
+      const { sql, store } = setup();
+      store.record(short(NOW - DAY));
+      store.record(visit(NOW - 2 * DAY));
+      expect(store.deleteAll()).toBe(1);
+      expect(store.rejectedStops()).toEqual([]);
+      const rows = sql.all<{ sourceType: string; normalizedPayloadJson: string }>('SELECT sourceType, normalizedPayloadJson FROM observations');
+      expect(rows).toEqual([
+        { sourceType: 'DELETED', normalizedPayloadJson: '{}' },
+        { sourceType: 'DELETED', normalizedPayloadJson: '{}' },
+      ]);
+    });
   });
 });

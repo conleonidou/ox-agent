@@ -82,6 +82,13 @@ final class VisitRecorder: NSObject, CLLocationManagerDelegate {
   static let shared = VisitRecorder()
   private static let enabledKey = "ox.visits.enabled"
   private static let lastVisitKey = "ox.visits.lastVisitAt"
+  /** When recording was last turned on (epoch ms); absent while off, or on since before it was kept. */
+  private static let enabledSinceKey = "ox.visits.enabledSince"
+  /** Closed on-periods, [from, to] in epoch ms, oldest first; from is -1 when its start isn't known. */
+  private static let periodsKey = "ox.visits.periods"
+  /** When this history began to be kept: the first launch of a build that keeps it. */
+  private static let historySinceKey = "ox.visits.historySince"
+  private static let maxPeriods = 100
 
   private let manager = CLLocationManager()
   private var waiting: [(String) -> Void] = []
@@ -90,7 +97,16 @@ final class VisitRecorder: NSObject, CLLocationManagerDelegate {
     super.init()
     manager.delegate = self
     observePrompts()
+    if UserDefaults.standard.object(forKey: Self.historySinceKey) == nil {
+      UserDefaults.standard.set(Self.nowMillis(), forKey: Self.historySinceKey)
+    }
   }
+
+  private static func nowMillis() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() }
+
+  var enabledSince: Double? { UserDefaults.standard.object(forKey: Self.enabledSinceKey) as? Double }
+  var historySince: Double? { UserDefaults.standard.object(forKey: Self.historySinceKey) as? Double }
+  var periods: [[Double]] { UserDefaults.standard.array(forKey: Self.periodsKey) as? [[Double]] ?? [] }
 
   var enabled: Bool { UserDefaults.standard.bool(forKey: Self.enabledKey) }
   var lastVisitAt: Double? { UserDefaults.standard.object(forKey: Self.lastVisitKey) as? Double }
@@ -117,11 +133,18 @@ final class VisitRecorder: NSObject, CLLocationManagerDelegate {
   }
 
   func start() {
+    // Already on since before its start was kept: the start stays unknown rather than made up.
+    if !enabled { UserDefaults.standard.set(Self.nowMillis(), forKey: Self.enabledSinceKey) }
     UserDefaults.standard.set(true, forKey: Self.enabledKey)
     manager.startMonitoringVisits()
   }
 
   func stop() {
+    if enabled {
+      let period = [enabledSince ?? -1, Self.nowMillis()]
+      UserDefaults.standard.set(Array((periods + [period]).suffix(Self.maxPeriods)), forKey: Self.periodsKey)
+    }
+    UserDefaults.standard.removeObject(forKey: Self.enabledSinceKey)
     UserDefaults.standard.removeObject(forKey: Self.enabledKey)
     manager.stopMonitoringVisits()
     try? VisitInbox.shared.clear()
@@ -226,8 +249,16 @@ public class OxLocationModule: Module {
           "authorization": recorder.authorization,
           "precise": recorder.precise,
           "enabled": recorder.enabled,
+          "enabledSince": recorder.enabledSince,
           "lastVisitAt": recorder.lastVisitAt,
         ]
+      }
+    }
+
+    Function("recordingHistory") { () -> [String: Any?] in
+      DispatchQueue.main.sync {
+        let recorder = VisitRecorder.shared
+        return ["knownSince": recorder.historySince, "periods": recorder.periods]
       }
     }
 

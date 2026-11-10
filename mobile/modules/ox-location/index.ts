@@ -24,6 +24,19 @@ export type VisitStatus = Readonly<{
   enabled: boolean;
   /** When iOS last delivered a completed visit (epoch milliseconds). */
   lastVisitAt: number | null;
+  /**
+   * When recording was last turned on (epoch milliseconds), like `OxNotifications.enabledSince`;
+   * null while off, or while on since before this was kept.
+   */
+  enabledSince: number | null;
+}>;
+
+/** When visit recording was on (docs/welcome-setup-design.md, section 6.1). */
+export type NativeRecordingHistory = Readonly<{
+  /** When OX began keeping this history (its first launch with it), or null. */
+  knownSince: number | null;
+  /** Closed on-periods, oldest first, [from, to] in epoch ms; from is -1 when its start isn't known. */
+  periods: [number, number][];
 }>;
 
 type OxLocationModule = {
@@ -34,6 +47,8 @@ type OxLocationModule = {
   start(): void;
   /** Stops monitoring and empties the visit inbox. */
   stop(): void;
+  /** Closed on-periods and since when they are kept; the current period is `status().enabledSince`. */
+  recordingHistory(): NativeRecordingHistory;
   pendingVisits(): PendingVisit[];
   removeVisits(ids: string[]): void;
   addListener(event: 'onVisit', listener: () => void): EventSubscription;

@@ -154,4 +154,16 @@ describe('PurchaseRecorder', () => {
     expect(() => recorder.mergePlace(id, 'merchant:missing')).toThrow();
     expect(new IntelligenceRepository(sql).snapshot()[0]!.events).toHaveLength(1);
   });
+
+  it('reads the facts guided setup needs: Apple Pay times, first purchases and confirmed places', () => {
+    const { recorder } = setup();
+    expect(recorder.setupFacts()).toEqual({ applePayTimes: [], firstApplePay: null, purchases: 0, firstPurchase: null, confirmedPlaces: 0 });
+    recorder.recordWallet('b', wallet('Corner Bakery', '€2.10', START + DAY));
+    recorder.recordWallet('a', wallet('Coral - Ps54', '€20.00', START));
+    const facts = recorder.setupFacts();
+    expect(facts).toMatchObject({ applePayTimes: [START, START + DAY], purchases: 2, confirmedPlaces: 0 });
+    expect(facts.firstApplePay).toEqual({ merchant: 'Coral - Ps54', amountMinor: 2000, currency: 'EUR', atMillis: START });
+    recorder.confirmPlace('CORNER BAKERY', 'Corner Bakery');
+    expect(recorder.setupFacts().confirmedPlaces).toBe(1);
+  });
 });
