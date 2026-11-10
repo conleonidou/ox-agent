@@ -155,7 +155,7 @@ A question (any "?"), a denial ("isn't a café"), two places, a name anywhere el
 
 Each word belongs to one kind (a test checks it). `other` has no words. English only.
 
-This list is not the table decision U6 withdrew. That table mapped merchants and chains to kinds ("Coral is fuel"), so OX decided what a place is. This one maps the person's own words to OX's vocabulary, and is applied only to what the person says a place is, never to a card name, a shop name or anything a lookup returned. **For the owner to confirm:** guardrail 2 in `AGENTS.md` says "only the person's one-tap answers become facts" and "No fixed tables of chains or words". A typed answer is still the person's own, and these words classify no place, but the guardrail's wording predates both and should be confirmed or amended by the owner.
+This list is not the table decision U6 withdrew. That table mapped merchants and chains to kinds ("Coral is fuel"), so OX decided what a place is. This one maps the person's own words to OX's vocabulary, and is applied only to what the person says a place is, never to a card name, a shop name or anything a lookup returned. **Owner decision, 10 November 2026:** the owner allowed this. Guardrail 2 in `AGENTS.md` now records that a typed sentence about a place also becomes a fact, and that this word list is applied only to the person's own typed words and to refuse a model answer that states a kind OX hasn't stored.
 
 **What happens.**
 
