@@ -312,6 +312,11 @@ describe("OX's briefing", () => {
   it('measures a headline by sentences, words and places named', () => {
     expect(fitsHomeCard('Coffee Lab has gone quiet; you usually buy there every week.', [coffee, bakery])).toBe(true);
     expect(fitsHomeCard('One. Two. Three.', [coffee])).toBe(false);
+    // The home card can't take a reply, so it never asks or says OX doesn't know (iPhone, 10 November 2026).
+    expect(fitsHomeCard("I don't know yet; could you tell me the place I buy from most recently?", [coffee])).toBe(false);
+    expect(fitsHomeCard('Which place matters most to you?', [coffee])).toBe(false);
+    expect(fitsHomeCard('I do not know yet which place matters most.', [coffee])).toBe(false);
+    expect(fitsHomeCard('Tell me more about Coffee Lab.', [coffee])).toBe(false);
     expect(fitsHomeCard(Array(31).fill('word').join(' '), [coffee])).toBe(false);
     expect(fitsHomeCard('Coffee Lab, Alpha Bakery and Coffee Lab Annex.', [coffee, bakery, entry('annex', 'Coffee Lab Annex')])).toBe(false);
   });

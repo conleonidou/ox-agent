@@ -332,7 +332,7 @@ export function validateAnswer(
 }
 
 /** What OX is asked for the Home briefing. */
-export const BRIEFING_REQUEST = 'In one short sentence, what matters most about my places right now?';
+export const BRIEFING_REQUEST = 'Write the home screen headline: one short statement of what matters most about my places right now.';
 
 /**
  * Extra rules for the Home card only (owner, 9 November 2026: "separate instructions for the Home card
@@ -341,6 +341,7 @@ export const BRIEFING_REQUEST = 'In one short sentence, what matters most about 
  */
 export const BRIEFING_INSTRUCTIONS = [
   'This answer is the headline on the home screen, read at a glance.',
+  '- It is shown to the person, not a conversation: they cannot reply to it, and nobody asked a question. Never ask the person anything, never ask them to tell you something, and never say you don\'t know. State one thing from the facts.',
   `- One short sentence, two at most, under ${MAX_BRIEFING_WORDS} words in all.`,
   `- Name at most ${MAX_BRIEFING_PLACES} places: the one that matters most, such as a routine that changed or the place bought from most recently.`,
   "- Don't list places, dates or counts. The screen already shows how many places and purchases there are.",
@@ -374,8 +375,16 @@ export async function composeBriefing(
   return text !== null && fitsHomeCard(text, entries) ? text : null;
 }
 
-/** At most two sentences, 30 words and 2 places; otherwise the card shows OX's own short line. */
+/** A headline that asks the person something or says OX doesn't know: the card can't take a reply. */
+const ASKS_OR_UNSURE = /\?|\b(?:I|we) (?:don['’]t|do not) know\b|\b(?:could|can|would) you\b|\btell me\b/i;
+
+/**
+ * At most two sentences, 30 words and 2 places, and a statement: no question to the person and no
+ * "I don't know" (owner, 10 November 2026), since nobody can answer the home card. Otherwise the card
+ * shows OX's own short line.
+ */
 export function fitsHomeCard(text: string, known: readonly IntelligenceEntry[]): boolean {
+  if (ASKS_OR_UNSURE.test(text)) return false;
   const sentences = text.split(/(?<=[.!?])\s+/).filter((t) => t.trim().length > 0).length;
   const words = text.split(/\s+/).filter((w) => w.length > 0).length;
   return sentences <= 2 && words <= MAX_BRIEFING_WORDS && names(text, known).named.length <= MAX_BRIEFING_PLACES;
