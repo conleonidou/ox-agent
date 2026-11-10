@@ -31,14 +31,12 @@ function StackCard({ depth = 0, overlap = false, children }: { depth?: number; o
 function PlaceRow({ name, line }: { name: string; line: string }) {
   return (
     <View style={styles.row}>
-      <GlyphRing label={name.charAt(0)} size={44} />
+      <GlyphRing label={name.charAt(0)} size={52} />
       <View style={styles.rowText}>
         <Text variant="heading" numberOfLines={1}>
           {name}
         </Text>
-        <Text variant="muted" numberOfLines={1}>
-          {line}
-        </Text>
+        <Text variant="muted">{line}</Text>
       </View>
     </View>
   );
@@ -120,10 +118,10 @@ export function StepsStack({ applePay, visits }: { applePay: StepState; visits: 
   return (
     <View>
       <StackCard depth={1}>
-        <StepRow symbol="location" title="Visits" state={visits} />
+        <StepRow symbol="creditcard" title="Apple Pay" state={applePay} />
       </StackCard>
       <StackCard overlap>
-        <StepRow symbol="creditcard" title="Apple Pay" state={applePay} />
+        <StepRow symbol="location" title="Visits" state={visits} />
       </StackCard>
     </View>
   );
