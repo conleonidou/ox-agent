@@ -1,9 +1,10 @@
+import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
 import { radius, spacing, useTheme } from './theme';
 
-/** shadcn Input, monochrome, on TextInput. */
-export function Input({ style, ...props }: TextInputProps) {
+/** shadcn Input, monochrome, on TextInput. `ref` reaches the native field, so a screen can focus it. */
+export function Input({ style, ...props }: TextInputProps & { ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const theme = useTheme();
   return (
     <TextInput
