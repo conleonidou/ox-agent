@@ -361,6 +361,133 @@ describe('Same place as… (merging places)', () => {
   });
 });
 
+describe('what the person types about a place (section 4.1)', () => {
+  it("replaces an earlier 'something else' with the kind the person types, as a chip would", () => {
+    const { sync, chat, now, thread, tick, store } = setup();
+    sync();
+    chat.answerKind(now(), COFFEE, 'other');
+    tick();
+    sync();
+    expect(now().understandingOf[COFFEE]).toMatchObject({ kind: 'other' });
+    expect(thread().slice(0, 3)).toEqual([
+      'AGENT QUESTION: I think Coffee Lab is a café. Is it?',
+      'USER ANSWER: No, it’s something else',
+      'AGENT ANSWER: Thanks. I’ll remember Coffee Lab isn’t any of those.',
+    ]);
+    const typed = 'Coffee Lab is a Kids School';
+    expect(chat.tell(now(), typed)).toEqual({ type: 'kind', merchantId: COFFEE, offer: null });
+    sync();
+    // One answer holds, the person's; the earlier one went with its reply and acknowledgement.
+    expect(now().understandingOf[COFFEE]).toMatchObject({ kind: 'education', probably: false });
+    expect(store.records().descriptions.filter((d) => d.step === 'kind').map((d) => d.kind)).toEqual(['education']);
+    expect(thread()).toContain('AGENT QUESTION: I think Coffee Lab is a café. Is it?');
+    expect(thread()).toContain(`USER ANSWER: ${typed}`);
+    expect(thread()).toContain('AGENT ANSWER: Thanks. I’ll remember Coffee Lab as a place of education.');
+    expect(thread().join('\n')).not.toMatch(/something else|any of those/);
+  });
+
+  it('answers the open kind question, and "it’s a …" is about the place asked about', () => {
+    const { sync, chat, now, thread, messages } = setup();
+    sync();
+    const round = now().records.proposals[0]!.observationId;
+    expect(chat.tell(now(), 'it’s a bakery')).toMatchObject({ type: 'kind', merchantId: COFFEE });
+    expect(now().records.descriptions).toMatchObject([{ step: 'kind', kind: 'bakery', round }]);
+    expect(thread()).toEqual([
+      'AGENT QUESTION: I think Coffee Lab is a café. Is it?',
+      'USER ANSWER: it’s a bakery',
+      'AGENT ANSWER: Thanks. I’ll remember Coffee Lab as a bakery.',
+    ]);
+    // The acknowledgement rests on the answer, like a chip's (guardrail 8).
+    expect(messages.messages().at(-1)!.merchantId).toBe(COFFEE);
+    expect(now().due.some((q) => q.step === 'kind')).toBe(false);
+  });
+
+  it('reads "it’s a …" for the place OX just acknowledged, and for no place after anything else is said', () => {
+    const { chat, now, store, messages } = setup();
+    chat.answerKind(now(), COFFEE, 'other', '');
+    expect(chat.tell(now(), 'it’s a kindergarten')).toMatchObject({ type: 'kind' });
+    expect(store.records().descriptions.map((d) => d.kind)).toEqual(['education']);
+    messages.append([{ role: 'AGENT', kind: 'NOTE', text: 'Something else was said.' }], { atEnd: true });
+    expect(chat.tell(now(), 'it’s a bakery')).toBeNull();
+    expect(store.records().descriptions.map((d) => d.kind)).toEqual(['education']);
+  });
+
+  it('says so and offers its list for a kind it has no word for, recording nothing', () => {
+    const { sync, chat, now, thread, store, messages } = setup();
+    sync();
+    chat.answerKind(now(), COFFEE, 'other');
+    sync();
+    chat.answerName(now(), COFFEE, null);
+    sync();
+    const before = store.records();
+    const told = chat.tell(now(), 'Coffee Lab is a trampoline park');
+    expect(told).toMatchObject({ type: 'unlisted', merchantId: COFFEE });
+    expect(thread().slice(-2)).toEqual([
+      'USER QUESTION: Coffee Lab is a trampoline park',
+      'AGENT ANSWER: I can only remember a place as one of the kinds on my list. Which one is Coffee Lab?',
+    ]);
+    expect(store.records()).toEqual(before);
+    const line = messages.messages().at(-1)!;
+    expect(told!.offer).toBe(line.id);
+    expect(chat.offered(now(), COFFEE, line.id)).toEqual({
+      about: 'place',
+      merchantId: COFFEE,
+      messageId: line.id,
+      step: 'kind',
+      cardName: 'Coffee Lab',
+      asked: null,
+      kinds: ['fuel', 'supermarket', 'pharmacy'],
+      knownAs: '',
+    });
+    // A chip of that list records like any chip, with the exchange in the chat.
+    chat.answerKind(now(), COFFEE, 'education', '');
+    sync();
+    expect(now().understandingOf[COFFEE]).toMatchObject({ kind: 'education' });
+    expect(thread().slice(-2)).toEqual(['USER ANSWER: It’s a place of education', 'AGENT ANSWER: Thanks. I’ll remember Coffee Lab as a place of education.']);
+    // Once the line is gone, so is the list.
+    messages.remove([line.id]);
+    expect(chat.offered(now(), COFFEE, line.id)).toBeNull();
+  });
+
+  it('keeps the open question as the one to answer when the place is already being asked about', () => {
+    const { sync, chat, now } = setup();
+    sync();
+    expect(chat.tell(now(), 'Coffee Lab is a trampoline park')).toEqual({ type: 'unlisted', merchantId: COFFEE, offer: null });
+    expect(sync().place).toMatchObject({ merchantId: COFFEE, step: 'kind', asked: 'cafe' });
+  });
+
+  it('Not sure to the list leaves everything as it is', () => {
+    const { chat, now, thread, store } = setup();
+    chat.answerKind(now(), COFFEE, 'other', '');
+    const before = store.records();
+    chat.leaveAsIs(now(), COFFEE);
+    expect(store.records()).toEqual(before);
+    expect(thread().slice(-2)).toEqual(['USER ANSWER: Not sure', 'AGENT ANSWER: All right. I’ll leave it as it is.']);
+  });
+
+  it('writes nothing for a question, an unknown place or unclear text', () => {
+    const { sync, chat, now, thread, store } = setup();
+    sync();
+    const before = { thread: thread(), records: store.records() };
+    for (const text of ['Is Coffee Lab a café?', 'How am I doing with Coffee Lab?', 'Zorbas is a bakery', 'Coffee Lab is not a café', 'Coffee Lab is a bit expensive', '   ', 'x'.repeat(501)]) {
+      expect([text, chat.tell(now(), text)]).toEqual([text, null]);
+    }
+    expect({ thread: thread(), records: store.records() }).toEqual(before);
+  });
+
+  it('deleting the purchases deletes the typed answer and its messages (guardrail 8)', () => {
+    const { sync, chat, now, thread, deletePurchase, store } = setup();
+    sync();
+    chat.tell(now(), 'Coffee Lab is a school');
+    expect(thread().join('\n')).toMatch(/school[\s\S]*education/);
+    for (let i = 1; i <= 8; i++) deletePurchase(i);
+    store.prune(now().bases);
+    sync();
+    expect(store.records()).toEqual({ proposals: [], descriptions: [], hidden: [] });
+    expect(thread()).toEqual([]);
+  });
+});
+
 describe('egress (guardrail 4)', () => {
   it('descriptions and proposals never change a lead summary or what it is built from', () => {
     const { sync, chat, now, entries } = setup();

@@ -4,6 +4,7 @@ import { localDayName, UTC, type TimeZone } from '../time';
 import type { MessageProposal } from '../transactions/message';
 import type { KeyPlace, Landmark } from '../visits/landmarks';
 import { kindPhrase, type PlaceUnderstanding } from '../places/kinds';
+import { kindAtStart } from '../places/statement';
 import { checkEvidence } from './evidence';
 import type { AgentMessageDraft } from './message';
 
@@ -299,11 +300,50 @@ export function addsReason(text: string, facts: string, known: readonly Intellig
   return words.some((w) => !new RegExp(String.raw`\b${w.toLowerCase().replace(/\s+/g, String.raw`\s+`)}\b`).test(inFacts));
 }
 
+/** What may stand between a place's name and the kind an answer gives it: "X is a …", "X as a …", "X, a …". */
+const GIVES_KIND = /^(?:\s+(?:is|was|as)|['’]s|,)\s+(?:(?:indeed|actually|really|probably|likely|definitely|also|now)\s+)*(?:an?|the|your)\s+(.+)$/i;
+const SENTENCE_END = /[.!?\n]/;
+
+/**
+ * True when the answer says a place is a kind that its facts don't hold (guardrail 6;
+ * docs/place-kinds-design.md, section 5): "Private Kindergarten Kids is a kids school" when the
+ * person never recorded that. Only the person's answer makes a kind a fact, so OX must not confirm
+ * one it didn't store. It looks only right after a place's name, reads the kind with the same fixed
+ * words the person's own sentences are read with (kindAtStart), and lets a sentence pass that
+ * doubts or denies it before the name ("I don't know whether X is a school").
+ */
+export function claimsUnstoredKind(text: string, facts: string, known: readonly IntelligenceEntry[]): boolean {
+  let lower = text.toLowerCase();
+  const byLength = [...known].sort((a, b) => b.merchant.displayName.length - a.merchant.displayName.length);
+  for (const e of byLength) {
+    const name = e.merchant.displayName;
+    if (name.length === 0) continue;
+    const found: number[] = [];
+    for (let at = lower.indexOf(name.toLowerCase()); at !== -1; at = lower.indexOf(name.toLowerCase(), at + name.length)) found.push(at);
+    // A longer name is taken out before a shorter one inside it is looked for, keeping every position.
+    lower = lower.split(name.toLowerCase()).join('\u0000'.repeat(name.length));
+    for (const at of found) {
+      const after = text.slice(at + name.length);
+      const end = after.search(SENTENCE_END);
+      const said = GIVES_KIND.exec(end === -1 ? after : after.slice(0, end))?.[1];
+      const kind = said === undefined ? null : kindAtStart(said);
+      if (kind === null) continue;
+      const before = text.slice(0, at);
+      const sentence = before.slice(Math.max(before.lastIndexOf('.'), before.lastIndexOf('!'), before.lastIndexOf('?'), before.lastIndexOf('\n')) + 1);
+      if (HEDGE.test(sentence)) continue;
+      const phrase = kindPhrase(kind);
+      if (!facts.includes(`- ${name}: ${phrase}${YOU_SAID}`) && !facts.includes(`- ${name}${PROBABLY}${phrase}.`)) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Deterministic checks on a model answer before it is shown (guardrails 3, 6 and 7). It must be
  * short, contain no links or addresses, use only numbers that appear in the facts or the question,
- * name only places it was given, claim no routine for a place still being learned, and give no
- * reason or role for being near a key place (addsReason). The answer
+ * name only places it was given, claim no routine for a place still being learned, give no
+ * reason or role for being near a key place (addsReason), and say no place is a kind its facts
+ * don't hold (claimsUnstoredKind). The answer
  * then depends on exactly those places: their purchases become its evidence, so deleting any of
  * them deletes the answer (guardrail 8).
  */
@@ -324,6 +364,7 @@ export function validateAnswer(
   if (named.some((e) => !given.includes(e))) return null;
   if (claimsUnlearnedRoutine(raw.trim(), given, known, sample)) return null;
   if (addsReason(text, facts, known)) return null;
+  if (claimsUnstoredKind(text, facts, known)) return null;
   const evidence = [...new Set(given.flatMap((e) => e.relationship.observationIds))];
   const subject = named[0] ?? given[0];
   return subject === undefined || evidence.length === 0

@@ -322,3 +322,12 @@ export function kindChoices(asked: PlaceKind | null, descriptions: readonly Stor
   const known = [...used].sort((a, b) => b[1] - a[1] || PLACE_KINDS.indexOf(a[0]) - PLACE_KINDS.indexOf(b[0])).map(([k]) => k);
   return [...new Set([...known, ...PLACE_KINDS])].filter((k) => k !== asked && k !== 'other').slice(0, 3);
 }
+
+/**
+ * The kinds "something else" opens after the three offered: the rest of the vocabulary in its own
+ * order, so with the three every kind can be chosen. Never the asked kind or 'other', which is the
+ * last chip ("none of these").
+ */
+export function moreKindChoices(asked: PlaceKind | null, offered: readonly PlaceKind[]): PlaceKind[] {
+  return PLACE_KINDS.filter((k) => k !== asked && k !== 'other' && !offered.includes(k));
+}

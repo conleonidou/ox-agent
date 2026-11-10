@@ -109,12 +109,63 @@ The symbols are SF Symbols (`expo-symbols`, owner approval 9 November 2026), out
 
 The one-tap replies sit on the person's side, each the outline of the bubble it becomes: **Yes**, **No, it's…** and **Not sure**.
 
-- **No, it's…** fills in and opens the kind chips beside it: the three likeliest kinds ("a supermarket", "a café", "a pharmacy", so the reply reads "No, it's a supermarket"), then "something else" (`other`). Tapping it again closes them. Nothing is typed. The model gives one kind; the other two are the kinds the person has given for other places, most used first, then the vocabulary in its fixed order.
+- **No, it's…** fills in and opens the kind chips beside it: the three likeliest kinds ("a supermarket", "a café", "a pharmacy", so the reply reads "No, it's a supermarket"), then "something else". Tapping **No, it's…** again closes them. Nothing needs typing. The three are the kinds the person has given for other places, most used first, then the vocabulary in its fixed order, never the kind OX guessed.
+- **"something else" opens the full list** (10 November 2026). It is replaced by every other kind in the vocabulary's order (`moreKindChoices`), so with the three every kind can be chosen, ending with "none of these", which stores `other` ("I'll remember Coral - Ps54 isn't any of those"). Before this, "something else" stored `other` at once, so a kind outside the three, such as a school, could not be chosen at all.
 - Without a guess (`unsure`) OX asks "What kind of place is Coral - Ps54?" and the chips show at once ("A supermarket" … "Something else"), followed by **Not sure**.
 - If `knownAs` is set, the answer is followed by "What's it called on the sign?", with chips for `knownAs`, the card name, **Skip** and **Something else**. For Coral, the model may well propose "Shell" here. **Something else** hands the message field over ("Name on the sign", up to 40 characters); that is the only typing anywhere in this flow. The name is checked by the same fixed rule state applies (`placeName`: letters, digits, spaces and ' & . -); an invalid one stays in the field with "Use letters, digits and spaces, up to 40." Choosing the card name stores no name.
-- One haptic per answer: a light impact for a kind or a name, the selection tick for **Not sure** and **Skip**; none for opening the chips. The rows only fade (200 ms in, 150 ms out), so Reduce Motion changes nothing, and VoiceOver hears "Choose what it is" when the chips open.
+- One haptic per answer: a light impact for a kind or a name, the selection tick for **Not sure** and **Skip**; none for opening the chips or the full list. VoiceOver hears "Showing every kind" when the full list opens. The rows only fade (200 ms in, 150 ms out), so Reduce Motion changes nothing, and VoiceOver hears "Choose what it is" when the chips open.
 
 **Answers are facts.** Yes, a chosen kind, or a chosen name is a `PLACE_DESCRIBED` observation. The place shows it plainly. A name the person gives becomes the title, on home and on the place page, with "Coral - Ps54 on your card" under it on the page. The answer also feeds `similar` for every later proposal, which is how OX learns the person's world: confirm one Coral as fuel, and the next Coral is proposed with that example in view. On the place page, under the header and only once there is an answer, **Use the card name** (after a name) drops the name, and **Forget this** deletes the kind and the name; OX asks again only after newer evidence. While the question is open, the page shows "OX asked about this in the chat ›".
+
+### 4.1 What the person types about a place
+
+Added 10 November 2026, after the owner typed "Private Kindergarten Kids is a Kids School" on the iPhone. That sentence went to the model as a question, the model replied "I see that Private Kindergarten Kids is a kids school…", and nothing was recorded. OX appeared to know something it had not stored.
+
+A sentence like that is the person's own answer, so fixed rules read it before any model is asked (`readPlaceStatement` in `mobile/src/core/places/statement.ts`, called from the chat's send path through `tellPlace` in `mobile/src/state/memory.ts`). The model never sees it, never decides a kind and never stores one (guardrails 2 and 6).
+
+**What counts as a statement.** The text must:
+
+- name exactly one known place by its full name, the card name or the name the person gave it, and say "X is a …" (also "X was …", "No, X is actually a …", "X is a bakery, not a café"); or
+- say "it's a …", "that is a …" or "this is a …" while one place is in view: the place of the list OX is offering (below), else of the open place question, else the place OX acknowledged an answer about in its last line, while that line is still the last thing in the chat.
+
+A question (any "?"), a denial ("isn't a café"), two places, a name anywhere else in the sentence, or anything else is not a statement and goes to OX as a question, as before (guardrail 7).
+
+**The words.** What follows "is a" is matched, whole, against a fixed list of everyday English names for each kind (`KIND_WORDS`), after folding case, accents and apostrophes and dropping a describing word in front ("private", "public", "local", "small", "kids", "children's"):
+
+| Kind | Words (besides its own label) |
+| --- | --- |
+| `fuel` | petrol station, gas station, fuel station, filling station, service station, charging station |
+| `supermarket` | supermarket, grocery store, grocery shop, grocery, grocer, greengrocer, mini market, minimarket, convenience store, hypermarket |
+| `pharmacy` | pharmacy, chemist, chemists, drugstore, drug store |
+| `cafe` | café, coffee shop, coffeeshop, coffee house, coffee place, tea room |
+| `bakery` | bakery, baker, bakers, pastry shop, patisserie, cake shop |
+| `restaurant` | restaurant, taverna, tavern, takeaway, take away, diner, eatery, pizzeria, bistro, steakhouse, fast food place, fast food restaurant |
+| `bar` | bar, pub, wine bar, cocktail bar, nightclub |
+| `clothing` | clothes shop, clothes store, clothing shop, clothing store, shoe shop, shoe store, boutique, fashion store |
+| `electronics` | electronics shop, electronics store, phone shop, phone store, computer shop, computer store |
+| `home` | home goods shop, home goods store, homeware shop, furniture shop, furniture store, hardware shop, hardware store, diy store, garden centre, garden center |
+| `health` | health practice, doctor, doctors, doctor's, gp, dentist, clinic, hospital, medical centre, medical center, optician, opticians, physiotherapist, physio |
+| `beauty` | beauty salon, salon, hair salon, hairdresser, hairdressers, barber, barbers, barber shop, barbershop, nail salon, spa |
+| `sport` | sports place, gym, fitness centre, fitness center, sports centre, sports center, sports club, sports shop, swimming pool, yoga studio, pilates studio |
+| `transport` | transport service, taxi, taxi company, bus, bus company, train, airline, ferry, metro, car rental, car hire |
+| `parking` | car park, parking, parking lot, parking garage, car parking, parking meter |
+| `entertainment` | entertainment venue, cinema, movie theater, movie theatre, theatre, theater, museum, arcade, bowling alley, concert hall, amusement park, zoo |
+| `education` | place of education, school, kids school, kindergarten, nursery, nursery school, preschool, pre-school, daycare, day care, primary school, secondary school, high school, language school, university, college, tutoring, tutoring centre, tutoring center, tutor |
+| `services` | service, bank, post office, laundry, laundrette, dry cleaner, dry cleaners, car wash, mechanic, repair shop, tailor, locksmith, phone company, insurance company, courier |
+
+Each word belongs to one kind (a test checks it). `other` has no words. English only.
+
+This list is not the table decision U6 withdrew. That table mapped merchants and chains to kinds ("Coral is fuel"), so OX decided what a place is. This one maps the person's own words to OX's vocabulary, and is applied only to what the person says a place is, never to a card name, a shop name or anything a lookup returned. **For the owner to confirm:** guardrail 2 in `AGENTS.md` says "only the person's one-tap answers become facts" and "No fixed tables of chains or words". A typed answer is still the person's own, and these words classify no place, but the guardrail's wording predates both and should be confirmed or amended by the owner.
+
+**What happens.**
+
+| The sentence | OX |
+| --- | --- |
+| names a kind on the list | Records it exactly as a chip does (`PlaceChat.answerKind`): a `PLACE_DESCRIBED` observation that replaces the person's earlier kind for the place, `other` included, and closes the place's open kind question. The person's sentence is their bubble; OX's reply is the chips' fixed line, "Thanks. I'll remember Private Kindergarten Kids as a place of education." Both are tied to the answer, so deleting it deletes them (guardrail 8). With no question open, the new answer takes the place of the earlier one under the question that one answered, so the chat keeps the question and shows one answer. |
+| is "X is a …" with a short phrase (up to four words) that names no kind | Records nothing and replies with a fixed line: "I can only remember a place as one of the kinds on my list. Which one is X?", with the kind chips under it (the three likeliest, "Something else" for the rest, **Not sure**). A chip records the kind like any chip; **Not sure** changes nothing ("All right. I'll leave it as it is."). If the place's own kind question is already open, its replies stay the ones to tap. The offered list is not stored: it lasts until an answer, the person's next message, or the app closing. Never for "it's a …", which is too often about something else ("it's a shame"), nor after "a bit", "a lot", "a great" and the like. |
+| anything else | Goes to OX as a question, as before. |
+
+Not covered: a reply typed into a notification still goes straight to OX as a question (`AgentNotifications.onReply`). The check in section 5 keeps OX from confirming a kind there too.
 
 ## 5. What OX says
 
@@ -125,6 +176,8 @@ The one-tap replies sit on the person's side, each the outline of the bubble it 
 - nothing, for a low-confidence proposal.
 
 The key places rule applies here too: the model may say what a place is, never why the person goes there.
+
+**OX never confirms a kind it didn't store** (10 November 2026). `validateAnswer` refuses an answer that gives a place a kind its facts don't hold (`claimsUnstoredKind` in `mobile/src/core/agent/ox.ts`), and OX then gives its own fixed answer. It looks only right after a place's name ("X is a …", "X as a …", "X, a …", with a/an/the/your), reads the kind with the words of section 4.1, and compares it with that place's fact line: "a place of education (you said)" or "probably a café". A sentence that doubts or denies it before the name ("I don't know whether X is a school") passes. So "Private Kindergarten Kids is a kids school" is refused while the place is stored as `other` or as nothing, and passes once the person has recorded education.
 
 ## 6. Without the model
 
@@ -146,7 +199,7 @@ A small model's world knowledge is limited, and the quality has to be measured, 
 
 ## 9. What this does not do
 
-- No fixed table of chains or words, in any form.
+- No fixed table of chains or words that decides what a place is, in any form. The words of section 4.1 only read the person's own sentence about a place.
 - No wider or new lookup. If the evaluation shows that nearby shops are often missing, a wider search is a separate decision.
 - No Google Maps (discussed 9 November 2026: per-request billing, an API key with no server to hold it, limits on storing results, and positions sent to an advertiser).
 
