@@ -57,3 +57,33 @@ export type PlacesMapProps = ViewProps & {
 
 /** The home map (docs/places-map-design.md, section 3). */
 export const PlacesMapView = requireNativeView<PlacesMapProps>('OxPlaces');
+
+/**
+ * Where the pin picker opens: its centre in degrees × 10⁴ and the width of the area shown, in
+ * metres (`pinPickerStart` in mobile/src/core/visits/place.ts).
+ */
+export type PinPickerStart = Readonly<{ latE4: number; lonE4: number; spanM: number }>;
+
+export type PinPickerProps = ViewProps & {
+  /** The map-display check's decision, the home map's own; anything but ALLOW draws and fetches nothing. */
+  decision: { kind: string; reason: string };
+  /**
+   * Where the map opens. The map is centred on it once, and again only when its values change, so
+   * re-rendering with the same start never moves the map back under the person's finger.
+   */
+  start: PinPickerStart;
+  /** The card's corner radius; the native view keeps the Apple logo and Legal link clear of it. */
+  cornerRadius?: number;
+  /**
+   * The map came to rest: the point under the fixed centre marker, in degrees × 10⁴ (already
+   * rounded to 4 decimals). Sent once when the map opens, with the start, and after every move.
+   */
+  onCentreChange: (event: { nativeEvent: { latE4: number; lonE4: number } }) => void;
+};
+
+/**
+ * The pin picker (docs/places-map-design.md, decision G7): an Apple map the person moves under a
+ * fixed centre marker. Map tiles only, behind the same check and "Show the map" switch as the home
+ * map; it shows no pins, no user location, no search and no points of interest.
+ */
+export const PinPickerView = requireNativeView<PinPickerProps>('OxPlaces', 'OxPlacesPinPickerView');

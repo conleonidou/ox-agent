@@ -3,6 +3,7 @@ export * from './places';
 export * from './naming';
 export * from './anchor';
 export * from './place';
+export * from './user-pin';
 export * from './landmarks';
 export * from './key-place-chat';
 export * from './rejected';

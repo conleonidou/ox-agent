@@ -8,7 +8,7 @@ import type { MapDisplayDecision } from '@/core/privacy';
 import type { MemoryProgress } from '@/data/purchases';
 import type { PlaceKind, PlaceUnderstanding } from '@/core/places';
 import type { SetupSteps } from '@/core/setup';
-import type { KeyPlace, KeyPlaceAnswer, Landmark, MapGap, PlacePin, PlaceVisits } from '@/core/visits';
+import { pinPickerStart, type KeyPlace, type KeyPlaceAnswer, type Landmark, type MapGap, type PinPickerStart, type PlacePin, type PlaceVisits, type Position } from '@/core/visits';
 import type { StoredVisit } from '@/data/visits';
 import { IntelligenceRepository } from '@/data/repositories';
 import { loadCoffeeLabSample } from '@/data/sample';
@@ -25,6 +25,7 @@ import {
   answerKeyPlace,
   answerPlaceKind,
   answerPlaceName,
+  clearPlacePin,
   dailyCheck,
   dayOneLine,
   deleteAllVisits,
@@ -49,6 +50,7 @@ import {
   mapDisplay,
   mapGaps,
   recorder,
+  setPlacePin,
   setupOf,
   setupRecords,
   store,
@@ -79,7 +81,11 @@ type Snapshot = {
   recentVisits: StoredVisit[];
   /** The visits at each place with a known location, by merchant ID; personal memory only. */
   placeVisits: ReadonlyMap<string, PlaceVisits>;
-  /** Where the home map pins each place, by merchant ID; personal memory only. */
+  /**
+   * Where the home map pins each place, by merchant ID; personal memory only. A pin's `source` is
+   * `person` when the person placed it themselves (with `setAtMillis`) and `ox` when OX worked it
+   * out from paid visits (docs/places-map-design.md, decision G7).
+   */
   placePins: ReadonlyMap<string, PlacePin>;
   /** Whether the home map may show; denied in the sample (docs/places-map-design.md, section 4). */
   mapDecision: MapDisplayDecision;
@@ -154,6 +160,20 @@ type LifeGraph = Omit<Snapshot, 'setupRecords'> & {
   visitsFor(merchantId: string): PlaceVisits | null;
   /** Deletes one stored visit. */
   deleteVisit(id: string): void;
+  /**
+   * The person moved a place's pin to `position` (degrees × 10⁴, as the pin picker reports it): it
+   * becomes the place's anchor, over OX's own pin. True when stored; false in the fictional
+   * example, for a place without purchases or for a point that isn't on Earth. Kept on this iPhone.
+   */
+  setPlacePin(merchantId: string, position: Position): boolean;
+  /** "Use OX's pin": deletes the person's pin; the place returns to OX's pin, or to none. */
+  clearPlacePin(merchantId: string): void;
+  /**
+   * Where the pin picker opens for a place: its pin (the person's, OX's, or its one paid visit),
+   * else the middle of the other places' pins. Null when no place is pinned, and in the fictional
+   * example: the picker can't open then, and the map-display check denies it too (`NO_PINS`).
+   */
+  pinPickerStart(merchantId: string): PinPickerStart | null;
   /** "Show the map": off removes the home map, and with it every map-tile request. */
   setMap(on: boolean): void;
   /** "Name nearby shops": on starts looking up new visits; off stops every lookup at once. */
@@ -509,6 +529,29 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
           reload();
         }
       },
+      setPlacePin: (merchantId, position) => {
+        if (memory !== 'personal') return false;
+        try {
+          const stored = setPlacePin(merchantId, position);
+          // The pin is the place's anchor now: its landmarks are looked up as any anchor's are,
+          // behind the same check and switches (docs/key-places-design.md, section 4).
+          if (stored) void lookupLandmarks().then((answered) => answered > 0 && reload(), () => undefined);
+          return stored;
+        } catch {
+          return false;
+        } finally {
+          reload();
+        }
+      },
+      clearPlacePin: (merchantId) => {
+        if (memory !== 'personal') return;
+        try {
+          clearPlacePin(merchantId);
+        } finally {
+          reload();
+        }
+      },
+      pinPickerStart: (merchantId) => (memory === 'personal' ? pinPickerStart(merchantId, snapshots[memory].placePins) : null),
       setMap: (on) => {
         OxPlaces.setMapEnabled(on);
         reload();

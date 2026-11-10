@@ -1,10 +1,15 @@
 import { distanceM, matchPurchases, placeAnchor, type PlaceAnchor, type PlacedVisit, type PlacePurchase } from './anchor';
+import type { UserPin } from './user-pin';
 import { DEFAULT_VISIT_POLICY } from './visit';
 
 /**
  * The visits at each place with an anchor (docs/visits-design.md, section 7.4). A visit near two
  * anchors counts for neither, since a shopping centre can't tell them apart. Counts only: these
  * never change routines, missed purchases or merchant resolution.
+ *
+ * A pin the person placed is the place's anchor (docs/places-map-design.md, decision G7): every
+ * function here takes the pins in force, by merchant ID, and uses each instead of what OX worked
+ * out from paid visits.
  */
 
 export type PlaceVisit = Readonly<{ id: string; arrival: number; departure: number; paid: boolean }>;
@@ -22,17 +27,30 @@ export type PlaceVisits = Readonly<{
 
 type Policy = typeof DEFAULT_VISIT_POLICY;
 
+/** The pins the person placed that are in force, by merchant ID (`userPinsInForce`). */
+export type UserPins = ReadonlyMap<string, UserPin>;
+
+const NO_USER_PINS: UserPins = new Map();
+
 const DAY = 86_400_000;
 
-/** Every place's anchor or why it has none, for the places that have purchases. */
+/**
+ * Every place's anchor or why it has none, for the places that have Apple Pay purchases or a pin
+ * the person placed. That pin is the anchor as it stands, resting on its own record alone.
+ */
 export function placeAnchors(
   visits: readonly PlacedVisit[],
   purchases: readonly PlacePurchase[],
   policy: Policy = DEFAULT_VISIT_POLICY,
+  userPins: UserPins = NO_USER_PINS,
 ): PlaceAnchor[] {
   const matches = matchPurchases(visits, purchases, policy);
-  const merchants = [...new Set(purchases.map((p) => p.merchantId))].sort();
-  return merchants.map((m) => placeAnchor(m, purchases, matches, policy));
+  const merchants = [...new Set([...purchases.map((p) => p.merchantId), ...userPins.keys()])].sort();
+  return merchants.map((m) => {
+    const own = userPins.get(m);
+    if (own === undefined) return placeAnchor(m, purchases, matches, policy);
+    return { kind: 'anchor', merchantId: m, latE4: own.latE4, lonE4: own.lonE4, observationIds: [own.observationId] };
+  });
 }
 
 /** The visits at every place that has an anchor, by merchant ID. */
@@ -41,9 +59,10 @@ export function visitsByPlace(
   purchases: readonly PlacePurchase[],
   now: number,
   policy: Policy = DEFAULT_VISIT_POLICY,
+  userPins: UserPins = NO_USER_PINS,
 ): ReadonlyMap<string, PlaceVisits> {
   const matches = matchPurchases(visits, purchases, policy);
-  const anchors = placeAnchors(visits, purchases, policy).flatMap((a) => (a.kind === 'anchor' ? [a] : []));
+  const anchors = placeAnchors(visits, purchases, policy, userPins).flatMap((a) => (a.kind === 'anchor' ? [a] : []));
   const since = now - 30 * DAY;
   const result = new Map<string, PlaceVisits>();
   for (const anchor of anchors) {
@@ -68,19 +87,28 @@ export function visitsByPlace(
 }
 
 /**
- * Where the home map pins a place (docs/places-map-design.md, section 3). An anchored place is
- * pinned at its anchor. A place with exactly one visit during its Apple Pay purchases is pinned at
- * that visit, marked approximate (owner decision G6). A place whose purchases match visits that
- * disagree (scattered or ambiguous) is not pinned (guardrail 7).
+ * Where the home map pins a place (docs/places-map-design.md, section 3). A place the person
+ * pinned themselves is pinned there, exactly (decision G7), whatever OX worked out. Otherwise an
+ * anchored place is pinned at its anchor. A place with exactly one visit during its Apple Pay
+ * purchases is pinned at that visit, marked approximate (owner decision G6). A place whose
+ * purchases match visits that disagree (scattered or ambiguous) is not pinned (guardrail 7).
  */
 export type PlacePin = Readonly<{
   merchantId: string;
   latE4: number;
   lonE4: number;
+  /** Who placed it: the person, by moving the pin, or OX, from paid visits. */
+  source: 'person' | 'ox';
+  /** Always false for a pin the person placed. */
   approximate: boolean;
-  /** For an approximate pin, when the visit began; null for an anchor. */
+  /** For an approximate pin, when the visit began; null otherwise. */
   visitArrival: number | null;
-  /** The visits and purchases the pin rests on, so whatever is derived from it can follow deletion. */
+  /** For a pin the person placed, when they set it; null for OX's. */
+  setAtMillis: number | null;
+  /**
+   * What the pin rests on, so whatever is derived from it can follow deletion: OX's visits and
+   * purchases, or the one record of the person's pin.
+   */
   observationIds: readonly string[];
 }>;
 
@@ -88,13 +116,24 @@ export function placePins(
   visits: readonly PlacedVisit[],
   purchases: readonly PlacePurchase[],
   policy: Policy = DEFAULT_VISIT_POLICY,
+  userPins: UserPins = NO_USER_PINS,
 ): ReadonlyMap<string, PlacePin> {
   const matches = matchPurchases(visits, purchases, policy);
   const pins = new Map<string, PlacePin>();
-  for (const anchor of placeAnchors(visits, purchases, policy)) {
+  for (const anchor of placeAnchors(visits, purchases, policy, userPins)) {
     const id = anchor.merchantId;
+    const own = userPins.get(id);
     if (anchor.kind === 'anchor') {
-      pins.set(id, { merchantId: id, latE4: anchor.latE4, lonE4: anchor.lonE4, approximate: false, visitArrival: null, observationIds: anchor.observationIds });
+      pins.set(id, {
+        merchantId: id,
+        latE4: anchor.latE4,
+        lonE4: anchor.lonE4,
+        source: own === undefined ? 'ox' : 'person',
+        approximate: false,
+        visitArrival: null,
+        setAtMillis: own?.setAtMillis ?? null,
+        observationIds: anchor.observationIds,
+      });
       continue;
     }
     if (anchor.reason !== 'NOT_ENOUGH_PURCHASES') continue;
@@ -106,12 +145,48 @@ export function placePins(
       merchantId: id,
       latE4: visit!.latE4,
       lonE4: visit!.lonE4,
+      source: 'ox',
       approximate: true,
       visitArrival: visit!.arrival,
+      setAtMillis: null,
       observationIds: [visit!.id, ...purchaseIds].sort(),
     });
   }
   return pins;
+}
+
+/**
+ * Where the pin picker opens (decision G7): centred on the place's pin when it has one (the
+ * person's, OX's anchor, or its one paid visit), otherwise on the middle of the person's other
+ * pins, wide enough to show them. Null when no place is pinned at all: OX then has no position to
+ * open the map on, and never uses the iPhone's own.
+ */
+export type PinPickerStart = Readonly<{
+  latE4: number;
+  lonE4: number;
+  /** The width and height of the area to show, in metres. */
+  spanM: number;
+  /** `pin`: this place's own pin. `places`: the middle of the other places' pins. */
+  from: 'pin' | 'places';
+}>;
+
+/** The area shown around one pin, and the least and most shown around several. */
+export const PIN_PICKER_SPAN_M = { pin: 500, min: 1_000, max: 100_000 } as const;
+
+export function pinPickerStart(merchantId: string, pins: ReadonlyMap<string, PlacePin>): PinPickerStart | null {
+  const own = pins.get(merchantId);
+  if (own !== undefined) return { latE4: own.latE4, lonE4: own.lonE4, spanM: PIN_PICKER_SPAN_M.pin, from: 'pin' };
+  const others = [...pins.values()];
+  if (others.length === 0) return null;
+  const lats = others.map((p) => p.latE4);
+  const lons = others.map((p) => p.lonE4);
+  const [south, north, west, east] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+  const latE4 = Math.floor((south + north) / 2);
+  const lonE4 = Math.floor((west + east) / 2);
+  const extent = Math.max(distanceM({ latE4: south, lonE4 }, { latE4: north, lonE4 }), distanceM({ latE4, lonE4: west }, { latE4, lonE4: east }));
+  // A fifth more than the pins span, so the outermost ones aren't on the edge.
+  const spanM = Math.round(Math.min(PIN_PICKER_SPAN_M.max, Math.max(PIN_PICKER_SPAN_M.min, extent * 1.2)));
+  return { latE4, lonE4, spanM, from: 'places' };
 }
 
 /**
