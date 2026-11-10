@@ -199,6 +199,7 @@ Each row under **Not on the map yet**, and the place page's location card, gets 
 | A stop iOS reported during a purchase here was under 3 minutes (`TOO_SHORT`) | This stop was too short to record. |
 | A stop iOS reported during a purchase here was rougher than 100 m (`INACCURATE`) | iOS couldn't place this stop closely enough. |
 | Recording was on, and no stop was reported during any purchase here | No stop was recorded when you paid here. iOS records one only when you stay a few minutes. |
+| No stop matched any purchase here, and it isn't known whether recording was on (purchases from before OX kept that history) | No stop was recorded when you paid here. |
 | Paid visits here disagree (`SCATTERED`, `AMBIGUOUS`, or two single visits far apart) | Your stops when paying here are too far apart to pin. |
 
 The 10-minute fuel stop of section 1 gets the fourth line, unless iOS reported the stop and OX rejected it, when it gets the second.
