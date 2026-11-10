@@ -4,7 +4,8 @@ import MapKit
 
 /**
  Shops near a visit (docs/place-lookup-design.md, sections 4.1–4.6), the home map
- (OxPlacesMapView, docs/places-map-design.md) and its pin picker (OxPlacesPinPickerView, decision G7). The only OX code allowed to use MapKit. It sends Apple Maps one position and a radius, nothing else, and only with an ALLOW decision
+ (OxPlacesMapView, docs/places-map-design.md), its pin picker (OxPlacesPinPickerView, decision G7)
+ and the person's own search in that picker (`searchPlaces`, decision G8). The only OX code allowed to use MapKit. It sends Apple Maps one position and a radius, nothing else, and only with an ALLOW decision
  from the deterministic place-lookup check in JavaScript; it checks that decision and the request's
  bounds again here. Results are reduced to name, category and distance.
  */
@@ -32,6 +33,16 @@ public class OxPlacesModule: Module {
     return categories
   }()
   private static let landmarkRadiusM: CLLocationDistance = 1_500
+
+  /** The person's own search in the Move pin picker (docs/places-map-design.md, decision G8). */
+  private static let maxSearchResults = 8
+  private static let maxQuery = 80
+  private static let maxSubtitle = 160
+  /** The only widths of area a search may name, in metres (PLACE_SEARCH_POLICY.spansM). */
+  private static let searchSpansM: Set<Int> = [5_000, 20_000, 100_000, 400_000]
+  /** The search in flight and its caller, so a new search cancels it. Used on the main queue only. */
+  private var search: MKLocalSearch?
+  private var searching: Promise?
 
   public func definition() -> ModuleDefinition {
     Name("OxPlaces")
@@ -154,6 +165,66 @@ public class OxPlacesModule: Module {
       }
     }
 
+    /**
+     The person's own search in the Move pin picker (docs/places-map-design.md, decision G8): only
+     with an ALLOW from the place-search check and while "Show the map" is on. Apple Maps receives
+     the words the person typed and the coarse area the map shows (its centre rounded to 2 decimals
+     and one of four fixed widths), nothing else: no user location, no geocoder, no place of OX's.
+     Answers are reduced to a name, an address line and a point rounded to 4 decimals, at most 8, in
+     Apple Maps' order. Nothing is cached or kept here; a new search cancels the one in flight.
+     */
+    AsyncFunction("searchPlaces") { (decision: [String: String], query: String, latE2: Int, lonE2: Int, spanM: Int, promise: Promise) in
+      guard decision["kind"] == "ALLOW", decision["reason"] == "ALLOWED" else {
+        promise.reject("ERR_NOT_ALLOWED", "The place-search check did not allow this request")
+        return
+      }
+      let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard Self.mapEnabled, !words.isEmpty, words.utf16.count <= Self.maxQuery,
+        abs(latE2) <= 9_000, abs(lonE2) <= 18_000, Self.searchSpansM.contains(spanM)
+      else {
+        promise.reject("ERR_INVALID_REQUEST", "Show the map is off or the search is out of bounds")
+        return
+      }
+      self.search?.cancel()
+      self.searching?.reject("ERR_CANCELLED", "A newer search replaced this one")
+      let request = MKLocalSearch.Request()
+      request.naturalLanguageQuery = words
+      request.resultTypes = [.address, .pointOfInterest]
+      request.region = MKCoordinateRegion(
+        center: CLLocationCoordinate2D(latitude: Double(latE2) / 1e2, longitude: Double(lonE2) / 1e2),
+        latitudinalMeters: CLLocationDistance(spanM), longitudinalMeters: CLLocationDistance(spanM))
+      let search = MKLocalSearch(request: request)
+      self.search = search
+      self.searching = promise
+      search.start { [self] response, error in
+        // The handler runs on the main queue. A cancelled search was already answered above.
+        guard self.search === search else { return }
+        self.search = nil
+        self.searching = nil
+        if let error = error as? MKError, error.code == .placemarkNotFound {
+          promise.resolve([[String: Any]]())
+          return
+        }
+        guard let items = response?.mapItems else {
+          promise.reject("ERR_SEARCH_FAILED", "Apple Maps did not answer")
+          return
+        }
+        let found: [[String: Any]] = items.compactMap { item in
+          guard let name = item.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+            let location = Self.location(of: item), CLLocationCoordinate2DIsValid(location.coordinate)
+          else { return nil }
+          return [
+            "title": String(name.prefix(Self.maxName)),
+            "subtitle": String(Self.addressLine(of: item).prefix(Self.maxSubtitle)),
+            "latE4": Int((location.coordinate.latitude * 1e4).rounded()),
+            "lonE4": Int((location.coordinate.longitude * 1e4).rounded()),
+          ]
+        }
+        promise.resolve(Array(found.prefix(Self.maxSearchResults)))
+      }
+    }
+    .runOnQueue(.main)
+
     AsyncFunction("nearbyShops") { (decision: [String: String], lat: Double, lon: Double, radiusM: Int, promise: Promise) in
       guard decision["kind"] == "ALLOW", decision["reason"] == "ALLOWED" else {
         promise.reject("ERR_NOT_ALLOWED", "The place-lookup check did not allow this request")
@@ -193,6 +264,17 @@ public class OxPlacesModule: Module {
         promise.resolve(Array(shops.prefix(Self.maxResults)))
       }
     }
+  }
+
+  /** A map item's address as one line, for the person to tell two answers apart; empty when it has none. */
+  private static func addressLine(of item: MKMapItem) -> String {
+    let line: String?
+    if #available(iOS 26.0, *) {
+      line = item.address?.shortAddress ?? item.address?.fullAddress
+    } else {
+      line = item.placemark.title
+    }
+    return (line ?? "").components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
   }
 
   private static func location(of item: MKMapItem) -> CLLocation? {

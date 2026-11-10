@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 
 import type { AgentMessage } from '@/core/agent';
 import type { IntelligenceEntry } from '@/core/model';
-import type { MapDisplayDecision } from '@/core/privacy';
+import type { MapArea, MapDisplayDecision } from '@/core/privacy';
 import type { MemoryProgress } from '@/data/purchases';
 import type { PlaceKind, PlaceUnderstanding } from '@/core/places';
 import type { SetupSteps } from '@/core/setup';
@@ -13,6 +13,7 @@ import type { StoredVisit } from '@/data/visits';
 import { IntelligenceRepository } from '@/data/repositories';
 import { loadCoffeeLabSample } from '@/data/sample';
 import { OxNotifications, type NotificationAuthorization } from '@/platform/notifications';
+import type { PinSearchOutcome } from '@/data/pin-search';
 import { OxPlaces } from '@/platform/places';
 import { OxLocation } from '@/platform/visits';
 import { OxIntents } from '@/platform/wallet';
@@ -48,6 +49,7 @@ import {
   tellPlace,
   lookupPlaces,
   mapDisplay,
+  searchForPin,
   mapGaps,
   recorder,
   setPlacePin,
@@ -168,6 +170,17 @@ type LifeGraph = Omit<Snapshot, 'setupRecords'> & {
   setPlacePin(merchantId: string, position: Position): boolean;
   /** "Use OX's pin": deletes the person's pin; the place returns to OX's pin, or to none. */
   clearPlacePin(merchantId: string): void;
+  /**
+   * The person tapped Search in the Move pin picker (docs/places-map-design.md, decision G8).
+   * `query` is exactly what they typed (OX never fills it in) and `region` the area the picker's
+   * map shows, as `onCentreChange` last reported it. Apple Maps gets the trimmed words and that
+   * area made coarse, and only after the place-search check allows it; every decision is audited
+   * without the words. Resolves with at most 8 `results` to move the map to, `denied` with the
+   * check's reason (`MAP_OFF`, `TOO_SOON`, `DAILY_LIMIT`, `EMPTY_QUERY`, `QUERY_TOO_LONG`, …), or
+   * `failed` when Apple Maps gave no answer or a newer search replaced this one. Never rejects.
+   * Neither the words nor the results are kept anywhere: hold them in the screen's own state only.
+   */
+  searchForPin(query: string, region: MapArea): Promise<PinSearchOutcome>;
   /**
    * Where the pin picker opens for a place: its pin (the person's, OX's, or its one paid visit),
    * else the middle of the other places' pins. Null when no place is pinned, and in the fictional
@@ -552,6 +565,8 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
         }
       },
       pinPickerStart: (merchantId) => (memory === 'personal' ? pinPickerStart(merchantId, snapshots[memory].placePins) : null),
+      searchForPin: (query, region) =>
+        searchForPin(query, region, { personal: memory === 'personal', mapShown: snapshots[memory].mapDecision.kind === 'ALLOW' }).catch((): PinSearchOutcome => ({ failed: true })),
       setMap: (on) => {
         OxPlaces.setMapEnabled(on);
         reload();

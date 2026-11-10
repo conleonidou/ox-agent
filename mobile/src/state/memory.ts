@@ -16,7 +16,7 @@ import type { PlaceUnderstanding } from '@/core/places/kinds';
 import { matchLead, type LeadMatch } from '@/core/leads';
 import { isBlank, type IntelligenceEntry } from '@/core/model';
 import { firstPurchaseLine, setupSteps, showWelcome, type SetupSteps } from '@/core/setup';
-import { DeterministicPrivacyGate, type MapDisplayDecision } from '@/core/privacy';
+import { DeterministicPrivacyGate, type MapArea, type MapDisplayDecision } from '@/core/privacy';
 import { validateMessagePurchase } from '@/core/transactions/message';
 import { describeWalletReason, validateWalletPurchase } from '@/core/transactions/wallet';
 import type { Clock } from '@/core/time';
@@ -26,6 +26,7 @@ import { LeadConsentRepository } from '@/data/leads';
 import { partnersFor } from '@/data/partners';
 import { PurchaseRecorder } from '@/data/purchases';
 import { MapDisplayCheck } from '@/data/map-display';
+import { PinSearch, type PinSearchOutcome } from '@/data/pin-search';
 import { PlaceLookupAudit, PlaceLookupRunner } from '@/data/place-lookup';
 import { KeyPlaceChat, LandmarkLookupAudit, LandmarkLookupRunner, LandmarkStore, readKeyPlaces } from '@/data/landmarks';
 import type { KeyPlaceAnswer, KeyPlacesResult, MapGap, OpenQuestion, Position, RecordingHistory } from '@/core/visits';
@@ -266,6 +267,22 @@ export function lookupPlaces(): Promise<number> {
 /** Whether the home map may show `pins` places, audited (docs/places-map-design.md, section 4). */
 export function mapDisplay(pins: number): MapDisplayDecision {
   return new MapDisplayCheck(store('personal'), systemClock, newId).decide({ personal: true, mapOn: OxPlaces.mapEnabled(), pins });
+}
+
+/**
+ * The person's own search in the Move pin picker (docs/places-map-design.md, decision G8): `typed`
+ * is what they typed and `area` what the picker's map shows. Checked and audited in personal memory
+ * (the audit never holds the words); only an ALLOW reaches Apple Maps. Nothing is kept: the answers
+ * go back to the caller. `personal` and `mapShown` are the memory on screen and its map decision.
+ */
+export function searchForPin(typed: string, area: MapArea, shown: { personal: boolean; mapShown: boolean }): Promise<PinSearchOutcome> {
+  return new PinSearch(
+    store('personal'),
+    systemClock,
+    newId,
+    () => ({ ...shown, mapOn: OxPlaces.mapEnabled() }),
+    (decision, query, latE2, lonE2, spanM) => OxPlaces.searchPlaces(decision, query, latE2, lonE2, spanM),
+  ).search(typed, area);
 }
 
 /**
