@@ -14,7 +14,8 @@ import {
 } from '@/core/agent';
 import type { PlaceUnderstanding } from '@/core/places/kinds';
 import { matchLead, type LeadMatch } from '@/core/leads';
-import type { IntelligenceEntry } from '@/core/model';
+import { isBlank, type IntelligenceEntry } from '@/core/model';
+import { firstPurchaseLine, setupSteps, showWelcome, type SetupSteps } from '@/core/setup';
 import { DeterministicPrivacyGate, type MapDisplayDecision } from '@/core/privacy';
 import { validateMessagePurchase } from '@/core/transactions/message';
 import { describeWalletReason, validateWalletPurchase } from '@/core/transactions/wallet';
@@ -27,7 +28,7 @@ import { PurchaseRecorder } from '@/data/purchases';
 import { MapDisplayCheck } from '@/data/map-display';
 import { PlaceLookupAudit, PlaceLookupRunner } from '@/data/place-lookup';
 import { KeyPlaceChat, LandmarkLookupAudit, LandmarkLookupRunner, LandmarkStore, readKeyPlaces } from '@/data/landmarks';
-import type { KeyPlaceAnswer, KeyPlacesResult, OpenQuestion } from '@/core/visits';
+import type { KeyPlaceAnswer, KeyPlacesResult, MapGap, OpenQuestion, RecordingHistory } from '@/core/visits';
 import { VisitStore } from '@/data/visits';
 import type { PlaceQuestion } from '@/core/places';
 import {
@@ -49,6 +50,8 @@ import { verifiedCatalog } from '@/platform/catalog';
 import { deviceCipher } from '@/platform/cipher';
 import { deviceModel, modelAvailability } from '@/platform/model';
 import { OxPlaces } from '@/platform/places';
+import { SHORTCUT_LINK } from '@/platform/shortcut-link';
+import { OxStorage } from '@/platform/storage';
 import { OxLocation } from '@/platform/visits';
 import { OxIntents } from '@/platform/wallet';
 
@@ -59,7 +62,15 @@ import { OxIntents } from '@/platform/wallet';
 export type { Memory };
 
 /** An Apple Pay purchase the core could not read, as the automation passed it. */
-export type UnreadPurchase = Readonly<{ id: string; merchant: string; amount: string; receivedAt: number; reason: string }>;
+export type UnreadPurchase = Readonly<{
+  id: string;
+  merchant: string;
+  amount: string;
+  receivedAt: number;
+  reason: string;
+  /** The merchant or amount arrived empty: the OX action's fields aren't set to Shortcut Input. */
+  emptyFields: boolean;
+}>;
 
 const FILES: Record<Memory, string> = { personal: 'personal-life-graph.db', sample: 'coffee-lab-sample.db' };
 
@@ -175,6 +186,7 @@ export async function dailyCheck(): Promise<void> {
   ingestWallet();
   ingestVisits();
   visits().prune();
+  visits().pruneRejected();
   await ingestMessages();
   new HabitRecomputation(store('personal'), systemClock).recomputeAll();
   visits().pruneUnmatched();
@@ -231,7 +243,84 @@ export function mapDisplay(pins: number): MapDisplayDecision {
   return new MapDisplayCheck(store('personal'), systemClock, newId).decide({ personal: true, mapOn: OxPlaces.mapEnabled(), pins });
 }
 
-/** "Delete all visits": stops recording, empties the inbox and deletes every stored visit and landmark lookup. */
+/**
+ * When visit recording was on, for the map's explained gaps (docs/welcome-setup-design.md, 6.1): the
+ * closed periods iOS-side storage kept, plus the current one while recording is on.
+ */
+export function recordingHistory(): RecordingHistory {
+  const status = OxLocation.status();
+  const { knownSince, periods } = OxLocation.recordingHistory();
+  const closed = periods.map(([from, to]) => ({ from: from < 0 ? null : from, to }));
+  return { knownSince, periods: status.enabled ? [...closed, { from: status.enabledSince, to: null }] : closed };
+}
+
+/** Why each place with Apple Pay purchases isn't on the map, by merchant ID; personal memory only. */
+export function mapGaps(): ReadonlyMap<string, MapGap> {
+  return visits().mapGaps(recordingHistory());
+}
+
+/** What guided setup reads from records now; notifications come from the provider's iOS state. */
+export type SetupRecords = Readonly<{
+  facts: ReturnType<PurchaseRecorder['setupFacts']>;
+  unread: readonly UnreadPurchase[];
+  visitStatus: ReturnType<typeof OxLocation.status>;
+  quietDismissedAt: number | null;
+}>;
+
+export function setupRecords(unread: readonly UnreadPurchase[]): SetupRecords {
+  return { facts: recorder().setupFacts(), unread, visitStatus: OxLocation.status(), quietDismissedAt: OxStorage.applePayQuietDismissedAt() };
+}
+
+/** The setup steps as of `now` (docs/welcome-setup-design.md, section 4). */
+export function setupOf(records: SetupRecords, notifications: { enabled: boolean; authorization: string | null }, now: number): SetupSteps {
+  const { facts, unread, visitStatus } = records;
+  return setupSteps({
+    now,
+    applePay: {
+      purchaseTimes: facts.applePayTimes,
+      firstPurchase: facts.firstApplePay,
+      unread: unread.map((u) => ({ receivedAt: u.receivedAt, reason: u.reason, emptyFields: u.emptyFields })),
+      quietDismissedAt: records.quietDismissedAt,
+      shortcutLink: SHORTCUT_LINK !== null,
+    },
+    visits: visitStatus,
+    notifications,
+  });
+}
+
+/** The OX card's fixed first-purchase line (W11), or null. */
+export function dayOneLine(records: SetupRecords): string | null {
+  const { facts } = records;
+  return firstPurchaseLine({
+    purchases: facts.purchases,
+    first: facts.firstPurchase,
+    confirmedPlaces: facts.confirmedPlaces,
+    routineAfter: recorder().progress().routineAfter,
+  });
+}
+
+/** Whether the welcome pages show (section 7.1): never finished or skipped, and memory empty. */
+export function welcomeDue(records: SetupRecords, storedVisits: number): boolean {
+  const history = OxLocation.recordingHistory();
+  return showWelcome({
+    doneAt: OxStorage.welcomeDoneAt(),
+    purchases: records.facts.purchases,
+    unreadPurchases: records.unread.length,
+    visitsEverOn: records.visitStatus.enabled || history.periods.length > 0 || storedVisits > 0,
+  });
+}
+
+/** Set Up OX or Skip on the welcome: it never shows again on this install. Idempotent. */
+export function finishWelcome(): void {
+  if (OxStorage.welcomeDoneAt() === null) OxStorage.setWelcomeDoneAt(systemClock.now());
+}
+
+/** "I haven't paid": hides the gone-quiet Apple Pay row until the next purchase reaches OX. */
+export function dismissApplePayQuiet(): void {
+  OxStorage.setApplePayQuietDismissedAt(systemClock.now());
+}
+
+/** "Delete all visits": stops recording, empties the inbox and deletes every stored visit, rejected stop and landmark lookup. */
 export function deleteAllVisits(): number {
   OxLocation.stop();
   const n = visits().deleteAll();
@@ -464,7 +553,14 @@ export function unreadPurchases(): UnreadPurchase[] {
     if (p.kind === 'message') continue;
     const result = validateWalletPurchase({ merchant: p.merchant, amount: p.amount, receivedAtMillis: p.receivedAt });
     if (result.kind === 'unresolved') {
-      unread.push({ id: p.id, merchant: p.merchant, amount: p.amount, receivedAt: p.receivedAt, reason: describeWalletReason(result.reason) });
+      unread.push({
+        id: p.id,
+        merchant: p.merchant,
+        amount: p.amount,
+        receivedAt: p.receivedAt,
+        reason: describeWalletReason(result.reason),
+        emptyFields: isBlank(p.merchant) || isBlank(p.amount),
+      });
     }
   }
   return unread.reverse();

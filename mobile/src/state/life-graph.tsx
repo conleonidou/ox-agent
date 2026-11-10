@@ -7,7 +7,8 @@ import type { IntelligenceEntry } from '@/core/model';
 import type { MapDisplayDecision } from '@/core/privacy';
 import type { MemoryProgress } from '@/data/purchases';
 import type { PlaceKind, PlaceUnderstanding } from '@/core/places';
-import type { KeyPlace, KeyPlaceAnswer, Landmark, PlacePin, PlaceVisits } from '@/core/visits';
+import type { SetupSteps } from '@/core/setup';
+import type { KeyPlace, KeyPlaceAnswer, Landmark, MapGap, PlacePin, PlaceVisits } from '@/core/visits';
 import type { StoredVisit } from '@/data/visits';
 import { IntelligenceRepository } from '@/data/repositories';
 import { loadCoffeeLabSample } from '@/data/sample';
@@ -25,7 +26,10 @@ import {
   answerPlaceKind,
   answerPlaceName,
   dailyCheck,
+  dayOneLine,
   deleteAllVisits,
+  dismissApplePayQuiet,
+  finishWelcome,
   deleteObservation,
   forgetKeyPlace,
   forgetPlaceDescription,
@@ -42,12 +46,17 @@ import {
   syncKeyPlaceChat,
   lookupPlaces,
   mapDisplay,
+  mapGaps,
   recorder,
+  setupOf,
+  setupRecords,
   store,
   unreadPurchases,
   useCardName,
   visits,
+  welcomeDue,
   type ChatQuestion,
+  type SetupRecords,
   type Memory,
   type UnreadPurchase,
 } from './memory';
@@ -86,12 +95,33 @@ type Snapshot = {
   openQuestions: readonly ChatQuestion[];
   /** What OX holds about each place's nature, by merchant ID (docs/place-kinds-design.md). */
   understandingOf: Readonly<Record<string, PlaceUnderstanding>>;
+  /**
+   * Why each place with Apple Pay purchases isn't on the map yet, by merchant ID: one fixed line
+   * (docs/welcome-setup-design.md, 6.1). Pinned places, and places no line fits, are absent. Personal only.
+   */
+  mapGaps: ReadonlyMap<string, MapGap>;
+  /** The OX card's fixed first-purchase line (W11), shown ahead of the introduction; null otherwise. Personal only. */
+  firstPurchaseLine: string | null;
+  /** Whether the welcome pages should show (section 7.1). Always false in the sample. */
+  welcome: boolean;
+  /** The records setup is computed from; null in the sample or when they cannot be read. */
+  setupRecords: SetupRecords | null;
   error: string | null;
 };
 
 export type NotificationState = { enabled: boolean; authorization: NotificationAuthorization | null };
 
-type LifeGraph = Snapshot & {
+type LifeGraph = Omit<Snapshot, 'setupRecords'> & {
+  /**
+   * The guided setup's steps as of this render (docs/welcome-setup-design.md, section 4): Apple Pay,
+   * visits and notifications, each Working, Not working yet or Not working with its one fix. Null in
+   * the sample or when memory cannot be read.
+   */
+  setup: SetupSteps | null;
+  /** Set Up OX or Skip on the welcome: the welcome never shows again on this install. */
+  finishWelcome(): void;
+  /** "I haven't paid": hides the gone-quiet Apple Pay row until the next purchase reaches OX. */
+  dismissApplePayQuiet(): void;
   /** The memory this screen shows: personal, or the fictional sample (see MemoryScope). */
   mode: MemoryMode;
   /** Route params that keep the next screen in this memory, e.g. `{ memory: 'sample' }`. */
@@ -161,7 +191,7 @@ const MODEL_SCREENS: readonly string[] = ['/chat', '/model-check'];
 const RECENT_VISITS = 20;
 
 const NO_MAP: MapDisplayDecision = { kind: 'DENY', reason: 'NOT_PERSONAL' };
-const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, recentVisits: [], placeVisits: new Map(), placePins: new Map(), mapDecision: NO_MAP, keyPlaces: [], landmarkOf: {}, findKeyPlaces: false, openQuestions: [], understandingOf: {}, error: null };
+const EMPTY: Snapshot = { entries: [], messages: [], progress: null, subscriptions: [], unread: [], visitCount: 0, recentVisits: [], placeVisits: new Map(), placePins: new Map(), mapDecision: NO_MAP, keyPlaces: [], landmarkOf: {}, findKeyPlaces: false, openQuestions: [], understandingOf: {}, mapGaps: new Map(), firstPurchaseLine: null, welcome: false, setupRecords: null, error: null };
 
 /** One memory as read now. Subscriptions are read apart, so one unreadable receipt cannot hide the rest. */
 function read(memory: Memory): Snapshot {
@@ -192,6 +222,20 @@ function read(memory: Memory): Snapshot {
       }
     } catch {
       // Shown as no visits; the next reload reads again.
+    }
+    let gaps: ReadonlyMap<string, MapGap> = new Map();
+    let records: SetupRecords | null = null;
+    let firstPurchaseLine: string | null = null;
+    let welcome = false;
+    try {
+      if (memory === 'personal') {
+        gaps = mapGaps();
+        records = setupRecords(unread);
+        firstPurchaseLine = dayOneLine(records);
+        welcome = welcomeDue(records, visitCount);
+      }
+    } catch {
+      // Shown as no gaps and no setup facts; the next reload reads again.
     }
     let mapDecision = NO_MAP;
     try {
@@ -231,6 +275,10 @@ function read(memory: Memory): Snapshot {
       findKeyPlaces: memory === 'personal' && OxPlaces.landmarksEnabled(),
       openQuestions,
       understandingOf,
+      mapGaps: gaps,
+      firstPurchaseLine,
+      welcome,
+      setupRecords: records,
       error: null,
     };
   } catch {
@@ -330,6 +378,24 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
   const forMemory = useCallback(
     (memory: Memory): LifeGraph => ({
       ...snapshots[memory],
+      setup: (() => {
+        const records = snapshots[memory].setupRecords;
+        return records === null ? null : setupOf(records, notifications, Date.now());
+      })(),
+      finishWelcome: () => {
+        try {
+          finishWelcome();
+        } finally {
+          reload();
+        }
+      },
+      dismissApplePayQuiet: () => {
+        try {
+          dismissApplePayQuiet();
+        } finally {
+          reload();
+        }
+      },
       error: (memory === 'sample' ? sampleError : null) ?? snapshots[memory].error,
       mode: memory,
       memoryParams: memory === 'sample' ? { memory: 'sample' } : {},

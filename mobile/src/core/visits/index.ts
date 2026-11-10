@@ -5,3 +5,5 @@ export * from './anchor';
 export * from './place';
 export * from './landmarks';
 export * from './key-place-chat';
+export * from './rejected';
+export * from './map-gap';

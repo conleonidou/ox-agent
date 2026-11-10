@@ -32,6 +32,26 @@ export type MemoryProgress = Readonly<{
   routineAfter: number;
 }>;
 
+/** A recorded purchase as setup and the day-one line show it. */
+export type RecordedPurchase = Readonly<{ merchant: string; amountMinor: number; currency: string; atMillis: number }>;
+
+/**
+ * What guided setup reads from personal memory (docs/welcome-setup-design.md, sections 4.3, 5 and
+ * 6.2), counted locally from live observations every time.
+ */
+export type SetupFacts = Readonly<{
+  /** When each live Apple Pay purchase happened, oldest first. Bank messages don't prove the automation. */
+  applePayTimes: number[];
+  /** The oldest live Apple Pay purchase. */
+  firstApplePay: RecordedPurchase | null;
+  /** Live purchases, Apple Pay and bank messages. */
+  purchases: number;
+  /** The oldest live purchase of either kind. */
+  firstPurchase: RecordedPurchase | null;
+  /** Places the person confirmed ("I shop here"). */
+  confirmedPlaces: number;
+}>;
+
 type ObservationRow = { id: string; occurredAt: string; normalizedPayloadJson: string; confidence: number; deletedAt: string | null };
 
 export class PurchaseRecorder {
@@ -92,6 +112,32 @@ export class PurchaseRecorder {
       newPlaces: this.newPlaces(),
       learning,
       routineAfter: DEFAULT_HABIT_POLICY.minimumRegularEvents,
+    };
+  }
+
+  setupFacts(): SetupFacts {
+    const rows = this.sql
+      .all<{ sourceType: string; occurredAt: string; json: string }>(
+        "SELECT sourceType, occurredAt, normalizedPayloadJson AS json FROM observations WHERE deletedAt IS NULL AND sourceType IN ('WALLET_SHORTCUT', 'BANK_MESSAGE') ORDER BY occurredAt, id",
+      )
+      .map((r) => {
+        const p = decodePayload(r.json);
+        const purchase: RecordedPurchase = {
+          merchant: p.merchant_descriptor ?? '',
+          amountMinor: Number(p.amount_minor),
+          currency: p.currency ?? '',
+          atMillis: decodeInstant(r.occurredAt),
+        };
+        return { applePay: r.sourceType === 'WALLET_SHORTCUT', purchase };
+      });
+    const applePay = rows.filter((r) => r.applePay).map((r) => r.purchase);
+    const confirmed = this.sql.get<{ n: number }>('SELECT COUNT(*) AS n FROM merchants WHERE userConfirmed = 1')!.n;
+    return {
+      applePayTimes: applePay.map((p) => p.atMillis),
+      firstApplePay: applePay[0] ?? null,
+      purchases: rows.length,
+      firstPurchase: rows[0]?.purchase ?? null,
+      confirmedPlaces: confirmed,
     };
   }
 

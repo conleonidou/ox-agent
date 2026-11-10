@@ -1,5 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -55,8 +56,10 @@ function placeLine(entry: IntelligenceEntry): string {
 function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
   const theme = useTheme();
   const router = useRouter();
-  const { subscriptions, leadMatch, memoryParams, understandingOf } = useLifeGraph();
+  const { subscriptions, leadMatch, memoryParams, understandingOf, mapGaps, mapDecision } = useLifeGraph();
   const offer = leadMatch(entry);
+  // Why it isn't on the map yet (W12), unless the person turned the map off.
+  const gap = mapDecision.reason === 'MAP_OFF' ? null : (mapGaps.get(entry.merchant.id)?.line ?? null);
   const subscribed = subscriptions.some((c) => c.merchantId === entry.merchant.id);
   const understanding = understandingOf[entry.merchant.id] ?? null;
   const title = placeTitle(understanding, entry.merchant.displayName);
@@ -66,7 +69,7 @@ function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
     <PressableScale
       style={[styles.card, { backgroundColor: theme.card }]}
       accessibilityRole="button"
-      accessibilityLabel={`${title}. ${line}`}
+      accessibilityLabel={gap === null ? `${title}. ${line}` : `${title}. ${line}. ${gap}`}
       accessibilityHint="Opens this place"
       onPress={() => router.push({ pathname: '/relationship/[merchantId]', params: { merchantId: entry.merchant.id, ...memoryParams } })}>
       <View style={styles.cardTop}>
@@ -78,6 +81,7 @@ function PlaceCard({ entry }: { entry: IntelligenceEntry }) {
           <Text variant="muted" numberOfLines={2}>
             {line}
           </Text>
+          {gap !== null ? <Text variant="footnote">{gap}</Text> : null}
         </View>
         <Chevron />
       </View>
@@ -163,15 +167,24 @@ function Header() {
   );
 }
 
-/** The ways OX learns and the example, as a grouped list of rows that each open a sheet or screen. */
+/**
+ * The ways OX learns and the example, as a grouped list of rows that each open a sheet or screen,
+ * and How OX works, which opens the welcome's first three pages again (W3; HIG Onboarding: "keep it
+ * easy to find in help, account, or settings").
+ */
 function Footer() {
   const router = useRouter();
   const { mode, entries } = useLifeGraph();
-  if (mode !== 'personal' || entries.length === 0) return null;
-  const rows = [
-    { title: 'Apple Pay recording', route: '/wallet-setup' as const },
-    { title: 'Visit recording', route: '/visit-setup' as const },
-    { title: 'Fictional example', route: '/example' as const },
+  if (mode !== 'personal') return null;
+  const rows: { title: string; open: () => void }[] = [
+    ...(entries.length > 0
+      ? [
+          { title: 'Apple Pay recording', open: () => router.push('/wallet-setup') },
+          { title: 'Visit recording', open: () => router.push('/visit-setup') },
+          { title: 'Fictional example', open: () => router.push('/example') },
+        ]
+      : []),
+    { title: 'How OX works', open: () => router.push({ pathname: '/welcome', params: { tour: '1' } }) },
   ];
   return (
     <Card style={styles.footer}>
@@ -179,7 +192,7 @@ function Footer() {
         {rows.map((row, i) => (
           <View key={row.title}>
             {i > 0 ? <Separator /> : null}
-            <LinkRow title={row.title} onPress={() => router.push(row.route)} />
+            <LinkRow title={row.title} onPress={row.open} />
           </View>
         ))}
       </CardContent>
@@ -229,7 +242,19 @@ export function Places() {
   );
 }
 
+/**
+ * Personal home. On an empty memory that never saw the welcome, the welcome covers it once per
+ * launch (docs/welcome-setup-design.md, 7.1); Set Up OX or Skip sets the flag, so it never returns.
+ */
 export default function Home() {
+  const router = useRouter();
+  const { mode, welcome } = useLifeGraph();
+  const shown = useRef(false);
+  useEffect(() => {
+    if (mode !== 'personal' || !welcome || shown.current) return;
+    shown.current = true;
+    router.push('/welcome');
+  }, [mode, welcome, router]);
   return <Places />;
 }
 

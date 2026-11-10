@@ -70,18 +70,32 @@ function seenLine(seen: number, paid: number): string {
 }
 
 /**
- * Shown while the place's map pin is approximate: placed at the one visit during which it was paid
- * for with Apple Pay (docs/places-map-design.md, decision G6). Gone once a second visit confirms it.
+ * Where OX stands on the place's position. While its map pin is approximate, placed at the one visit
+ * during which it was paid for with Apple Pay (docs/places-map-design.md, decision G6): where, and
+ * that a second visit confirms it. Without a pin, the one line saying why it isn't on the map yet
+ * (docs/welcome-setup-design.md, 6.1, W12), unless the map is turned off.
  */
-function ApproximateLocation({ merchantId }: { merchantId: string }) {
-  const { placePins } = useLifeGraph();
+function LocationCard({ merchantId }: { merchantId: string }) {
+  const { placePins, mapGaps, mapDecision } = useLifeGraph();
   const pin = placePins.get(merchantId);
-  if (pin === undefined || !pin.approximate || pin.visitArrival === null) return null;
+  if (pin !== undefined) {
+    if (!pin.approximate || pin.visitArrival === null) return null;
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Approximate location</CardTitle>
+          <CardDescription>{`Where you paid with Apple Pay on ${visitWhen(pin.visitArrival)}. A second paid visit confirms it.`}</CardDescription>
+        </CardHeader>
+      </Card>
+    );
+  }
+  const gap = mapGaps.get(merchantId);
+  if (gap === undefined || mapDecision.reason === 'MAP_OFF') return null;
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Approximate location</CardTitle>
-        <CardDescription>{`Where you paid with Apple Pay on ${visitWhen(pin.visitArrival)}. A second paid visit confirms it.`}</CardDescription>
+        <CardTitle>Not on the map yet</CardTitle>
+        <CardDescription>{gap.line}</CardDescription>
       </CardHeader>
     </Card>
   );
@@ -329,7 +343,7 @@ function Summary({ entry, sample }: { entry: IntelligenceEntry; sample: boolean 
         </CardContent>
       </Card>
 
-      <ApproximateLocation merchantId={entry.merchant.id} />
+      <LocationCard merchantId={entry.merchant.id} />
       <Visits merchantId={entry.merchant.id} />
 
       <SectionHeader title="Purchases" />
