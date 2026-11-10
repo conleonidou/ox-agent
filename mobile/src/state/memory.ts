@@ -28,7 +28,8 @@ import { PurchaseRecorder } from '@/data/purchases';
 import { MapDisplayCheck } from '@/data/map-display';
 import { PlaceLookupAudit, PlaceLookupRunner } from '@/data/place-lookup';
 import { KeyPlaceChat, LandmarkLookupAudit, LandmarkLookupRunner, LandmarkStore, readKeyPlaces } from '@/data/landmarks';
-import type { KeyPlaceAnswer, KeyPlacesResult, MapGap, OpenQuestion, RecordingHistory } from '@/core/visits';
+import type { KeyPlaceAnswer, KeyPlacesResult, MapGap, OpenQuestion, Position, RecordingHistory } from '@/core/visits';
+import { PlacePinStore } from '@/data/place-pins';
 import { VisitStore } from '@/data/visits';
 import type { PlaceQuestion } from '@/core/places';
 import {
@@ -92,6 +93,8 @@ export function deleteObservation(memory: Memory, observationId: string): void {
   const sql = store(memory);
   const clock = clockFor(memory);
   new ObservationRepository(sql, clock).delete(observationId);
+  // A place whose last purchase this was keeps no pin the person placed (decision G7).
+  new PlacePinStore(sql, clock).prune();
   new HabitRecomputation(sql, clock).recomputePending();
   reconcileLeads(memory, new IntelligenceRepository(sql).snapshot());
 }
@@ -189,6 +192,7 @@ export async function dailyCheck(): Promise<void> {
   visits().pruneRejected();
   await ingestMessages();
   new HabitRecomputation(store('personal'), systemClock).recomputeAll();
+  placePins().prune();
   visits().pruneUnmatched();
   landmarks('personal').prune(placeCells());
   placeStore('personal').prune(placesOf('personal').bases);
@@ -202,6 +206,27 @@ export const recorder = () => new PurchaseRecorder(store('personal'), systemCloc
 
 /** Visits live in personal memory only (docs/visits-design.md). */
 export const visits = () => new VisitStore(store('personal'), systemClock);
+
+/** The pins the person placed, in personal memory only (docs/places-map-design.md, decision G7). */
+export const placePins = () => new PlacePinStore(store('personal'), systemClock);
+
+/**
+ * The person put a place's pin at `position` (degrees × 10⁴): it becomes the place's anchor. True
+ * when stored; false for a point that isn't on Earth or a place without purchases. Stored on this
+ * iPhone only; nothing is sent.
+ */
+export function setPlacePin(merchantId: string, position: Position): boolean {
+  const stored = placePins().set(merchantId, position) === 'SET';
+  // Replacing a pin deletes its record; whatever cited it is recomputed, as after any deletion.
+  new HabitRecomputation(store('personal'), systemClock).recomputePending();
+  return stored;
+}
+
+/** "Use OX's pin": deletes the person's pin, so the place is where OX's paid visits put it, or nowhere. */
+export function clearPlacePin(merchantId: string): void {
+  placePins().clear(merchantId);
+  new HabitRecomputation(store('personal'), systemClock).recomputePending();
+}
 
 /**
  * Stores the completed visits iOS delivered. Stored, already stored or rejected, each then leaves the
@@ -331,8 +356,10 @@ export function deleteAllVisits(): number {
 /** Landmark lookups and key place answers in one memory (docs/key-places-design.md). */
 export const landmarks = (memory: Memory) => new LandmarkStore(store(memory), clockFor(memory));
 
-/** The anchor cells of personal memory now. */
-/** Where key places are looked up: each place's map position, exact or from its one visit. */
+/**
+ * Where key places are looked up: each place's map position, exact (the person's pin or OX's
+ * anchor) or from its one visit.
+ */
 const placeCells = () => [...visits().pins().values()].map((p) => ({ latE4: p.latE4, lonE4: p.lonE4 }));
 
 /**

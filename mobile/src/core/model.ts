@@ -99,7 +99,8 @@ export function requireConfidence(value: number): void {
  * anchor, and `KEY_PLACE_CONFIRMED`, `KEY_PLACE_DECLINED` and `KEY_PLACE_HIDDEN` the person's answers
  * about a key place (docs/key-places-design.md). `PLACE_PROPOSAL` is a checked model proposal of
  * what a place is, `PLACE_DESCRIBED` the person's answer and `PLACE_DESCRIBE_HIDDEN` a dismissal
- * (docs/place-kinds-design.md).
+ * (docs/place-kinds-design.md). `PLACE_PIN` is where the person put a place's pin
+ * (docs/places-map-design.md, decision G7).
  */
 export const SIGNAL_SOURCES = [
   'SYNTHETIC',
@@ -118,6 +119,7 @@ export const SIGNAL_SOURCES = [
   'PLACE_PROPOSAL',
   'PLACE_DESCRIBED',
   'PLACE_DESCRIBE_HIDDEN',
+  'PLACE_PIN',
 ] as const;
 export type SignalSource = (typeof SIGNAL_SOURCES)[number];
 

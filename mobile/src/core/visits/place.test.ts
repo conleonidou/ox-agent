@@ -78,8 +78,10 @@ describe('placePins', () => {
       merchantId: 'coffee',
       latE4: LAT + 1,
       lonE4: LON,
+      source: 'ox',
       approximate: false,
       visitArrival: null,
+      setAtMillis: null,
       observationIds: ['p1', 'p2', 'v1', 'v2'],
     });
   });
@@ -89,8 +91,10 @@ describe('placePins', () => {
       merchantId: 'coffee',
       latE4: LAT + 2,
       lonE4: LON,
+      source: 'ox',
       approximate: true,
       visitArrival: NOW - 10 * DAY,
+      setAtMillis: null,
       observationIds: ['p2', 'v2'],
     });
   });

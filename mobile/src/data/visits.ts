@@ -9,6 +9,7 @@ import {
   REJECTED_STOP_RETENTION_DAYS,
   DEFAULT_VISIT_POLICY,
   parseCandidates,
+  pinPickerStart,
   PURCHASE_GRACE_MS,
   placeAnchors,
   placePins,
@@ -19,6 +20,7 @@ import {
   visitObservation,
   type PlaceAnchor,
   type PlaceCandidate,
+  type PinPickerStart,
   type PlacedVisit,
   type PlacePin,
   type PlacePurchase,
@@ -28,10 +30,12 @@ import {
   type RecordingHistory,
   type RejectedReason,
   type RejectedStop,
+  type UserPins,
   type VisitInput,
   type VisitReason,
 } from '../core/visits';
 import { decodeInstant, decodePayload, encodeInstant } from './codec';
+import { PlacePinStore } from './place-pins';
 import { ObservationRepository } from './repositories';
 import type { Sql } from './sql';
 
@@ -41,6 +45,9 @@ import type { Sql } from './sql';
  * observations that name their visit. Deleting a visit deletes those with it (guardrail 8).
  * Stops OX rejects as too short or too rough are kept as VISIT_REJECTED observations, times and
  * reason only, for 30 days (docs/welcome-setup-design.md, section 6.1); Delete all visits deletes them.
+ *
+ * Anchors, pins, visit counts and the map's gap lines all take the pins the person placed
+ * (`PlacePinStore`; docs/places-map-design.md, G7): such a pin is the place's anchor.
  */
 
 export type VisitOutcome = 'STORED' | 'ALREADY_STORED' | 'DELETED' | VisitReason;
@@ -115,7 +122,7 @@ export class VisitStore {
    * places and places no line fits are absent (docs/welcome-setup-design.md, section 6.1).
    */
   mapGaps(recording: RecordingHistory): ReadonlyMap<string, MapGap> {
-    return mapGaps(this.placedVisits(), this.placePurchases(), this.rejectedStops(), recording);
+    return mapGaps(this.placedVisits(), this.placePurchases(), this.rejectedStops(), recording, DEFAULT_VISIT_POLICY, new Set(this.userPins().keys()));
   }
 
   /** The daily rule for rejected stops: those that arrived more than 30 days ago are deleted. */
@@ -268,9 +275,14 @@ export class VisitStore {
       .map((r) => ({ id: r.id, merchantId: r.merchantId, occurredAtMillis: decodeInstant(r.occurredAt) }));
   }
 
+  /** The pins the person placed that are in force, by merchant ID. */
+  private userPins(): UserPins {
+    return new PlacePinStore(this.sql, this.clock).inForce();
+  }
+
   /** The visits at each place that has an anchor, by merchant ID, as of now. */
   atPlaces(): ReadonlyMap<string, PlaceVisits> {
-    return visitsByPlace(this.placedVisits(), this.placePurchases(), this.clock.now());
+    return visitsByPlace(this.placedVisits(), this.placePurchases(), this.clock.now(), DEFAULT_VISIT_POLICY, this.userPins());
   }
 
   /**
@@ -303,12 +315,17 @@ export class VisitStore {
 
   /** Every place's anchor or why it has none, as of now (docs/visits-design.md, section 7.3). */
   anchors(): PlaceAnchor[] {
-    return placeAnchors(this.placedVisits(), this.placePurchases());
+    return placeAnchors(this.placedVisits(), this.placePurchases(), DEFAULT_VISIT_POLICY, this.userPins());
   }
 
   /** Where the home map pins each place, by merchant ID (docs/places-map-design.md, section 3). */
   pins(): ReadonlyMap<string, PlacePin> {
-    return placePins(this.placedVisits(), this.placePurchases());
+    return placePins(this.placedVisits(), this.placePurchases(), DEFAULT_VISIT_POLICY, this.userPins());
+  }
+
+  /** Where the pin picker opens for a place, or null while no place is pinned (decision G7). */
+  pickerStart(merchantId: string): PinPickerStart | null {
+    return pinPickerStart(merchantId, this.pins());
   }
 
   /**
@@ -320,7 +337,7 @@ export class VisitStore {
     const times = this.sql
       .all<{ occurredAt: string }>("SELECT occurredAt FROM observations WHERE deletedAt IS NULL AND sourceType IN ('WALLET_SHORTCUT', 'BANK_MESSAGE')")
       .map((r) => decodeInstant(r.occurredAt));
-    const ids = unmatchedVisits(visits, placeAnchors(visits, this.placePurchases()), times, this.clock.now());
+    const ids = unmatchedVisits(visits, placeAnchors(visits, this.placePurchases(), DEFAULT_VISIT_POLICY, this.userPins()), times, this.clock.now());
     return ids.reduce((n, id) => n + (this.delete(id) ? 1 : 0), 0);
   }
 

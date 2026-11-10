@@ -19,6 +19,7 @@ When asked, the owner chose an Apple street map over a map drawn without the net
 ## 3. The map
 
 - **Position of a place** (`placePins` in `mobile/src/core/visits/place.ts`), in the stored E4 integers (about 10 m):
+  - **The person's (G7):** a place whose pin the person moved is pinned there, exactly, over everything below (section 9).
   - **Exact:** a place with an anchor (`docs/visits-design.md`, section 7.3: two Apple Pay purchases during visits close together) is pinned at the anchor.
   - **Approximate (G6):** a place with exactly one visit during its Apple Pay purchases (several purchases in one visit count once) is pinned at that visit. The pin is grey instead of ink, VoiceOver reads "Approximate location", and the place page shows a **Location · Approximate** card naming the visit's day and time and saying a second visit confirms it.
   - **None:** no paid visit, or paid visits that disagree (scattered or ambiguous, section 7.3). Conflicting evidence is never turned into a pin (guardrail 7).
@@ -80,5 +81,19 @@ A deterministic check sits beside the RFC Privacy Gate, as the place lookup's do
 | G4 | No points of interest, search, user location or geocoding on the map | Yes; only tiles are fetched |
 | G5 | Record G1–G4 in AGENTS.md guardrails 1 and 5 as an owner decision, and mark P5 replaced in `docs/place-lookup-design.md` | Yes |
 | G6 | Pin a place approximately after one Apple Pay purchase during a visit, shown grey and marked approximate on its page; replaces G2's two-visit rule for the map only | Yes, so the map isn't empty for weeks; scattered evidence still gets no pin |
+| G7 | The person may move a place's pin themselves; that pin is the place's anchor (section 9). Merged places share one location | Owner's own decision, 10 November 2026 |
 
 **Owner decision, 6 November 2026:** G1 to G5 approved as recommended. G6 approved later the same day, after the first install showed no place had two paid visits yet.
+
+## 9. A pin the person places (G7)
+
+**Owner decision, 10 November 2026:** the person may move a place's pin themselves when it is wrong, and merged places must share one location.
+
+- **Stored:** one `PLACE_PIN` observation per place, on the iPhone only: the place, the latitude and longitude rounded to 4 decimals before storage (the E4 integers visits use, about 10 m) and when it was set. Sensitivity `SENSITIVE`. A new `sourceType` value, so no schema change (`mobile/src/core/visits/user-pin.ts`, `mobile/src/data/place-pins.ts`). Moving the pin again replaces the record.
+- **It is the anchor:** `placePins` shows it as an exact pin with `source: 'person'` (OX's own are `'ox'`) and `setAtMillis`. Visits within 100 m of it count as visits there (`docs/visits-design.md`, section 7.4), a visit near it is kept past 30 days, and the "Not on the map yet" line doesn't apply.
+- **It overrides** OX's anchor and OX's approximate pin for that place, and pins a place OX could not (no paid visit, scattered visits, bank messages only). **Use OX's pin** deletes it; the place returns to OX's pin, or to none.
+- **Unchanged:** routines, missed purchases and merchant resolution never read it (`docs/visits-design.md`, D-decisions).
+- **Deletion (guardrail 8):** the pin holds only while its place has a live purchase. When the last one goes (**Not mine**, or forgetting a place), the pin stops applying at once and its record is deleted. **Same place as…**: the kept place's own pin wins; otherwise the merged place's pin moves to it. **Delete all visits** leaves it: it is the person's statement about a place, not a recorded visit.
+- **Merged places:** anchors and pins are computed from live purchases on every read, so after **Same place as…** the kept place's position comes from the paid visits of both: an anchor when they agree, no pin and the "too far apart" line when they don't. Nothing else about a place's position is stored under a place.
+- **Lookups:** no new request type. The only existing lookup that uses a place's position is the landmark lookup (`LANDMARK_LOOKUP`, `docs/key-places-design.md`, section 4), which sends one rounded position per place: that may now be the person's pin, behind the same check, audit, limits and **Find key places** switch. The shop lookup (`PLACE_LOOKUP`) sends visit positions only and never a pin.
+- **Picker:** `OxPlacesPinPickerView` in `mobile/modules/ox-places/ios/OxPlacesMapView.swift`. The person moves the map under a marker fixed at its centre; when the map comes to rest the view reports the point under the marker, already rounded to E4. The marker lifts 10 pt while the map moves and settles when it rests (not with Reduce Motion), from the map's own two events. It is made by the same code as the home map (tiles only: no points of interest, search, user location or geocoding, G4), behind the same `MAP_DISPLAY` decision and **Show the map** switch, and sends the chosen point nowhere. It opens on the place's pin (the person's, OX's, or its one paid visit), else on the middle of the other places' pins (`pinPickerStart`). With no pinned place at all the check denies (`NO_PINS`) and the picker can't open: OX never uses the iPhone's own position to open a map.

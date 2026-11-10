@@ -44,6 +44,8 @@ Every step is deterministic. The model only words what the rules decided (sectio
 | How often | At most 10 a day, at least 10 seconds apart, one at a time. A cell already looked up in the last 90 days reuses that answer. |
 | On failure | The lookup is retried on the next daily check, at most 3 times. After that the anchor stays without landmarks. |
 
+Since 10 November 2026 a place's anchor may be a pin the person placed themselves (`docs/places-map-design.md`, decision G7); it is looked up exactly as any anchor, with nothing added to the request.
+
 This sends less than the shop lookup does today: one rounded position per place, once, instead of one exact position per visit. Apple learns that a device asked about a point. Because OX already sends the visit positions near that point, Apple learns nothing it couldn't already see.
 
 ### 4.2 Categories

@@ -3,8 +3,8 @@ import ExpoModulesCore
 import MapKit
 
 /**
- Shops near a visit (docs/place-lookup-design.md, sections 4.1–4.6), and the home map
- (OxPlacesMapView, docs/places-map-design.md). The only OX code allowed to use MapKit. It sends Apple Maps one position and a radius, nothing else, and only with an ALLOW decision
+ Shops near a visit (docs/place-lookup-design.md, sections 4.1–4.6), the home map
+ (OxPlacesMapView, docs/places-map-design.md) and its pin picker (OxPlacesPinPickerView, decision G7). The only OX code allowed to use MapKit. It sends Apple Maps one position and a radius, nothing else, and only with an ALLOW decision
  from the deterministic place-lookup check in JavaScript; it checks that decision and the request's
  bounds again here. Results are reduced to name, category and distance.
  */
@@ -88,6 +88,23 @@ public class OxPlacesModule: Module {
       }
       Prop("rings") { (view: OxPlacesMapView, rings: [MapRing]) in
         view.setRings(rings)
+      }
+    }
+
+    /**
+     The pin picker (docs/places-map-design.md, decision G7): behind the same ALLOW decision and
+     "Show the map" switch as the home map, and it fetches map tiles only.
+     */
+    View(OxPlacesPinPickerView.self) {
+      Events("onCentreChange")
+      Prop("decision") { (view: OxPlacesPinPickerView, decision: [String: String]) in
+        view.setDecision(decision)
+      }
+      Prop("start") { (view: OxPlacesPinPickerView, start: PickerStart) in
+        view.setStart(start)
+      }
+      Prop("cornerRadius") { (view: OxPlacesPinPickerView, radius: Double) in
+        view.setCornerRadius(radius)
       }
     }
 
