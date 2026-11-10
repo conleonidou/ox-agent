@@ -113,6 +113,11 @@ export default function RootLayout() {
             <Stack.Screen name="visit-setup" options={{ ...sheet, title: 'Visit recording', sheetAllowedDetents: [0.6, 1] }} />
             <Stack.Screen name="lead/[merchantId]" options={{ ...sheet, title: 'Subscribe', sheetAllowedDetents: [1] }} />
             <Stack.Screen name="same-place/[merchantId]" options={{ ...sheet, title: 'Same place as…', sheetAllowedDetents: [1] }} />
+            {/* One height, so no grabber; the screen sets its own title, Cancel and Done. An opaque bar keeps the map below the title. */}
+            <Stack.Screen
+              name="move-pin/[merchantId]"
+              options={{ ...sheet, title: 'Move pin', sheetAllowedDetents: [1], sheetGrabberVisible: false, headerTransparent: false, headerStyle: { backgroundColor: themeFor(scheme, true).background } }}
+            />
             {/* The welcome and the guided setup cover home, which is already loaded behind them (docs/welcome-setup-design.md, 3.2). */}
             <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal', headerShown: false }} />
             <Stack.Screen name="setup" options={{ presentation: 'fullScreenModal', headerShown: false }} />

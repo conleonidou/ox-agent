@@ -277,6 +277,8 @@ final class OxPlacesPinPickerView: ExpoView, MKMapViewDelegate {
   private var applied: PickerStart?
   private var allowed = false
   private var cornerRadius: CGFloat = 0
+  /** Whether the map has come to rest once; the marker doesn't lift while the map first opens. */
+  private var rested = false
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
@@ -315,7 +317,9 @@ final class OxPlacesPinPickerView: ExpoView, MKMapViewDelegate {
     map?.frame = bounds
     // The marker's tip, the bottom of the glyph, sits on the centre; the dot marks that exact point.
     let size = marker.intrinsicContentSize
-    marker.frame = CGRect(x: bounds.midX - size.width / 2, y: bounds.midY - size.height, width: size.width, height: size.height)
+    // Placed by bounds and centre, never by frame: the marker may be lifted (a transform) meanwhile.
+    marker.bounds = CGRect(origin: .zero, size: size)
+    marker.center = CGPoint(x: bounds.midX, y: bounds.midY - size.height / 2)
     point.frame = CGRect(x: bounds.midX - 3, y: bounds.midY - 3, width: 6, height: 6)
     centreOnStart()
   }
@@ -326,6 +330,8 @@ final class OxPlacesPinPickerView: ExpoView, MKMapViewDelegate {
       map?.removeFromSuperview()
       map = nil
       applied = nil
+      rested = false
+      marker.transform = .identity
       marker.isHidden = true
       point.isHidden = true
       return
@@ -352,8 +358,42 @@ final class OxPlacesPinPickerView: ExpoView, MKMapViewDelegate {
     map.setRegion(MKCoordinateRegion(center: centre, latitudinalMeters: span, longitudinalMeters: span), animated: false)
   }
 
+  /** The map began to move: the marker lifts off it, as a pin picked up, until the map rests. */
+  func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) {
+    if rested { lift(true) }
+  }
+
+  /**
+   Lifts the marker 10 pt while the map moves and settles it on the dot when the map rests. Driven
+   by the map's own two events (began to move, came to rest), not by tracking the finger. Up is a
+   short ease-out; down is a spring with a little bounce, so the pin reads as put down. With Reduce
+   Motion on, the marker stays where it is.
+   */
+  private func lift(_ up: Bool) {
+    let target = up ? CGAffineTransform(translationX: 0, y: -10) : .identity
+    guard marker.transform != target else { return }
+    if UIAccessibility.isReduceMotionEnabled {
+      marker.transform = .identity
+      return
+    }
+    if up {
+      UIView.animate(withDuration: 0.16, delay: 0, options: [.curveEaseOut, .beginFromCurrentState, .allowUserInteraction]) {
+        self.marker.transform = target
+      }
+    } else {
+      UIView.animate(
+        withDuration: 0.3, delay: 0, usingSpringWithDamping: 0.6, initialSpringVelocity: 0,
+        options: [.beginFromCurrentState, .allowUserInteraction]
+      ) {
+        self.marker.transform = .identity
+      }
+    }
+  }
+
   /** The map came to rest: reports the point under the marker, rounded to 4 decimals (about 10 m). */
   func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+    rested = true
+    lift(false)
     guard applied != nil, !bounds.isEmpty else { return }
     let centre = mapView.convert(CGPoint(x: bounds.midX, y: bounds.midY), toCoordinateFrom: self)
     guard CLLocationCoordinate2DIsValid(centre) else { return }

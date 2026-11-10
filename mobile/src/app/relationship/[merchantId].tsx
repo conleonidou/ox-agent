@@ -70,33 +70,60 @@ function seenLine(seen: number, paid: number): string {
 }
 
 /**
- * Where OX stands on the place's position. While its map pin is approximate, placed at the one visit
- * during which it was paid for with Apple Pay (docs/places-map-design.md, decision G6): where, and
- * that a second visit confirms it. Without a pin, the one line saying why it isn't on the map yet
- * (docs/welcome-setup-design.md, 6.1, W12), unless the map is turned off.
+ * Where the place is on the map, in a title and one short line, for every state: the person's own
+ * pin, OX's pin (approximate while it rests on one paid visit; docs/places-map-design.md, G6) or none,
+ * with the one line saying why (docs/welcome-setup-design.md, 6.1, W12). **Move pin** opens the pin
+ * picker (decision G7) while the map may show and there is a position to open it on. **Use OX's
+ * pin** drops the person's pin at once: it is undone by moving the pin again (HIG Alerts: avoid
+ * alerts for common, undoable actions). It asks first only when this is the last pin on the map,
+ * since without any pin the picker can't open again.
  */
 function LocationCard({ merchantId }: { merchantId: string }) {
-  const { placePins, mapGaps, mapDecision } = useLifeGraph();
+  const router = useRouter();
+  const { placePins, mapGaps, mapDecision, pinPickerStart, clearPlacePin, memoryParams } = useLifeGraph();
   const pin = placePins.get(merchantId);
-  if (pin !== undefined) {
-    if (!pin.approximate || pin.visitArrival === null) return null;
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Approximate location</CardTitle>
-          <CardDescription>{`Where you paid with Apple Pay on ${visitWhen(pin.visitArrival)}. A second paid visit confirms it.`}</CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
   const gap = mapGaps.get(merchantId);
-  if (gap === undefined || mapDecision.reason === 'MAP_OFF') return null;
+  const mapOff = mapDecision.reason === 'MAP_OFF';
+  const canMove = mapDecision.kind === 'ALLOW' && pinPickerStart(merchantId) !== null;
+  if (pin === undefined && (mapOff || (gap === undefined && !canMove))) return null;
+  const mine = pin?.source === 'person';
+  const title = pin === undefined ? 'Not on the map yet' : mapOff ? 'Location' : 'On the map';
+  const line = pin === undefined ? (gap?.line ?? null) : mine ? 'Set by you' : pin.approximate ? 'Approximate · One paid visit' : 'Placed by OX';
+  const useOxPin = () => {
+    haptic.remove();
+    clearPlacePin(merchantId);
+  };
+  const confirmLastPin = () =>
+    NativeAlert.alert('Use OX’s pin?', 'If OX has none, the map will be empty.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Use OX’s Pin', onPress: useOxPin },
+    ]);
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Not on the map yet</CardTitle>
-        <CardDescription>{gap.line}</CardDescription>
+        <CardTitle>{title}</CardTitle>
+        {line !== null ? <CardDescription>{line}</CardDescription> : null}
       </CardHeader>
+      {canMove || mine ? (
+        <CardFooter>
+          {canMove ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              onPress={() => router.push({ pathname: '/move-pin/[merchantId]', params: { merchantId, ...memoryParams } })}
+              accessibilityHint="Opens a map to place the pin">
+              {pin === undefined ? 'Add pin' : 'Move pin'}
+            </Button>
+          ) : null}
+          {mine ? (
+            <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(150)}>
+              <Button size="sm" variant="secondary" onPress={placePins.size === 1 ? confirmLastPin : useOxPin} accessibilityHint="Removes the pin you set">
+                Use OX’s pin
+              </Button>
+            </Animated.View>
+          ) : null}
+        </CardFooter>
+      ) : null}
     </Card>
   );
 }
