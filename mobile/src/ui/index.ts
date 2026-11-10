@@ -14,6 +14,7 @@ export { Item, ItemActions, ItemContent, ItemDescription, ItemTitle, LinkRow } f
 export { EASE_OUT, EASE_OUT_CSS, haptic, PressableScale } from './motion';
 export { initial, Monogram } from './monogram';
 export { Progress } from './progress';
+export { ProgressRing } from './progress-ring';
 export { SectionHeader } from './section';
 export { Separator } from './separator';
 export { SwipeAction } from './swipe';
