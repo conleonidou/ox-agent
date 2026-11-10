@@ -7,6 +7,7 @@ import {
   BRIEFING_INSTRUCTIONS,
   BRIEFING_REQUEST,
   claimsUnlearnedRoutine,
+  claimsUnstoredKind,
   composeBriefing,
   fitsHomeCard,
   factsFor,
@@ -427,5 +428,71 @@ describe('key places in the facts', () => {
     const student = model('You are a student at University of Cyprus.');
     expect(await composeBriefing(student.m, [zorbas, lab], NOW, false, keyPlaces('YES'))).toBeNull();
     expect(student.calls[0]!.instructions).toContain('University of Cyprus: a place you said you spend time. Nearby: Zorbas Hod 1, Coffee Lab.');
+  });
+});
+
+describe('a kind OX did not store (docs/place-kinds-design.md, section 5)', () => {
+  const kids = entry('m-kids', 'Private Kindergarten Kids');
+  const lab = entry('m-lab', 'Coffee Lab');
+  const known = [kids, lab];
+  const understood = (kind: 'education' | 'other' | 'cafe', probably = false) => [{ merchantId: 'm-kids', kind, probably, knownAs: null, proposal: null, observationIds: [] }];
+  const plain = factsFor(known, NOW, false);
+  const asOther = factsFor(known, NOW, false, undefined, undefined, understood('other'));
+  const asEducation = factsFor(known, NOW, false, undefined, undefined, understood('education'));
+  const OWNER_QUESTION = 'Private Kindergarten Kids is a Kids School';
+  const MODEL_REPLY = 'I see that Private Kindergarten Kids is a kids school. I haven’t learned how you use it yet.';
+
+  it("refuses the reply the owner got: the kind was never stored, 'something else' was", () => {
+    expect(asOther).not.toContain('you said');
+    expect(claimsUnstoredKind(MODEL_REPLY, asOther, known)).toBe(true);
+    expect(validateAnswer(MODEL_REPLY, OWNER_QUESTION, asOther, [kids], known, false)).toBeNull();
+    expect(validateAnswer(MODEL_REPLY, OWNER_QUESTION, plain, [kids], known, false)).toBeNull();
+  });
+
+  it('falls back to OX’s own line, so the chat never confirms it', async () => {
+    const store = new Store();
+    const model: OxModel = { respond: async () => MODEL_REPLY, proposePurchase: async () => null };
+    const source = { snapshot: () => known, placeUnderstanding: () => understood('other') };
+    await new AgentConversation(store, source, fixedClock(NOW), false, model).askOx(OWNER_QUESTION);
+    const answer = store.all.at(-1)!;
+    expect(answer.modelPhrased).toBe(false);
+    expect(answer.text).not.toMatch(/school/i);
+  });
+
+  it('lets the same sentence through once the person recorded that kind', () => {
+    expect(asEducation).toContain('- Private Kindergarten Kids: a place of education (you said).');
+    expect(claimsUnstoredKind(MODEL_REPLY, asEducation, known)).toBe(false);
+    expect(validateAnswer(MODEL_REPLY, OWNER_QUESTION, asEducation, [kids], known, false)).not.toBeNull();
+    const probably = factsFor(known, NOW, false, undefined, undefined, understood('cafe', true));
+    expect(claimsUnstoredKind('Private Kindergarten Kids is probably a coffee shop.', probably, known)).toBe(false);
+  });
+
+  it('catches the other ways of saying it, and a different kind from the stored one', () => {
+    for (const text of [
+      'Private Kindergarten Kids is a nursery.',
+      'Got it. I’ll remember Private Kindergarten Kids as a kindergarten.',
+      'Private Kindergarten Kids, a school, is still being learned.',
+      'Thanks! Private Kindergarten Kids is indeed a private school.',
+      'Coffee Lab is a café.',
+    ]) {
+      expect([text, claimsUnstoredKind(text, asOther, known)]).toEqual([text, true]);
+    }
+    expect(claimsUnstoredKind('Private Kindergarten Kids is a café.', asEducation, known)).toBe(true);
+  });
+
+  it('leaves ordinary answers alone', () => {
+    for (const text of [
+      // The name holds a kind word; a name is never read as words.
+      'Private Kindergarten Kids is still being learned, with 3 purchases so far.',
+      'You last bought from Private Kindergarten Kids 35 days ago.',
+      'I don’t know yet whether Private Kindergarten Kids is a school.',
+      'I can’t say if Private Kindergarten Kids is a kindergarten.',
+      'Private Kindergarten Kids is not a café as far as I know.',
+      'Coffee Lab is a place you have bought from 8 times.',
+      'Coffee Lab is a regular stop for you.',
+      'Your routine at Coffee Lab is quiet.',
+    ]) {
+      expect([text, claimsUnstoredKind(text, asOther, known)]).toEqual([text, false]);
+    }
   });
 });

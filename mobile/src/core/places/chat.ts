@@ -1,6 +1,6 @@
 import type { AgentMessage, AgentMessageDraft } from '../agent/message';
 import { kindPhrase, type PlaceKind } from './kinds';
-import { kindChoices, type DescribeStep, type DueQuestion, type PlaceRecords } from './understanding';
+import { kindChoices, type DescribeStep, type DueQuestion, type PlaceBasis, type PlaceRecords, type StoredDescription } from './understanding';
 
 /**
  * The place questions in the chat (docs/place-kinds-design.md, section 4), like the key place
@@ -82,10 +82,13 @@ export function placeAckText(reply: PlaceReply, cardName: string): string {
   }
 }
 
-/** The reply and the acknowledgement, tied to the answer's observation. */
-export function placeAnswerMessages(merchantId: string, cardName: string, reply: PlaceReply, answerObservationId: string): AgentMessageDraft[] {
+/**
+ * The reply and the acknowledgement, tied to the answer's observation. `said` is the person's own
+ * typed sentence, shown as their bubble in place of the chip's words.
+ */
+export function placeAnswerMessages(merchantId: string, cardName: string, reply: PlaceReply, answerObservationId: string, said: string | null = null): AgentMessageDraft[] {
   return [
-    { role: 'USER', kind: 'ANSWER', text: replyText(reply, cardName), topic: `${PLACE_REPLY_TOPIC}${answerObservationId}` },
+    { role: 'USER', kind: 'ANSWER', text: said ?? replyText(reply, cardName), topic: `${PLACE_REPLY_TOPIC}${answerObservationId}` },
     {
       role: 'AGENT',
       kind: 'ANSWER',
@@ -133,6 +136,30 @@ export function planPlaceChat(due: readonly DueQuestion[], keyPlaceOpen: boolean
       ? []
       : [{ role: 'AGENT', kind: 'QUESTION', text: placeQuestionText(ask), merchantId: ask.merchantId, evidence: ask.evidence, topic: placeQuestionTopic(ask.step, ask.round) }];
   return { append, remove, open: already };
+}
+
+// What the person types about a place (section 4.1), read by readPlaceStatement.
+
+/** OX's fixed line when the person says a place is a kind OX has no word for. */
+export const unlistedKindText = (cardName: string) => `I can only remember a place as one of the kinds on my list. Which one is ${cardName}?`;
+/** Not sure, to the list OX offered after such a sentence: nothing changes. */
+export const LEFT_AS_IS = 'All right. I’ll leave it as it is.';
+
+/**
+ * The list OX offers under `unlistedKindText`, as the replies need it: a kind question without a
+ * guess, on the message that offered it. It is not stored and asks nothing of the model.
+ */
+export function offeredKinds(basis: Pick<PlaceBasis, 'merchantId' | 'cardName'>, messageId: string, descriptions: readonly StoredDescription[]): PlaceQuestion {
+  return { about: 'place', merchantId: basis.merchantId, messageId, step: 'kind', cardName: basis.cardName, asked: null, kinds: kindChoices(null, descriptions), knownAs: '' };
+}
+
+/**
+ * The place "it's a …" is about when no question is open: the one OX's last line acknowledged an
+ * answer about, and only while that line is still the last thing said. Otherwise none.
+ */
+export function lastAnsweredPlace(messages: readonly AgentMessage[]): string | null {
+  const last = messages.at(-1);
+  return last !== undefined && last.role === 'AGENT' && last.topic?.startsWith(PLACE_ACK_TOPIC) === true ? last.merchantId : null;
 }
 
 /** The open place question, as the replies need it; null when none is in the chat. */

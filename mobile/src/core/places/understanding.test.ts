@@ -4,6 +4,7 @@ import {
   dueQuestions,
   hiddenObservation,
   kindChoices,
+  moreKindChoices,
   needsProposal,
   NO_RECORDS,
   parseDescription,
@@ -117,6 +118,18 @@ describe('dueQuestions', () => {
     expect(dueQuestions([basis], records)).toEqual([]);
     expect(needsProposal(basis, records)).toBe(false);
     expect(needsProposal({ ...basis, evidence: [...basis.evidence, 'o-2'] }, records)).toBe(true);
+  });
+});
+
+describe('moreKindChoices', () => {
+  it('opens every kind left after the three offered, so each can be chosen, and never "other" or the asked one', () => {
+    const offered = kindChoices('cafe', []);
+    const more = moreKindChoices('cafe', offered);
+    expect(offered).toEqual(['fuel', 'supermarket', 'pharmacy']);
+    expect(more).toEqual(['bakery', 'restaurant', 'bar', 'clothing', 'electronics', 'home', 'health', 'beauty', 'sport', 'transport', 'parking', 'entertainment', 'education', 'services']);
+    expect([...offered, ...more, 'cafe', 'other'].sort()).toEqual([...PLACE_KINDS].sort());
+    // Without a guess, the asked kind is none: every kind but "other" is on offer.
+    expect([...kindChoices(null, []), ...moreKindChoices(null, kindChoices(null, []))]).toEqual(PLACE_KINDS.filter((k) => k !== 'other'));
   });
 });
 

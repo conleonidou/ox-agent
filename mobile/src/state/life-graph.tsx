@@ -44,6 +44,7 @@ import {
   proposePlacesSoon,
   setChatOpen,
   syncKeyPlaceChat,
+  tellPlace,
   lookupPlaces,
   mapDisplay,
   mapGaps,
@@ -414,6 +415,17 @@ export function LifeGraphProvider({ children }: { children: ReactNode }) {
       },
       thinking,
       ask: async (question) => {
+        // "X is a school" is the person's own answer about a place: fixed rules read and record it,
+        // and OX's fixed line replies, before any model (docs/place-kinds-design.md, section 4.1).
+        try {
+          if (tellPlace(memory, question)) {
+            reload();
+            return true;
+          }
+        } catch {
+          reload();
+          return false;
+        }
         setThinking(true);
         try {
           // The question is stored before OX starts answering, so it shows at once.

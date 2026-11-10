@@ -364,7 +364,37 @@ export function syncKeyPlaceChat(memory: Memory, result: KeyPlacesResult = keyPl
   chat.sync(result, placeChat.open(places) === null);
   const keyPlaceQuestions = chat.open(result);
   const placeQuestion = placeChat.sync(places, keyPlaceQuestions.length > 0);
-  return placeQuestion === null ? keyPlaceQuestions : [...keyPlaceQuestions, placeQuestion];
+  const questions: ChatQuestion[] = placeQuestion === null ? keyPlaceQuestions : [...keyPlaceQuestions, placeQuestion];
+  // The list OX offered after a typed sentence goes last, so its chips are the ones showing.
+  const offer = kindOffers.get(memory);
+  if (offer === undefined) return questions;
+  const offered = placeQuestion?.merchantId === offer.merchantId ? null : placeChat.offered(places, offer.merchantId, offer.messageId);
+  if (offered === null) {
+    kindOffers.delete(memory);
+    return questions;
+  }
+  return [...questions, offered];
+}
+
+/**
+ * The list of kinds OX is offering after "X is a …" with a kind it has no word for
+ * (docs/place-kinds-design.md, section 4.1): the place and OX's line. Kept only while the app runs;
+ * it ends with an answer, with the person's next message, or when its line or place is gone.
+ */
+const kindOffers = new Map<Memory, { merchantId: string; messageId: string }>();
+
+/**
+ * Reads a typed message by fixed rules before OX is asked (section 4.1). True when it said what
+ * kind a place is, or named a kind OX has no word for: the exchange is then in the chat, recorded
+ * or not, and the model is not asked. False for anything else, with nothing written.
+ */
+export function tellPlace(memory: Memory, text: string): boolean {
+  const offer = kindOffers.get(memory);
+  kindOffers.delete(memory);
+  const told = placeChatOf(memory).tell(placesOf(memory), text, offer?.merchantId ?? null);
+  if (told === null) return false;
+  if (told.offer !== null) kindOffers.set(memory, { merchantId: told.merchantId, messageId: told.offer });
+  return true;
 }
 
 /** A question in the chat waiting for an answer: about a key place, or about what a place is. */
@@ -397,7 +427,16 @@ export function placesOf(memory: Memory, entries = new IntelligenceRepository(st
 
 /** Yes, Not sure or a chosen kind for a place; with its question open, the exchange goes in the chat. */
 export function answerPlaceKind(memory: Memory, merchantId: string, answer: KindAnswer): void {
-  placeChatOf(memory).answerKind(placesOf(memory), merchantId, answer);
+  const chat = placeChatOf(memory);
+  const places = placesOf(memory);
+  // A chip of the list OX offered after a typed sentence: the same record, with the exchange in the chat.
+  if (kindOffers.get(memory)?.merchantId === merchantId) {
+    kindOffers.delete(memory);
+    if (answer === 'NOT_SURE') chat.leaveAsIs(places, merchantId);
+    else chat.answerKind(places, merchantId, answer, '');
+    return;
+  }
+  chat.answerKind(places, merchantId, answer);
 }
 
 /** The name on the sign; null is Skip, the card name keeps the card name, an invalid name is ignored. */

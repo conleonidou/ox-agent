@@ -81,9 +81,11 @@ function lastAsked(messages: readonly AgentMessage[], open: readonly { messageId
   const waiting: AgentMessage[][] = ASKS.map(() => []);
   const out: AgentMessage[] = [];
   for (const m of messages) {
+    // Also the line OX offers its list of kinds under, which is no question of either kind.
+    if (openIds.has(m.id)) continue;
     const ask = askOf(m);
     if (ask !== -1) {
-      if (!openIds.has(m.id)) waiting[ask].push(m);
+      waiting[ask].push(m);
       continue;
     }
     const reply = replyOf(m);

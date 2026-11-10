@@ -1,12 +1,19 @@
-import type { AgentMessage } from '../core/agent/message';
-import type { IntelligenceEntry, ObservationCandidate } from '../core/model';
+import { MAX_QUESTION } from '../core/agent/composer';
+import type { AgentMessage, AgentMessageDraft } from '../core/agent/message';
+import { trimKotlin, type IntelligenceEntry, type ObservationCandidate } from '../core/model';
 import {
   describedObservation,
   dueQuestions,
   evidenceIds,
   hiddenObservation,
+  lastAnsweredPlace,
+  LEFT_AS_IS,
   needsProposal,
+  offeredKinds,
   openPlaceQuestion,
+  readPlaceStatement,
+  replyText,
+  unlistedKindText,
   parseDescription,
   parseHidden,
   parseProposal,
@@ -249,6 +256,12 @@ export function readPlaces(store: PlaceUnderstandingStore, inputs: PlaceInputs, 
   };
 }
 
+/**
+ * What a typed message turned out to say about a place (`PlaceChat.tell`): its kind, now recorded,
+ * or a kind OX has no word for, with the message to offer OX's list under (`offer`), if any.
+ */
+export type ToldPlace = Readonly<{ type: 'kind' | 'unlisted'; merchantId: string; offer: string | null }>;
+
 /** The person's kind answer: Yes to the guess, a chosen kind, or Not sure. */
 export type KindAnswer = 'YES' | 'NOT_SURE' | PlaceKind;
 
@@ -279,11 +292,25 @@ export class PlaceChat {
    * The person's kind answer. With the kind question open it answers that question and adds the
    * exchange to the chat; a chosen kind without a question (the place page) is stored alone.
    * Anything else is ignored.
+   *
+   * `told` is for a kind the person gave in the chat outside a tapped reply to the question: their
+   * typed sentence, or '' for a chip of the list OX offered after one (section 4.1). The exchange
+   * then goes in the chat with or without an open question, their sentence as their bubble. Without
+   * one it answers again the question their earlier answer was to, so that question stays as history
+   * while the earlier answer, its reply and its acknowledgement go.
    */
-  answerKind(now: PlacesNow, merchantId: string, answer: KindAnswer): boolean {
+  answerKind(now: PlacesNow, merchantId: string, answer: KindAnswer, told?: string): boolean {
     const basis = now.bases.find((b) => b.merchantId === merchantId);
     if (basis === undefined) return false;
     const question = this.openFor(now, merchantId, 'kind');
+    if (told !== undefined) {
+      if (answer === 'YES' || answer === 'NOT_SURE') return false;
+      const earlier = now.records.descriptions.filter((d) => d.merchantId === merchantId && d.step === 'kind').sort((a, b) => b.atMillis - a.atMillis)[0];
+      const id = this.store.describe(merchantId, { step: 'kind', kind: answer }, question?.round ?? earlier?.round ?? '');
+      const reply: PlaceReply = { type: 'kind', kind: answer, guessed: question !== null && question.asked !== null };
+      this.messages.append(placeAnswerMessages(merchantId, basis.cardName, reply, id, told === '' ? null : told), { atEnd: true });
+      return true;
+    }
     if (question === null) {
       if (answer === 'YES' || answer === 'NOT_SURE') return false;
       this.store.describe(merchantId, { step: 'kind', kind: answer }, '');
@@ -304,6 +331,55 @@ export class PlaceChat {
     }
     this.messages.append(placeAnswerMessages(merchantId, basis.cardName, reply, id), { atEnd: true });
     return true;
+  }
+
+  /**
+   * A message the person typed, read by fixed rules before any model (section 4.1). `offered` is
+   * the place whose list OX is offering, if any; "it's a …" is about that place, else the open
+   * question's, else the one OX just acknowledged.
+   *
+   * - It says what kind one known place is: recorded as `answerKind` records a chip, with OX's same
+   *   fixed acknowledgement.
+   * - It says a place is something OX has no kind for: OX's fixed line, nothing recorded. `offer`
+   *   is then the message to show the list under, unless that place's kind question is open already.
+   * - Anything else: null, nothing written; the message goes to OX as a question.
+   */
+  tell(now: PlacesNow, text: string, offered: string | null = null): ToldPlace | null {
+    const said = trimKotlin(text);
+    if (said.length === 0 || said.length > MAX_QUESTION) return null;
+    const messages = this.messages.messages();
+    const places = now.bases.map((b) => ({ merchantId: b.merchantId, names: [b.cardName, now.understandingOf[b.merchantId]?.knownAs ?? ''] }));
+    const statement = readPlaceStatement(said, places, offered ?? this.open(now, messages)?.merchantId ?? lastAnsweredPlace(messages));
+    const basis = statement === null ? undefined : now.bases.find((b) => b.merchantId === statement.merchantId);
+    if (statement === null || basis === undefined) return null;
+    if (statement.type === 'kind') {
+      this.answerKind(now, basis.merchantId, statement.kind, said);
+      return { type: 'kind', merchantId: basis.merchantId, offer: null };
+    }
+    const line: AgentMessageDraft =
+      basis.evidence.length === 0
+        ? { role: 'AGENT', kind: 'ANSWER', text: unlistedKindText(basis.cardName) }
+        : { role: 'AGENT', kind: 'ANSWER', text: unlistedKindText(basis.cardName), merchantId: basis.merchantId, evidence: basis.evidence };
+    this.messages.append([{ role: 'USER', kind: 'QUESTION', text: said }, line], { atEnd: true });
+    const asked = this.openFor(now, basis.merchantId, 'kind') !== null;
+    return { type: 'unlisted', merchantId: basis.merchantId, offer: asked ? null : (this.messages.messages().at(-1)?.id ?? null) };
+  }
+
+  /** The list OX offered under `messageId`, as a question for the replies; null once the line or the place is gone. */
+  offered(now: PlacesNow, merchantId: string, messageId: string): PlaceQuestion | null {
+    const basis = now.bases.find((b) => b.merchantId === merchantId);
+    if (basis === undefined || !this.messages.messages().some((m) => m.id === messageId)) return null;
+    return offeredKinds(basis, messageId, now.records.descriptions);
+  }
+
+  /** Not sure, to the list OX offered: the exchange goes in the chat and nothing else changes. */
+  leaveAsIs(now: PlacesNow, merchantId: string): void {
+    const basis = now.bases.find((b) => b.merchantId === merchantId);
+    const line: AgentMessageDraft =
+      basis === undefined || basis.evidence.length === 0
+        ? { role: 'AGENT', kind: 'ANSWER', text: LEFT_AS_IS }
+        : { role: 'AGENT', kind: 'ANSWER', text: LEFT_AS_IS, merchantId, evidence: basis.evidence };
+    this.messages.append([{ role: 'USER', kind: 'ANSWER', text: replyText({ type: 'not-sure' }, basis?.cardName ?? '') }, line], { atEnd: true });
   }
 
   /**
