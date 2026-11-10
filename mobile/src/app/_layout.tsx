@@ -91,12 +91,25 @@ export default function RootLayout() {
             <Stack.Screen name="index" options={{ title: 'OX', unstable_headerRightItems: homeItems }} />
             <Stack.Screen name="example" options={{ title: 'Fictional example', headerBackTitle: 'Home' }} />
             <Stack.Screen
+              name="places"
+              options={({ route }) => ({
+                title: 'Places',
+                // The full list opened from the fictional example goes back to the example.
+                headerBackTitle: (route.params as { memory?: string } | undefined)?.memory === 'sample' ? 'Example' : 'Home',
+              })}
+            />
+            <Stack.Screen
               name="relationship/[merchantId]"
               options={({ route }) => ({
                 title: '',
                 headerLargeTitle: false,
-                // A place opened from the fictional example goes back to the example.
-                headerBackTitle: (route.params as { memory?: string } | undefined)?.memory === 'sample' ? 'Example' : 'Home',
+                // A place opened from the full list goes back to it; from the fictional example, to the example.
+                headerBackTitle:
+                  (route.params as { from?: string } | undefined)?.from === 'places'
+                    ? 'Places'
+                    : (route.params as { memory?: string } | undefined)?.memory === 'sample'
+                      ? 'Example'
+                      : 'Home',
               })}
             />
             <Stack.Screen
