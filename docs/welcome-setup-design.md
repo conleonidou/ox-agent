@@ -1,6 +1,6 @@
 # Welcome and setup: design proposal
 
-Status: **Proposal, waiting for the owner** (decisions W1–W12, section 8). Nothing here is built yet.
+Status: **Approved by the owner, 10 November 2026** (decisions W1–W12 as written, section 8; the open questions of section 9 keep the note's assumptions: notifications are offered in setup but not counted, no check action, bank messages stay out of setup). Not built yet.
 
 Written against: `main` at `80e8cd4` (after PR #77).
 
