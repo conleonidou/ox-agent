@@ -249,19 +249,25 @@ final class OxPlacesMapView: ExpoView, MKMapViewDelegate {
   }
 }
 
-/** Where the pin picker opens: its centre in degrees × 10⁴ and the width of the area shown, in metres. */
+/**
+ Where the pin picker opens, or moves to: its centre in degrees × 10⁴ and the width of the area
+ shown, in metres. `seq` is a counter JavaScript raises to move the map to the same place again,
+ as when the person picks the same search result twice (decision G8).
+ */
 struct PickerStart: Record {
   @Field var latE4: Int = 0
   @Field var lonE4: Int = 0
   @Field var spanM: Double = 500
+  @Field var seq: Int = 0
 }
 
 /**
  The pin picker (docs/places-map-design.md, decision G7): the person moves the map under a marker
  fixed at its centre, and each time the map comes to rest the view reports the point under the
  marker, already rounded to 4 decimals. Like the home map it makes iOS fetch Apple map tiles for the
- area on screen and asks for nothing else: no search, no points of interest, no user location, no
- geocoding. The map is created only after an ALLOW from the same map-display check and while "Show
+ area on screen and asks for nothing else: no points of interest, no user location, no geocoding,
+ and no search of its own (the person's typed search, decision G8, is `searchPlaces` in
+ OxPlacesModule, behind its own check; this view only moves to the point JavaScript gives it). The map is created only after an ALLOW from the same map-display check and while "Show
  the map" is on, so no tile is requested before both. The chosen point is never sent anywhere by
  this view; JavaScript stores it on the iPhone.
  */
@@ -351,7 +357,7 @@ final class OxPlacesPinPickerView: ExpoView, MKMapViewDelegate {
   /** Centres the map on a new start once the view has a size; the same start again changes nothing. */
   private func centreOnStart() {
     guard let map, let start, !bounds.isEmpty else { return }
-    if let applied, applied.latE4 == start.latE4, applied.lonE4 == start.lonE4, applied.spanM == start.spanM { return }
+    if let applied, applied.latE4 == start.latE4, applied.lonE4 == start.lonE4, applied.spanM == start.spanM, applied.seq == start.seq { return }
     applied = start
     let span = min(max(start.spanM, 100), 200_000)
     let centre = CLLocationCoordinate2D(latitude: Double(start.latE4) / 1e4, longitude: Double(start.lonE4) / 1e4)
@@ -390,16 +396,19 @@ final class OxPlacesPinPickerView: ExpoView, MKMapViewDelegate {
     }
   }
 
-  /** The map came to rest: reports the point under the marker, rounded to 4 decimals (about 10 m). */
+  /** The map came to rest: reports the point under the marker, rounded to 4 decimals (about 10 m), and the width shown. */
   func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
     rested = true
     lift(false)
     guard applied != nil, !bounds.isEmpty else { return }
     let centre = mapView.convert(CGPoint(x: bounds.midX, y: bounds.midY), toCoordinateFrom: self)
     guard CLLocationCoordinate2DIsValid(centre) else { return }
+    // The width of the area shown, in whole metres: what a search of "this area" means (decision G8).
+    let width = mapView.visibleMapRect.size.width / MKMapPointsPerMeterAtLatitude(centre.latitude)
     onCentreChange([
       "latE4": Int((centre.latitude * 1e4).rounded()),
       "lonE4": Int((centre.longitude * 1e4).rounded()),
+      "spanM": width.isFinite && width > 0 ? Int(min(width, 50_000_000).rounded(.up)) : 0,
     ])
   }
 }

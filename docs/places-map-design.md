@@ -27,7 +27,7 @@ When asked, the owner chose an Apple street map over a map drawn without the net
   - Computed from live observations on every reload and never stored: deleting the purchase or the visit removes or moves the pin (guardrail 8). Pins don't change routines, missed purchases, merchant resolution or the place's visit counts, which still need the anchor.
 - **Native view:** `OxPlacesMapView` in `mobile/modules/ox-places/ios/`, an `MKMapView` with:
   - no points of interest (`pointOfInterestFilter = .excludingAll`), muted emphasis, flat, no traffic;
-  - no user location, compass, pitch or rotation; no search, Look Around, directions or geocoding;
+  - no user location, compass, pitch or rotation; no search (except the person's own typed search in the Move pin picker, G8, section 10), Look Around, directions or geocoding;
   - monochrome markers: ink colour with the place's initial, as OX's monograms.
 - **Gated in Swift too:** the `MKMapView` is created only after the JavaScript check's `ALLOW` decision reaches the view and while **Show the map** is on. Before that, or when either changes to off, the map view is removed, which stops every tile request.
 - **Tap:** a pin sends its merchant ID back to JavaScript, which opens `/relationship/[merchantId]`. VoiceOver reads each pin's name, with the hint "Opens this place".
@@ -63,7 +63,7 @@ A deterministic check sits beside the RFC Privacy Gate, as the place lookup's do
 
 ## 6. Scan
 
-`scripts/check_mobile.py` keeps forbidding `import MapKit` everywhere except two files: `OxPlacesModule.swift` (the shop lookup) and `OxPlacesMapView.swift` (this map). `CLGeocoder`, `expo-location` and `react-native-maps` stay forbidden.
+`scripts/check_mobile.py` keeps forbidding `import MapKit` everywhere except two files: `OxPlacesModule.swift` (the shop lookup, the landmark lookup and the pin search of G8) and `OxPlacesMapView.swift` (this map). `CLGeocoder`, `expo-location` and `react-native-maps` stay forbidden.
 
 ## 7. Testing
 
@@ -78,10 +78,11 @@ A deterministic check sits beside the RFC Privacy Gate, as the place lookup's do
 | G1 | Show an Apple map on home, replacing P5's "no map display" | Yes, as asked |
 | G2 | Pin a place only at its anchor (two Apple Pay purchases during visits), and list the rest under the map | Yes; no position is guessed (guardrail 7). **Replaced by G6** for the pin; the list under the map stays |
 | G3 | **Show the map** on by default, with a switch in Visit recording | Yes, like Name nearby shops |
-| G4 | No points of interest, search, user location or geocoding on the map | Yes; only tiles are fetched |
+| G4 | No points of interest, search, user location or geocoding on the map | Yes; only tiles are fetched. **Narrowed by G8:** no search except the person's own typed search in the Move pin picker |
 | G5 | Record G1–G4 in AGENTS.md guardrails 1 and 5 as an owner decision, and mark P5 replaced in `docs/place-lookup-design.md` | Yes |
 | G6 | Pin a place approximately after one Apple Pay purchase during a visit, shown grey and marked approximate on its page; replaces G2's two-visit rule for the map only | Yes, so the map isn't empty for weeks; scattered evidence still gets no pin |
 | G7 | The person may move a place's pin themselves; that pin is the place's anchor (section 9). Merged places share one location | Owner's own decision, 10 November 2026 |
+| G8 | The Move pin picker may have a search bar: the person's typed words and the area the map shows go to Apple Maps when they tap Search, behind an audited `PLACE_SEARCH` check; OX keeps neither the words nor the results and never fills the box in (section 10) | Owner's own decision, 10 November 2026 |
 
 **Owner decision, 6 November 2026:** G1 to G5 approved as recommended. G6 approved later the same day, after the first install showed no place had two paid visits yet.
 
@@ -96,4 +97,23 @@ A deterministic check sits beside the RFC Privacy Gate, as the place lookup's do
 - **Deletion (guardrail 8):** the pin holds only while its place has a live purchase. When the last one goes (**Not mine**, or forgetting a place), the pin stops applying at once and its record is deleted. **Same place as…**: the kept place's own pin wins; otherwise the merged place's pin moves to it. **Delete all visits** leaves it: it is the person's statement about a place, not a recorded visit.
 - **Merged places:** anchors and pins are computed from live purchases on every read, so after **Same place as…** the kept place's position comes from the paid visits of both: an anchor when they agree, no pin and the "too far apart" line when they don't. Nothing else about a place's position is stored under a place.
 - **Lookups:** no new request type. The only existing lookup that uses a place's position is the landmark lookup (`LANDMARK_LOOKUP`, `docs/key-places-design.md`, section 4), which sends one rounded position per place: that may now be the person's pin, behind the same check, audit, limits and **Find key places** switch. The shop lookup (`PLACE_LOOKUP`) sends visit positions only and never a pin.
-- **Picker:** `OxPlacesPinPickerView` in `mobile/modules/ox-places/ios/OxPlacesMapView.swift`. The person moves the map under a marker fixed at its centre; when the map comes to rest the view reports the point under the marker, already rounded to E4. The marker lifts 10 pt while the map moves and settles when it rests (not with Reduce Motion), from the map's own two events. It is made by the same code as the home map (tiles only: no points of interest, search, user location or geocoding, G4), behind the same `MAP_DISPLAY` decision and **Show the map** switch, and sends the chosen point nowhere. It opens on the place's pin (the person's, OX's, or its one paid visit), else on the middle of the other places' pins (`pinPickerStart`). With no pinned place at all the check denies (`NO_PINS`) and the picker can't open: OX never uses the iPhone's own position to open a map.
+- **Picker:** `OxPlacesPinPickerView` in `mobile/modules/ox-places/ios/OxPlacesMapView.swift`. The person moves the map under a marker fixed at its centre; when the map comes to rest the view reports the point under the marker, already rounded to E4. The marker lifts 10 pt while the map moves and settles when it rests (not with Reduce Motion), from the map's own two events. It is made by the same code as the home map (tiles only: no points of interest, user location or geocoding, and no search of its own, G4; the person's typed search is section 10), behind the same `MAP_DISPLAY` decision and **Show the map** switch, and sends the chosen point nowhere. It opens on the place's pin (the person's, OX's, or its one paid visit), else on the middle of the other places' pins (`pinPickerStart`). With no pinned place at all the check denies (`NO_PINS`) and the picker can't open: OX never uses the iPhone's own position to open a map.
+
+## 10. Search in the Move pin picker (G8)
+
+**Owner decision, 10 November 2026:** the Move pin picker may have a search bar. This narrows "no search" in G4 and G7 to "no search except the person's own typed search in the Move pin picker".
+
+| | |
+| --- | --- |
+| Recipient | Apple, through MapKit's `MKLocalSearch` on iOS. No other server. |
+| Payload | The words the person typed, trimmed, and the area the picker's map shows made coarse: its centre rounded to 2 decimals (about 1.1 km) and its width widened to one of 5, 20, 100 or 400 km. Nothing else: no purchase, visit, pin or place name of OX's unless the person typed it, and never the iPhone's own position. |
+| When | Only when the person taps Search on the keyboard. Never as they type, and OX never fills the box in. |
+| Kept | Nothing. Neither the words nor the results are stored, cached or logged, in JavaScript or in Swift. Only the pin the person then places is stored, as in section 9. |
+
+- **Check** (`mobile/src/core/privacy/place-search.ts`), beside the RFC Privacy Gate like the other Apple Maps checks. Typed request: `{ purpose: 'PLACE_SEARCH', destination: 'APPLE_MAPS', payload: 'TYPED_QUERY_AND_MAP_REGION', query, latE2, lonE2, spanM }`, exactly these fields. Default deny. Allowed only when, in this order: the request is exactly that shape (`INVALID_REQUEST`), memory is personal (`NOT_PERSONAL`), **Show the map** is on (`MAP_OFF`), the map-display check allows the map (`MAP_NOT_SHOWN`), the trimmed words aren't empty (`EMPTY_QUERY`) or longer than 80 characters (`QUERY_TOO_LONG`), fewer than 30 searches were allowed in the last 24 hours (`DAILY_LIMIT`) and the last was at least 2 seconds ago (`TOO_SOON`).
+- **Audit** (`mobile/src/data/pin-search.ts`): every decision, allowed or denied, is one row in the local egress audit with the columns every row has (when, `PLACE_SEARCH`, `APPLE_MAPS`, `TYPED_QUERY_AND_MAP_REGION`, the decision and its reason). The row never holds the words, the area or a result. The allowed rows are the rate limit. If the row can't be written the search is denied (`AUDIT_UNAVAILABLE`) before any request.
+- **Native** (`searchPlaces` in `mobile/modules/ox-places/ios/OxPlacesModule.swift`): checks the `ALLOW`, the switch and the bounds again, then one `MKLocalSearch` with the words as a natural-language query, the coarse region and result types address and point of interest. It answers with at most 8 `{ title, subtitle, latE4, lonE4 }`, points rounded to 4 decimals natively, in Apple Maps' order. No user location, no `CLGeocoder`, nothing cached; a new search cancels the one in flight.
+- **State:** `searchForPin(query, region)` on `useLifeGraph()` resolves with `{ results }`, `{ denied: reason }` or `{ failed: true }` and stores nothing.
+- **Picker:** picking a result gives `PinPickerView` a new `start` (the result's point, a width, and a raised `seq` so the same result can be picked again). The person then fine-tunes by dragging, and Done stores the point under the marker as before. `onCentreChange` also reports `spanM`, the width the map shows, which is the area a search is of.
+- **Scan:** no new file may import MapKit; the search lives in `OxPlacesModule.swift`, already one of the two allowed files.
+- **Tests:** the check's allow and every deny reason and the coarse request (`place-search.test.ts`), result validation (`core/visits/pin-search.test.ts`), and with a fake native module the audit row without the words, the limits, denial before any request and the fail-closed path (`data/pin-search.test.ts`).

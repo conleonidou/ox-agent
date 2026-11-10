@@ -8,3 +8,4 @@ export * from './landmarks';
 export * from './key-place-chat';
 export * from './rejected';
 export * from './map-gap';
+export * from './pin-search';
