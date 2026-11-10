@@ -40,3 +40,23 @@ export function offsetWords(from: PinPoint, to: PinPoint): string {
   ].filter((part) => part !== null);
   return parts.length === 0 ? 'Where it started' : `${parts.join(', ')} of where it started`;
 }
+
+/** What one search of the pin picker gave, as `searchForPin` resolves it (decision G8). */
+type SearchOutcome = Readonly<{ results: readonly unknown[] }> | Readonly<{ denied: string }> | Readonly<{ failed: true }>;
+
+export const NO_RESULTS = 'No results';
+export const SEARCH_FAILED = 'Couldn’t search. Try again.';
+export const SEARCH_LIMIT = 'Search limit reached for today.';
+
+/**
+ * The one short line for a search's outcome: "3 results" (spoken by VoiceOver only, since the list
+ * itself shows them), "No results", the daily limit, or that it couldn't search, which is also the
+ * line for every other refusal.
+ */
+export function searchWords(outcome: SearchOutcome): string {
+  if ('results' in outcome) {
+    const n = outcome.results.length;
+    return n === 0 ? NO_RESULTS : n === 1 ? '1 result' : `${n} results`;
+  }
+  return 'denied' in outcome && outcome.denied === 'DAILY_LIMIT' ? SEARCH_LIMIT : SEARCH_FAILED;
+}
