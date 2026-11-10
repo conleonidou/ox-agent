@@ -30,7 +30,6 @@ import {
   LinkRow,
   PressableScale,
   SectionHeader,
-  Separator,
   Text,
   radius,
   spacing,
@@ -168,33 +167,18 @@ function Header() {
 }
 
 /**
- * The ways OX learns and the example, as a grouped list of rows that each open a sheet or screen,
- * and How OX works, which opens the welcome's first three pages again (W3; HIG Onboarding: "keep it
- * easy to find in help, account, or settings").
+ * How OX works, alone at the end of home: it opens the welcome's first three pages again (W3; HIG
+ * Onboarding: "keep it easy to find in help, account, or settings"). The recording sheets and the
+ * example are in the bar's More menu (owner, 10 November 2026: the list here was clutter).
  */
 function Footer() {
   const router = useRouter();
-  const { mode, entries } = useLifeGraph();
+  const { mode } = useLifeGraph();
   if (mode !== 'personal') return null;
-  const rows: { title: string; open: () => void }[] = [
-    ...(entries.length > 0
-      ? [
-          { title: 'Apple Pay recording', open: () => router.push('/wallet-setup') },
-          { title: 'Visit recording', open: () => router.push('/visit-setup') },
-          { title: 'Fictional example', open: () => router.push('/example') },
-        ]
-      : []),
-    { title: 'How OX works', open: () => router.push({ pathname: '/welcome', params: { tour: '1' } }) },
-  ];
   return (
     <Card style={styles.footer}>
       <CardContent style={styles.rows}>
-        {rows.map((row, i) => (
-          <View key={row.title}>
-            {i > 0 ? <Separator /> : null}
-            <LinkRow title={row.title} onPress={row.open} />
-          </View>
-        ))}
+        <LinkRow title="How OX works" onPress={() => router.push({ pathname: '/welcome', params: { tour: '1' } })} />
       </CardContent>
     </Card>
   );

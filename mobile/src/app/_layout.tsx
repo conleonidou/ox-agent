@@ -15,7 +15,33 @@ export const unstable_settings = { anchor: 'index' };
  * with SF Symbols and the bar's scroll-edge effect (HIG Toolbars: prefer system symbols without
  * borders; HIG Layout: prefer scroll-edge effects to solid backgrounds beneath controls).
  */
-const privacyItems = () => [
+const action = (label: string, name: 'creditcard' | 'location' | 'sparkles', href: '/wallet-setup' | '/visit-setup' | '/example') => ({
+  type: 'action' as const,
+  label,
+  icon: { type: 'sfSymbol' as const, name },
+  state: 'off' as const,
+  onPress: () => router.push(href),
+});
+
+/**
+ * Home's bar: a More menu for the screens that are opened rarely (how OX records, and the example),
+ * so home's content is only what OX knows (owner, 10 November 2026; HIG Menus: a More button for
+ * items that don't need prominence), then the Privacy Center.
+ */
+const homeItems = () => [
+  {
+    type: 'menu' as const,
+    label: 'More',
+    icon: { type: 'sfSymbol' as const, name: 'ellipsis' as const },
+    accessibilityLabel: 'More',
+    menu: {
+      items: [
+        action('Apple Pay recording', 'creditcard', '/wallet-setup'),
+        action('Visit recording', 'location', '/visit-setup'),
+        action('Fictional example', 'sparkles', '/example'),
+      ],
+    },
+  },
   {
     type: 'button' as const,
     label: 'Privacy',
@@ -62,7 +88,7 @@ export default function RootLayout() {
               headerTintColor: theme.foreground,
               contentStyle: { backgroundColor: theme.background },
             }}>
-            <Stack.Screen name="index" options={{ title: 'OX', unstable_headerRightItems: privacyItems }} />
+            <Stack.Screen name="index" options={{ title: 'OX', unstable_headerRightItems: homeItems }} />
             <Stack.Screen name="example" options={{ title: 'Fictional example', headerBackTitle: 'Home' }} />
             <Stack.Screen
               name="relationship/[merchantId]"
