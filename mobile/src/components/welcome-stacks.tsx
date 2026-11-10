@@ -47,10 +47,10 @@ export function RoutinesStack() {
   return (
     <View>
       <StackCard depth={2}>
-        <PlaceRow name="City Pharmacy" line="Learning · 2 of about 4 purchases" />
+        <PlaceRow name="Rose Pharmacy" line="Learning · 2 of about 4 purchases" />
       </StackCard>
       <StackCard depth={1} overlap>
-        <PlaceRow name="Corner Bakery" line="About every 3 days" />
+        <PlaceRow name="Village Bakery" line="About every 3 days" />
       </StackCard>
       <StackCard overlap>
         <PlaceRow name="Coffee Lab" line="About every 7 days" />

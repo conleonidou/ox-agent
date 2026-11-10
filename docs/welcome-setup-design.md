@@ -74,7 +74,7 @@ The welcome is a full-screen modal over home, so home is already loaded behind i
 
 | # | Card stack | Title | Grey line | Button |
 | --- | --- | --- | --- | --- |
-| 1 | Three place rows, each with a letter in a ring: "Coffee Lab · About every 7 days", "Corner Bakery · About every 3 days", "City Pharmacy · Learning · 2 of about 4 purchases" | OX learns your routines | From the places you pay at with Apple Pay. | Continue |
+| 1 | Three place rows, each with a letter in a ring: "Coffee Lab · About every 7 days", "Village Bakery · About every 3 days", "Rose Pharmacy · Learning · 2 of about 4 purchases" | OX learns your routines | From the places you pay at with Apple Pay. | Continue |
 | 2 | The OX card with "Routine change" above "You usually go to Coffee Lab every 7 days. It's been 12.", and below it the OX orb with its red badge | It tells you when one changes | Ask OX about any of your places, any time. | Continue |
 | 3 | A card with `lock.fill` and three rows: "Memory · on this iPhone", "Conclusions · fixed rules", "Account · none" | It stays on this iPhone | No account, and no OX server. Your purchases and places are kept here. | Continue |
 | 4 | Two setup rows, each with a symbol and a state: `creditcard` "Apple Pay · Not working yet", `location` "Visits · Not working yet" | Two steps to start | About two minutes. OX checks each one works. | Set Up OX |
