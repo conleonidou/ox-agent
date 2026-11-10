@@ -48,7 +48,8 @@ One step per page: Apple Pay, Visits, Notifications, then Done. Each step starts
     - **slide the row left, then tap Dismiss** for a purchase that is yours but not a place to follow, such as a vending machine. The purchase is kept, and OX asks again only after your next purchase there.
   - Tap a place to open its detail page.
 - **Before any place appears,** home says "No places yet · Places appear after a few purchases." and offers **Explore a fictional example**.
-- **At the end of home,** rows open Apple Pay recording, Visit recording and the fictional example (once there are places), and **How OX works**, which shows the welcome's first three pages again.
+- **The More button (•••)** at the top right, next to the hand, opens a menu with Apple Pay recording, Visit recording and the fictional example.
+- **At the end of home** is one row, **How OX works**, which shows the welcome's first three pages again.
 - **The OX orb**, a round glass OX control floating at the bottom centre, opens the chat. It has a soft glow, grey in light mode and white in dark, that breathes slowly at rest and brightens when pressed; with Reduce Motion it holds still. While OX has a question for you, Apple's red notification badge with the number of questions sits on its top-trailing edge, and VoiceOver reads "Ask OX, OX has a question". The badge is the one colour in the app outside black, white and grey (owner decision, 6 November 2026).
 - **The hand button** at the top right opens the Privacy Center.
 
