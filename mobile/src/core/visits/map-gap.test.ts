@@ -59,9 +59,10 @@ describe('why a place is not on the map yet', () => {
 
   it('never says recording was off when that isn’t known', () => {
     const before: RecordingHistory = { knownSince: T + DAY, periods: [] };
-    expect(mapGap(M, [], [purchase('p1', T)], [], before)).toBeNull();
+    // It says only what the records show: no stop matched the purchase.
+    expect(mapGap(M, [], [purchase('p1', T)], [], before)?.reason).toBe('NO_STOP_SEEN');
     const legacy: RecordingHistory = { knownSince: T - DAY, periods: [{ from: null, to: null }] };
-    expect(mapGap(M, [], [purchase('p1', T)], [], legacy)).toBeNull();
+    expect(mapGap(M, [], [purchase('p1', T)], [], legacy)).toEqual({ merchantId: M, reason: 'NO_STOP_SEEN', line: 'No stop was recorded when you paid here.' });
   });
 
   it('gives the 10-minute fuel stop iOS never reported the no-stop line', () => {

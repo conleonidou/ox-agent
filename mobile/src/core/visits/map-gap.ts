@@ -9,7 +9,7 @@ import { DEFAULT_VISIT_POLICY } from './visit';
  * it was off, and when nothing applies there is no line at all.
  */
 
-export type MapGapReason = 'RECORDING_OFF' | RejectedReason | 'NO_STOP' | 'SCATTERED';
+export type MapGapReason = 'RECORDING_OFF' | RejectedReason | 'NO_STOP' | 'NO_STOP_SEEN' | 'SCATTERED';
 
 export type MapGap = Readonly<{ merchantId: string; reason: MapGapReason; line: string }>;
 
@@ -18,6 +18,7 @@ export const MAP_GAP_LINES: Readonly<Record<MapGapReason, string>> = {
   TOO_SHORT: 'This stop was too short to record.',
   INACCURATE: "iOS couldn't place this stop closely enough.",
   NO_STOP: 'No stop was recorded when you paid here. iOS records one only when you stay a few minutes.',
+  NO_STOP_SEEN: 'No stop was recorded when you paid here.',
   SCATTERED: 'Your stops when paying here are too far apart to pin.',
 };
 
@@ -57,7 +58,8 @@ const during = (stop: RejectedStop, t: number, policy: Policy) =>
  * Rows, in order: recording was off at every purchase here; a rejected stop during a purchase here
  * was too short, or too rough; recording was on at a purchase here and no stop, stored or rejected,
  * was reported during any of them; the paid visits here disagree (`SCATTERED` or `AMBIGUOUS`, which
- * includes two single visits far apart).
+ * includes two single visits far apart); no stop matched any purchase here and it isn't known whether
+ * recording was on (`NO_STOP_SEEN`, the bare fact without the reason).
  */
 export function mapGap(
   merchantId: string,
@@ -96,6 +98,9 @@ function gapOf(
   if (stops.some((s) => s.reason === 'INACCURATE')) return gap('INACCURATE');
   if (paidVisits.size === 0 && states.some((s) => s === 'on')) return gap('NO_STOP');
   if (anchor.reason === 'SCATTERED' || anchor.reason === 'AMBIGUOUS') return gap('SCATTERED');
+  // Whether recording was on isn't known (purchases from before OX kept that history): the records
+  // still show that no stop matched, so say that and nothing about why (owner's iPhone, 10 November 2026).
+  if (paidVisits.size === 0) return gap('NO_STOP_SEEN');
   return null;
 }
 
