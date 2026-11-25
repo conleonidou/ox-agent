@@ -1,0 +1,14 @@
+{
+  "name": "@ox-portal/phone-sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Acts as an OX iPhone against the local relay: verifies the catalog, seals leads and deletion requests, checks receipts and replies.",
+  "exports": {
+    ".": "./src/phone.ts"
+  },
+  "dependencies": {
+    "@ox-portal/crypto": "*",
+    "@ox-portal/shared": "*"
+  }
+}

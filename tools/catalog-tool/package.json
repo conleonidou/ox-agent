@@ -1,0 +1,14 @@
+{
+  "name": "@ox-portal/catalog-tool",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Development stand-in for OX's catalog signing (upstream scripts/partner_catalog.mjs), for catalog.v2.",
+  "exports": {
+    ".": "./src/catalog.ts"
+  },
+  "dependencies": {
+    "@ox-portal/crypto": "*",
+    "@ox-portal/shared": "*"
+  }
+}

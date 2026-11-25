@@ -1,0 +1,17 @@
+{
+  "name": "@ox-portal/crypto",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "HPKE sealing (RFC 9180, X25519/HKDF-SHA256/ChaCha20-Poly1305), Ed25519 and key wrapping for browser and Node.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@hpke/chacha20poly1305": "1.8.0",
+    "@hpke/core": "1.9.0",
+    "@hpke/dhkem-x25519": "1.8.0",
+    "@noble/curves": "2.4.0",
+    "@ox-portal/shared": "*"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "ox-merchant-portal",
+  "private": true,
+  "version": "0.1.0",
+  "description": "OX Merchant Portal: merchant side of OX lead delivery, with a local relay and phone simulator.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "tools/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run test && node scripts/check-deps.mjs",
+    "relay": "npm run start -w @ox-portal/relay",
+    "api": "npm run start -w @ox-portal/portal-api",
+    "web": "npm run dev -w @ox-portal/portal-web",
+    "phone": "node --import tsx tools/phone-sim/src/cli.ts",
+    "catalog": "node --import tsx tools/catalog-tool/src/cli.ts",
+    "dev:setup": "node --import tsx scripts/dev-setup.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "4.0.18"
+  }
+}
