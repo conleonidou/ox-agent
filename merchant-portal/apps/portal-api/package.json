@@ -1,0 +1,22 @@
+{
+  "name": "@ox-portal/portal-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Merchant portal API: accounts, roles and passkeys; stores ciphertext and metadata only, never private keys or plaintext leads.",
+  "exports": {
+    ".": "./src/app.ts"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning --import tsx src/main.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "11.1.5",
+    "@fastify/rate-limit": "11.2.1",
+    "@fastify/static": "10.1.8",
+    "@ox-portal/crypto": "*",
+    "@ox-portal/shared": "*",
+    "@simplewebauthn/server": "14.0.3",
+    "fastify": "5.12.7"
+  }
+}

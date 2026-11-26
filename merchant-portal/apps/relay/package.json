@@ -1,0 +1,18 @@
+{
+  "name": "@ox-portal/relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local stand-in for OX's store-and-forward relay (upstream L-3): ciphertext only, no IP logging, 30-day retention.",
+  "exports": {
+    ".": "./src/server.ts"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning --import tsx src/main.ts"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "11.2.1",
+    "@ox-portal/shared": "*",
+    "fastify": "5.12.7"
+  }
+}

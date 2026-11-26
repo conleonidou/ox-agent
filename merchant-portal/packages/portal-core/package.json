@@ -1,0 +1,14 @@
+{
+  "name": "@ox-portal/portal-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "What the merchant's browser does with keys: open and validate leads and deletion requests, sign receipts, seal replies.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ox-portal/crypto": "*",
+    "@ox-portal/shared": "*"
+  }
+}

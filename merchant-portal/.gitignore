@@ -1,0 +1,18 @@
+node_modules/
+dist/
+coverage/
+*.log
+
+# Local data and secrets: never commit
+.data/
+*.sqlite
+*.sqlite-*
+*.pem
+*.key
+keys/
+.env
+.env.*
+
+# Playwright output
+test-results/
+playwright-report/
