@@ -1,0 +1,31 @@
+{
+  "name": "@ox-portal/portal-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Merchant portal web app (React). Private keys and decrypted leads exist only here, in memory.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "e2e": "vite build && playwright test"
+  },
+  "dependencies": {
+    "@ox-portal/crypto": "*",
+    "@ox-portal/portal-core": "*",
+    "@ox-portal/shared": "*",
+    "@simplewebauthn/browser": "14.0.0",
+    "react": "19.2.9",
+    "react-dom": "19.2.9",
+    "react-router": "8.5.1"
+  },
+  "devDependencies": {
+    "@ox-portal/catalog-tool": "*",
+    "@ox-portal/phone-sim": "*",
+    "@playwright/test": "1.64.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "vite": "8.3.5"
+  }
+}

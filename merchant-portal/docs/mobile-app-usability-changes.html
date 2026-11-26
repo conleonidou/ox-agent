@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OX App Usability Changes</title>
+<style>
+:root{--bg:#ffffff;--fg:#1b1f24;--muted:#57606a;--border:#d0d7de;--accent:#0b5cad;--code-bg:#f3f4f6;--th:#f6f8fa;--quote:#eef4fb}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0f1419;--fg:#e6e8eb;--muted:#9aa4ae;--border:#30363d;--accent:#6cb6ff;--code-bg:#1c2229;--th:#161b22;--quote:#13263a}}
+:root[data-theme="dark"]{--bg:#0f1419;--fg:#e6e8eb;--muted:#9aa4ae;--border:#30363d;--accent:#6cb6ff;--code-bg:#1c2229;--th:#161b22;--quote:#13263a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.9rem;line-height:1.25;margin:.5rem 0 1rem}
+h2{font-size:1.4rem;margin:2.2rem 0 .8rem;padding-top:.6rem;border-top:1px solid var(--border)}
+h3{font-size:1.12rem;margin:1.8rem 0 .5rem}
+a{color:var(--accent)} a:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.88em;background:var(--code-bg);padding:.1em .3em;border-radius:4px;overflow-wrap:anywhere}
+.table-wrap{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;font-size:.93rem}
+th,td{border:1px solid var(--border);padding:.45rem .6rem;text-align:left;vertical-align:top}
+th{background:var(--th)}
+blockquote{margin:1rem 0;padding:.6rem 1rem;background:var(--quote);border-left:4px solid var(--accent);border-radius:4px}
+hr{border:0;border-top:1px solid var(--border);margin:2rem 0}
+nav.toc{border:1px solid var(--border);border-radius:8px;padding:.6rem 1rem;margin:1rem 0 1.5rem;background:var(--th)}
+nav.toc ul{margin:.3rem 0;padding-left:1.2rem}
+.bar{display:flex;justify-content:flex-end}
+.bar button{min-height:44px;min-width:44px;padding:0 14px;border:1px solid var(--border);border-radius:8px;background:var(--th);color:var(--fg);font:inherit;cursor:pointer}
+li{margin:.2rem 0}
+@media print{.bar,nav.toc{display:none}}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap bar" style="padding-bottom:0"><button id="theme" type="button" aria-pressed="false">Dark theme</button></header>
+<main class="wrap" id="main">
+<h1 id="what-the-ox-iphone-app-should-change-to-raise-usability-for-merchants-and-customers">What the OX iPhone app should change to raise usability for merchants and customers</h1><nav class="toc" aria-label="Contents"><strong>Contents</strong>
+<ul>
+<li><a href="#1-summary-the-five-changes-that-matter-most">1. Summary: the five changes that matter most</a></li>
+<li><a href="#2-context-and-constraints">2. Context and constraints</a></li>
+<li><a href="#3-group-a-required-to-close-the-loop">3. Group A: required to close the loop</a></li>
+<li><a href="#4-group-b-merchant-value-feedback-campaigns-results">4. Group B: merchant value (feedback, campaigns, results)</a></li>
+<li><a href="#5-group-c-customer-experience">5. Group C: customer experience</a></li>
+<li><a href="#6-group-d-platform-notifications-and-accessibility">6. Group D: platform, notifications and accessibility</a></li>
+<li><a href="#7-suggested-sequencing">7. Suggested sequencing</a></li>
+<li><a href="#8-what-stays-ruled-out-and-why">8. What stays ruled out, and why</a></li>
+<li><a href="#9-open-questions-for-the-ox-owner">9. Open questions for the OX owner</a></li>
+<li><a href="#10-legal-and-compliance-note">10. Legal and compliance note</a></li>
+<li><a href="#11-references">11. References</a></li>
+</ul>
+</nav>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Audience</strong></td>
+<td>OX mobile app team (engineering, design), OX product owner</td>
+</tr>
+<tr>
+<td><strong>Status</strong></td>
+<td>Recommendation for decision. Nothing in this document is approved or scheduled.</td>
+</tr>
+<tr>
+<td><strong>Date</strong></td>
+<td>25 November 2026</td>
+</tr>
+<tr>
+<td><strong>Sources</strong></td>
+<td><code>ox-agent</code> (read-only copy at <code>D:\AI\Courses\648\project\ox-agent</code>): <code>AGENTS.md</code>, <code>docs/lead-delivery-plan.md</code>, <code>docs/app-guide.md</code>, <code>mobile/</code>. Merchant portal: <code>README.md</code>, <code>docs/decisions.md</code>, <code>docs/protocols.md</code>, <code>docs/campaign-dsl.md</code>, <code>docs/ux-review/ux-review.md</code>. MAI648 course lectures (cited as "L02 p.31" = Lecture 02, page 31).</td>
+</tr>
+<tr>
+<td><strong>Legal note</strong></td>
+<td>Every GDPR statement below is an engineering reading, not legal advice. It must be confirmed by legal counsel under Cyprus and EU law before implementation.</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="1-summary-the-five-changes-that-matter-most">1. Summary: the five changes that matter most</h2>
+<p>The merchant portal is being redesigned (passkeys, automatic relay checks, task-based home, templates, counter redemption codes, automatic receipts and deletions, guided setup, honest campaign timing, phone-first layout, merchant vocabulary). That redesign needs no app changes, but it cannot close the loop between a merchant's offer and a customer's visit on its own. Today the app stores a subscription on the phone and sends nothing (<code>mobile/src/app/lead/[merchantId].tsx</code>: "Nothing is sent"). The five changes below would give both sides a working, honest and private loop.</p>
+<ol>
+<li><strong>Build the delivery loop as one pilot slice (A-1 to A-4).</strong> Add <code>ox-transport</code> with the <code>sealed.v1</code> envelope and relay client, <code>lead.v2</code> with a per-mailbox <code>replyKey</code>, <code>catalog.v2</code> receipt verification, and correct sealing of <code>deletion.v1</code>. The portal already implements its side of every one of these formats. One defect must be fixed first: <code>seal()</code> in <code>mobile/src/platform/sealer.ts</code> seals deletion requests with the HPKE <code>info</code> string <code>OX lead.v1</code> (<code>LeadSealer.swift</code> line 14), so the portal cannot open them.</li>
+<li><strong>Add a reply inbox and an offer wallet with a "Show at counter" screen (A-5, B-1).</strong> Customers need one place to find offers, and staff need a large, legible redemption code to type into the portal's new counter check. Redemption works offline and sends nothing from the phone.</li>
+<li><strong>Make campaigns work, and faster (B-2, B-3).</strong> The campaign evaluator (<code>mobile/src/core/campaigns/evaluator.ts</code>) is ported and tested but no screen calls it, and <code>catalog.v1</code> carries campaign IDs only. Bundle signed campaign definitions in the catalog, evaluate them on the phone, and allow signed catalog updates to be fetched separately from app releases (still signed with the pinned OX key, rollback-protected and data-only).</li>
+<li><strong>Redesign subscribe, send and unsubscribe around honest states (C-1 to C-3).</strong> Use one review screen for the exact text, recipient and purpose. Show a delivery timeline that never claims more than is proven (<em>Sent</em> is not <em>Received</em>). Confirm an unsubscribe and show the status of the deletion request. Stop withdrawing subscriptions silently when evidence ages: today <code>reconcileLeads</code> (<code>mobile/src/state/memory.ts</code>) withdraws them without telling the customer, and once delivery is live this would send deletion requests the customer never asked for.</li>
+<li><strong>Build trust through explanation and restraint (C-4, C-5, D-1, D-3).</strong> Add a "Why am I seeing this?" panel for every offer and Subscribe button, and a "What you've shared" ledger read from the existing egress audit. Notifications for offers stay local, need their own opt-in, are capped and hide their content on the lock screen. Every new screen meets WCAG 2.2 AA and Apple HIG accessibility.</li>
+</ol>
+<p>Everything proposed keeps the OX privacy model. Merchants never receive identity, amounts, visit counts, purchase history or per-person matching. The few aggregate signals discussed are optional, threshold-protected, and need agreement from the OX owner and legal counsel (section 8).</p>
+<hr />
+<h2 id="2-context-and-constraints">2. Context and constraints</h2>
+<h3 id="21-where-the-app-is-today">2.1 Where the app is today</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>State in <code>ox-agent</code></th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Subscribe</td>
+<td>Local only. A <code>LOCAL_PREVIEW</code> receipt with an encrypted summary is stored on the phone.</td>
+<td><code>mobile/src/data/leads.ts</code> (<code>LeadConsentRepository</code>), <code>mobile/src/app/lead/[merchantId].tsx</code></td>
+</tr>
+<tr>
+<td>Who sees Subscribe</td>
+<td>Partners in the signed, bundled catalog, for places with at least 4 purchases in 365 days and passing <code>checkEvidence</code>.</td>
+<td><code>mobile/src/core/leads/index.ts</code> (<code>matchLead</code>, <code>LEAD_MIN_PURCHASES_365D</code>), <code>mobile/src/data/partners.ts</code></td>
+</tr>
+<tr>
+<td>Wire formats</td>
+<td><code>lead.v1</code>, <code>deletion.v1</code>, canonical JSON and digests exist. No <code>replyKey</code>.</td>
+<td><code>mobile/src/core/leads/payload.ts</code></td>
+</tr>
+<tr>
+<td>Catalog</td>
+<td><code>catalog.v1</code>, Ed25519-verified against a pinned key, bundled with releases (D4). Campaign IDs only.</td>
+<td><code>mobile/src/core/leads/catalog.ts</code>, <code>mobile/src/platform/catalog.ts</code></td>
+</tr>
+<tr>
+<td>Sealing</td>
+<td>HPKE to the partner key, with <code>info</code> fixed to <code>OX lead.v1</code> for every payload. No open, mailbox key or reply support.</td>
+<td><code>mobile/modules/ox-crypto/ios/LeadSealer.swift</code>, <code>mobile/modules/ox-crypto/index.ts</code></td>
+</tr>
+<tr>
+<td>Privacy Gate</td>
+<td><code>REVIEWED_SUMMARY_DELIVERY_V1</code>, <code>DELETION_REQUEST_V1</code>, <code>OFFER_ACTIVATION_V1</code>, <code>PRIVACY_SAFE_METRIC_V1</code> and <code>ANONYMOUS_CAMPAIGN_ELIGIBILITY_V1</code> are defined. None is enabled.</td>
+<td><code>mobile/src/core/privacy/gate.ts</code>, <code>egress.ts</code></td>
+</tr>
+<tr>
+<td>Campaigns</td>
+<td>DSL, decoder and evaluator are ported with golden parity. No caller in the app.</td>
+<td><code>mobile/src/core/campaigns/*</code></td>
+</tr>
+<tr>
+<td>Networking</td>
+<td>None. <code>scripts/check_mobile.py</code> rejects <code>fetch</code>, <code>URLSession</code> and similar everywhere.</td>
+<td><code>AGENTS.md</code> guardrail 5</td>
+</tr>
+<tr>
+<td>Notifications</td>
+<td>Local notifications only, plus a daily background refresh (<code>BGTaskScheduler</code>).</td>
+<td><code>mobile/modules/ox-notifications</code>, <code>mobile/app.json</code>, <code>mobile/src/core/agent/notifications.ts</code></td>
+</tr>
+<tr>
+<td>Backups</td>
+<td>Memory is excluded from iCloud and computer backups.</td>
+<td><code>mobile/src/app/privacy.tsx</code> ("Backups")</td>
+</tr>
+</tbody>
+</table></div>
+<p>Upstream slices L-3 (relay), L-4 (transport), L-5 (pilot) and L-6 (reply mailbox and offers inbox) are not built (<code>docs/lead-delivery-plan.md</code> §6). Decision D7 (pilot merchant) is open.</p>
+<h3 id="22-what-the-portal-already-provides-built-as-proposals-p1-to-p7">2.2 What the portal already provides (built, as proposals P1 to P7)</h3>
+<p>From <code>merchant-portal/docs/protocols.md</code> and <code>docs/decisions.md</code>: the <code>sealed.v1</code> envelope (P1), deletion sealing with <code>info</code> <code>OX deletion.v1</code> (P2), <code>lead.v2</code> with <code>replyKey</code> (P3), <code>catalog.v2</code> with <code>receiptKey</code> and signed <code>receipt.v1</code> (P4), campaign definitions submitted to OX for bundling (P5), <code>reply.v1</code> with limits and content rules (P6), and the relay HTTP API (P7, local build). The portal accepts both <code>lead.v1</code> and <code>lead.v2</code>, but can reply only to <code>v2</code>.</p>
+<h3 id="23-limits-the-merchant-sees-today-because-of-the-app">2.3 Limits the merchant sees today because of the app</h3>
+<ul>
+<li>A merchant cannot know whether an offer was delivered, read or used. The only signal is a redemption code typed in at the counter.</li>
+<li>Campaigns reach phones only through app releases, because the catalog is bundled (D4).</li>
+<li>Replies, signed receipts, deletion sealing and the relay exist only on the portal side.</li>
+</ul>
+<h3 id="24-guardrails-every-change-must-respect-from-agentsmd">2.4 Guardrails every change must respect (from <code>AGENTS.md</code>)</h3>
+<ul>
+<li><strong>G1:</strong> local-first; no central behavioural profile.</li>
+<li><strong>G2 and G9:</strong> deterministic campaign matching with a typed DSL; no server-supplied code.</li>
+<li><strong>G3:</strong> models never authorise egress or redeem offers.</li>
+<li><strong>G4:</strong> every egress passes the deny-by-default Privacy Gate with an audit row.</li>
+<li><strong>G5:</strong> no hidden networking; each new use needs review. D1 allows only <code>ox-transport</code> after a gate <code>ALLOW</code>.</li>
+<li><strong>G8:</strong> deletion propagates.</li>
+<li><strong>G10:</strong> consent is bound to purpose and payload; a local preview never authorises delivery.</li>
+<li><strong>G11:</strong> no over-the-air code updates.</li>
+<li><strong>G13:</strong> credentials stay out of models.</li>
+</ul>
+<p>Where a recommendation needs one of these to change, it says so and lists the change as an owner decision.</p>
+<h3 id="25-how-to-read-each-item">2.5 How to read each item</h3>
+<p>Each item lists: <strong>Problem</strong>, <strong>Proposed change</strong>, <strong>App files and modules</strong>, <strong>Protocol and format impact</strong> (with portal support), <strong>Privacy and GDPR</strong>, <strong>Effort</strong>, <strong>Priority</strong> and <strong>HCI rationale</strong>.</p>
+<ul>
+<li><strong>Effort</strong> is for one experienced engineer: <strong>S</strong> up to 1 week, <strong>M</strong> 1 to 3 weeks, <strong>L</strong> more than 3 weeks. It excludes legal and owner review time.</li>
+<li><strong>Priority:</strong> <strong>Must</strong> means the loop or a legal duty fails without it. <strong>Should</strong> means a large usability gain. <strong>Could</strong> means valuable but optional.</li>
+</ul>
+<hr />
+<h2 id="3-group-a-required-to-close-the-loop">3. Group A: required to close the loop</h2>
+<h3 id="a-1-ox-transport-the-sealedv1-envelope-and-the-relay-client-slice-l-4">A-1. <code>ox-transport</code>, the <code>sealed.v1</code> envelope and the relay client (slice L-4)</h3>
+<ul>
+<li><strong>Problem.</strong> No byte can leave the phone, so the portal's inbox, receipts and replies have nothing to work with. Merchants see an empty inbox, and customers see "Subscribed" with no outcome.</li>
+<li>
+<p><strong>Proposed change.</strong> Implement <code>mobile/modules/ox-transport</code> exactly as approved in plan §5.4 and decision D1:</p>
+<ul>
+<li>one Swift module, the only place <code>URLSession</code> is allowed;</li>
+<li>certificate pinning to a single relay host;</li>
+<li>called only from one JavaScript entry point, which takes a gate <code>ALLOW</code> with reason <code>EXACT_USER_CONSENT</code> (or <code>DELETION_OF_DELIVERED_DATA</code>), its audit row ID and the sealed bytes.</li>
+</ul>
+<p>It speaks the portal's relay API (P7): <code>POST /envelopes</code> to submit and <code>GET /mailboxes/{mbx}</code> to fetch receipts and replies. The <code>sealed.v1</code> envelope carries only <code>schema</code>, <code>kind</code>, <code>partnerId</code>, <code>mailbox</code>, <code>enc</code>, <code>ct</code> and <code>sentAt</code>.</p>
+<p>Persist each delivered lead in a new local table: digest, mailbox ID, campaign ID, <code>EXACT_DELIVERY</code> consent and state. The gate's deletion rule needs that receipt later (<code>gate.ts</code>, <code>deletionRequest</code>: <code>PRIOR_DELIVERY_REQUIRED</code>). Enable <code>REVIEWED_SUMMARY_DELIVERY_V1</code> and <code>DELETION_REQUEST_V1</code> only in pilot builds.
+- <strong>App files and modules.</strong> New <code>mobile/modules/ox-transport/</code>; <code>mobile/src/platform/</code> (new <code>transport.ts</code>); <code>mobile/src/data/schema.ts</code> and <code>leads.ts</code> (delivered-lead table); <code>mobile/src/state/memory.ts</code> (gate construction with enabled protocols per build); <code>scripts/check_mobile.py</code> (allow-list <code>URLSession</code> only in <code>ox-transport</code>, plus a test that its only caller goes through the gate); <code>mobile/app.json</code> (App Transport Security stays strict).
+- <strong>Protocol and format impact.</strong> Adopts P1 (<code>sealed.v1</code>) and P7 (relay API). <strong>Portal support:</strong> both are implemented, with a local relay stand-in. The real L-3 relay must match.
+- <strong>Privacy and GDPR.</strong> This is the first app networking, already approved in D1. The relay sees ciphertext, partner ID and mailbox ID only, and keeps no IP logs beyond abuse counters (plan §5.2). The App Store privacy label changes from "Data Not Collected" (plan §7). The merchant becomes a controller of each lead, and OX is likely a processor for the relay. A DPA and privacy notice are required; counsel must confirm.
+- <strong>Effort.</strong> L. <strong>Priority.</strong> Must.
+- <strong>HCI rationale.</strong> Without delivery, the system cannot give the feedback that closes Norman's gulf of evaluation ("What's the current system state?", L02 p.31). The customer's action has invisible effects, which "lead to repeated execution of actions" (L02 p.56).</p>
+</li>
+</ul>
+<h3 id="a-2-leadv2-with-a-per-mailbox-replykey">A-2. <code>lead.v2</code> with a per-mailbox <code>replyKey</code></h3>
+<ul>
+<li><strong>Problem.</strong> <code>lead.v1</code> has no key for replies (plan §5.7 says replies are "sealed to your mailbox key", but no key is sent). The portal therefore cannot answer a <code>v1</code> lead, and the merchant's main action, making an offer, is blocked.</li>
+<li><strong>Proposed change.</strong> For each subscription, generate an X25519 key pair in <code>ox-crypto</code>. Keep the private key in the Keychain (<code>kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly</code>, as the existing summary key does). Put the public key in <code>lead.v2.replyKey</code>. The key sits inside the sealed, digested lead, so the relay cannot swap it. Add <code>openReply(enc, ct, mailboxKeyRef, partnerId)</code> to <code>ox-crypto</code>, using HPKE base mode with <code>info</code> <code>OX reply.v1</code> and the partner ID as AAD (protocols §7). Delete the key pair with the subscription.</li>
+<li><strong>App files and modules.</strong> <code>mobile/modules/ox-crypto/ios/</code> (key generation, open), <code>mobile/modules/ox-crypto/index.ts</code>, <code>mobile/src/core/leads/payload.ts</code> (<code>LeadPayloadV2</code>, <code>isValidLeadPayloadV2</code>, golden fixtures), <code>mobile/src/platform/sealer.ts</code>.</li>
+<li><strong>Protocol and format impact.</strong> Adopts P3. <strong>Portal support:</strong> it accepts <code>lead.v2</code> and replies only to <code>v2</code>. The Kotlin golden fixtures are frozen (guardrail 11), so <code>v2</code> needs new TypeScript-only fixtures, agreed with the owner.</li>
+<li><strong>Privacy and GDPR.</strong> A new random key per mailbox cannot be linked across merchants. This matches the mailbox ID rule in <code>payload.ts</code> (<code>mailboxId</code>).</li>
+<li><strong>Effort.</strong> M. <strong>Priority.</strong> Must.</li>
+<li><strong>HCI rationale.</strong> It enables the conversation the customer asked for when subscribing, so the system matches the customer's mental model of "subscribe, then receive offers" (L02 p.52).</li>
+</ul>
+<h3 id="a-3-catalogv2-receipt-key-and-verified-received-by-merchant">A-3. <code>catalog.v2</code> receipt key and verified "Received by merchant"</h3>
+<ul>
+<li><strong>Problem.</strong> Plan §5.5 requires a signed receipt before the app may say <em>Received by merchant</em>. <code>catalog.v1</code> has only the X25519 <code>leadKey</code>, which cannot sign. Without a receipt, the app would either over-claim delivery or show <em>Sent</em> forever.</li>
+<li><strong>Proposed change.</strong> Accept <code>catalog.v2</code>, which is <code>catalog.v1</code> plus a per-partner Ed25519 <code>receiptKey</code>. Keep <code>parseCatalog</code>'s exact-keys, reject-whole behaviour. Verify each <code>receipt.v1</code> fetched from the mailbox with the existing <code>OxCrypto.verifySignature</code>. Check <code>partnerId</code>, <code>leadDigest</code> and <code>replyTo</code> against the local delivered-lead row, and only then move the state to <em>Received by merchant</em>. Ignore unverifiable receipts, and record them in a diagnostic count without showing an error to the customer.</li>
+<li><strong>App files and modules.</strong> <code>mobile/src/core/leads/catalog.ts</code> (v2 parser, golden tests), new <code>mobile/src/core/leads/receipt.ts</code>, <code>mobile/src/data/leads.ts</code> (state transitions), <code>mobile/src/platform/catalog.ts</code>.</li>
+<li><strong>Protocol and format impact.</strong> Adopts P4. <strong>Portal support:</strong> it signs receipts in the browser. The redesign makes receipts automatic, which settles open question Q3 in favour of auto-signing on fetch.</li>
+<li><strong>Privacy and GDPR.</strong> No new data leaves the phone. A receipt helps the customer exercise and evidence their rights (GDPR Art. 7 and Art. 15).</li>
+<li><strong>Effort.</strong> M. <strong>Priority.</strong> Must.</li>
+<li><strong>HCI rationale.</strong> Nielsen heuristic 1, visibility of system status (L12 p.27). The status must be true, which is Norman's feedback and causality (L02 p.53, p.56).</li>
+</ul>
+<h3 id="a-4-correct-sealing-of-deletionv1-and-a-deletion-confirmation">A-4. Correct sealing of <code>deletion.v1</code>, and a deletion confirmation</h3>
+<ul>
+<li><strong>Problem.</strong> <code>seal()</code> in <code>mobile/src/platform/sealer.ts</code> accepts <code>DeletionPayloadV1</code> but calls <code>OxCrypto.sealLead</code>, whose <code>info</code> is fixed to <code>OX lead.v1</code> (<code>LeadSealer.swift</code> line 14). The portal opens deletions with <code>OX deletion.v1</code> (P2), so every deletion request from the current code would be rejected as <code>CANNOT_OPEN</code>, and the merchant could never honour it. The customer also has no way to know a deletion was carried out.</li>
+<li><strong>Proposed change.</strong><ol>
+<li>Pass the schema to native code and derive <code>info</code> from it (<code>OX lead.v1</code>, <code>OX lead.v2</code>, <code>OX deletion.v1</code>), with a golden test across the app and portal.</li>
+<li>Send the deletion through <code>DELETION_REQUEST_V1</code>. The gate needs no tap or fresh consent for it.</li>
+<li>Show the customer <em>Deletion requested</em> and then <em>Deletion confirmed by {merchant}</em> when a signed confirmation arrives. Propose <code>receipt.v1</code> with a <code>kind</code> of <code>lead</code> or <code>deletion</code>, or a separate <code>deletion-receipt.v1</code>, signed with the same <code>receiptKey</code>. The portal redesign item 6 ("automatic deletion handling") can produce it.</li>
+</ol>
+</li>
+<li><strong>App files and modules.</strong> <code>mobile/modules/ox-crypto/ios/LeadSealer.swift</code>, <code>OxCryptoModule.swift</code>, <code>mobile/src/platform/sealer.ts</code>, <code>mobile/src/data/leads.ts</code>, <code>mobile/src/app/lead/[merchantId].tsx</code>.</li>
+<li><strong>Protocol and format impact.</strong> Adopts P2. The deletion confirmation is a <strong>new proposal</strong> (call it P8) that needs portal and owner agreement. <strong>Portal support:</strong> P2 is implemented. P8 is not yet.</li>
+<li><strong>Privacy and GDPR.</strong> This directly supports the right to erasure (Art. 17) and the one-month response duty (Art. 12(3)). Counsel to confirm the deadline and evidence wording.</li>
+<li><strong>Effort.</strong> S for the sealing fix, M with the confirmation. <strong>Priority.</strong> Must. Fix the sealing before any pilot.</li>
+<li><strong>HCI rationale.</strong> Shneiderman's rule "design dialogs to yield closure". Error prevention and recovery (Nielsen heuristics 5 and 9, L12 p.27). A wrong <code>info</code> string is a silent failure the user can never diagnose (L02 p.82, error severity).</li>
+</ul>
+<h3 id="a-5-reply-inbox-in-the-app-slice-l-6">A-5. Reply inbox in the app (slice L-6)</h3>
+<ul>
+<li><strong>Problem.</strong> Merchants can write offers in the portal (<code>reply.v1</code>), but the app has no mailbox, so offers never reach a customer.</li>
+<li><strong>Proposed change.</strong> Fetch <code>GET /mailboxes/{mbx}</code> for the customer's active subscriptions <strong>when the customer opens OX or a subscription</strong>, as plan §5.7 requires (no background polling unless D-2 is approved). Then:<ul>
+<li>Open each reply with A-2.</li>
+<li><strong>Validate it again on the phone:</strong> canonical JSON, schema, <code>partnerId</code> equal to the subscription's partner, <code>inReplyTo</code> equal to a delivered lead's digest, title of 80 characters or fewer, body of 500 or fewer, no URLs, e-mail addresses or phone numbers. Protocols §7 says the phone should check again.</li>
+<li>Render it as plain text only: no links, images or rich text.</li>
+<li>Store the opened reply encrypted under the existing device key.</li>
+<li>Honour withdrawals (<code>DELETE …/replies/{id}</code> means "withdrawn by {merchant}").</li>
+<li>Delete expired offers locally a fixed time after <code>validUntil</code> (proposed: 30 days).</li>
+</ul>
+</li>
+<li><strong>App files and modules.</strong> New <code>mobile/src/core/offers/</code> (pure validation of <code>reply.v1</code>, golden tests), <code>mobile/src/data/</code> (offers repository and schema), <code>mobile/src/state/life-graph.tsx</code> (offers in the snapshot), screens in B-1.</li>
+<li><strong>Protocol and format impact.</strong> Adopts P6 and the mailbox read in P7. <strong>Portal support:</strong> implemented. Open question Q2 (does the relay delete a reply once fetched?) must be settled. The app should assume it may fetch a reply more than once and de-duplicate by <code>replyId</code>.</li>
+<li><strong>Privacy and GDPR.</strong> Fetching reveals to the relay that a mailbox is active, and when. That is acceptable under D3/D5 with no IP retention. Offers are direct marketing that the customer requested. Unsubscribing must also stop them (Art. 21(2)–(3) and ePrivacy Art. 13; counsel to confirm).</li>
+<li><strong>Effort.</strong> L. <strong>Priority.</strong> Must.</li>
+<li><strong>HCI rationale.</strong> It completes the user's goal in Norman's action cycle: the customer subscribed in order to receive offers (L02 p.27–28). The content rules are constraints that prevent misleading or unsafe content (L02 p.53).</li>
+</ul>
+<hr />
+<h2 id="4-group-b-merchant-value-feedback-campaigns-results">4. Group B: merchant value (feedback, campaigns, results)</h2>
+<h3 id="b-1-offer-wallet-and-a-show-at-counter-screen-with-the-redemption-code">B-1. Offer wallet and a "Show at counter" screen with the redemption code</h3>
+<ul>
+<li><strong>Problem.</strong> Portal redesign item 5 puts a redemption code inside each offer, and staff type it in at the counter to verify it and count its use. The current approved formats have no structured code field, so the code would sit inside the body text. The customer then has to find it in a paragraph and read it out at a busy counter, and staff may mistype it. Merchants get results only if this moment works.</li>
+<li><strong>Proposed change.</strong><ul>
+<li><strong>Offers list.</strong> Add an "Offers" section on home and on each partner's place screen, listing valid offers first (merchant, title, "Valid until Sun 14 Dec"), then used and expired ones.</li>
+<li><strong>Offer detail.</strong> Show title, body, validity and a primary button, <strong>Show at counter</strong>.</li>
+<li><strong>Counter screen.</strong> A full-screen, high-contrast card with the merchant's display name from the signed catalog, the offer title, and the code in very large monospaced type grouped in short chunks (for example <code>7KQ4 · M2XP</code>). VoiceOver reads it character by character. The screen has no time limit, an optional brightness boost, and works fully offline.</li>
+<li><strong>After the visit.</strong> The customer can tap <strong>Mark as used</strong>, which is local only, to move the offer to "Used".</li>
+<li><strong>Code field.</strong> Propose <code>reply.v2</code> with an optional structured <code>code</code> field. Until it exists, extract the code deterministically from the body with the portal's documented pattern, never with a model (guardrail 3).</li>
+</ul>
+</li>
+<li><strong>App files and modules.</strong> New screens <code>mobile/src/app/offers.tsx</code> and <code>mobile/src/app/offer/[id].tsx</code>; <code>mobile/src/components/</code> (offer row, counter card); <code>mobile/src/app/index.tsx</code> (home section); <code>mobile/src/app/relationship/[merchantId].tsx</code> (partner card); <code>mobile/src/ui/</code> (reuse <code>Card</code>, <code>Badge</code> and <code>Button</code>).</li>
+<li><strong>Protocol and format impact.</strong> It works with <code>reply.v1</code> and the portal's code-in-offer approach. <code>reply.v2.code</code> is a <strong>new proposal</strong> (P9): a format change in the portal composer and the app validator. <strong>Portal support:</strong> the counter check is being built now.</li>
+<li><strong>Privacy and GDPR.</strong> Showing a code at the counter sends nothing from the phone. Staff learn only what they witness: this person holds this offer. If the offer came from a narrow campaign, showing it reveals that the customer matched that campaign, for example "welcome back" reveals a lapse. C-4 explains this to the customer before they use the offer, and minimum campaign widths (portal Q1) limit it.</li>
+<li><strong>Effort.</strong> M. <strong>Priority.</strong> Must.</li>
+<li><strong>HCI rationale.</strong><ul>
+<li>Recognition rather than recall (L02 p.63; Nielsen heuristic 6).</li>
+<li>Chunking a short code respects short-term memory limits of 7 ± 2 items (L04 p.14; L02 p.26).</li>
+<li>Context of use: standing at a noisy counter, possibly shown to another person (L03 p.23).</li>
+<li>WCAG 2.2: 2.2.1 Timing Adjustable (no auto-dismiss); 1.4.3 contrast; 1.4.4 Resize Text.</li>
+</ul>
+</li>
+</ul>
+<h3 id="b-2-signed-catalog-and-campaign-updates-fetched-separately-from-app-releases">B-2. Signed catalog and campaign updates fetched separately from app releases</h3>
+<ul>
+<li><strong>Problem.</strong> Under D4, catalog and campaign changes reach phones only with an app release, so the portal must say "goes live with the next OX update, expected …" (redesign item 8). Merchants cannot run a seasonal or two-week campaign, and a compromised merchant key cannot be revoked quickly (portal Q5).</li>
+<li><strong>Proposed change.</strong> Keep the bundled catalog as the floor. In addition, fetch a signed catalog document through <code>ox-transport</code> on a fixed schedule (for example on app open, at most once a day). Rules for the downloaded catalog:<ul>
+<li>It is verified with the <strong>same pinned key</strong> and the same <code>verifyCatalog</code>. A failed verification falls back to the last good catalog.</li>
+<li><strong>Rollback protection:</strong> accept only an <code>issuedAt</code> newer than the current catalog's.</li>
+<li><strong>Expiry:</strong> add an <code>expiresAt</code>, after which partners are hidden rather than trusted.</li>
+<li><strong>Data only:</strong> the DSL is decoded by the existing <code>decodeCampaign</code>, and no code is accepted (guardrails 9 and 11).</li>
+<li><strong>Same request for everyone:</strong> the whole catalog, or at most a country-level shard, with no identifiers or cookies, so the request reveals nothing about the customer's shops.</li>
+</ul>
+</li>
+<li><strong>App files and modules.</strong> <code>mobile/src/platform/catalog.ts</code> (layered catalog source), <code>mobile/src/core/leads/catalog.ts</code> (<code>expiresAt</code>, monotonic check), <code>mobile/modules/ox-transport</code> (one new endpoint), <code>scripts/check_mobile.py</code> (endpoint allow-list).</li>
+<li><strong>Protocol and format impact.</strong> It changes decision D4 and is a new networking use under guardrail 5, so it <strong>needs an owner decision and its own review</strong>. It adds <code>expiresAt</code> to the catalog and a relay or static endpoint. <strong>Portal support:</strong> the portal's honest-timing copy (item 8) would change to "live within a day of OX approval".</li>
+<li><strong>Privacy and GDPR.</strong> The same request for every user means the downloaded data is not personal data about the customer. IP addresses are seen at the transport layer, so apply the relay's no-IP-logging rule. Counsel to confirm.</li>
+<li><strong>Effort.</strong> M. <strong>Priority.</strong> Should. It is the largest merchant usability gain after the loop itself.</li>
+<li><strong>HCI rationale.</strong> Efficiency (L02 p.75 and p.78) and matching the merchant's real-world timescale (Nielsen heuristic 2). It also allows an iterative, measured campaign practice (L03 p.14–15; L12 p.9).</li>
+</ul>
+<h3 id="b-3-wire-local-campaign-evaluation-into-the-app-campaign-aware-prompts">B-3. Wire local campaign evaluation into the app (campaign-aware prompts)</h3>
+<ul>
+<li><strong>Problem.</strong> <code>evaluateCampaign</code> exists, is golden-tested, and is never called from a screen or state module. The catalog carries campaign IDs but not definitions (portal P5). As a result, a merchant's campaign cannot change anything a customer sees, and leads always carry <code>campaignId: null</code>.</li>
+<li>
+<p><strong>Proposed change.</strong> Distribute campaign definitions (DSL v1 JSON) inside the signed catalog (P5). In the daily check (<code>dailyCheck</code> in <code>mobile/src/state/memory.ts</code>), evaluate each partner's active campaigns against that place's entry. Keep results on the phone. For an <code>ELIGIBLE</code> result, the agent may prompt once:</p>
+<blockquote>
+<p>"Coffee Lab has a welcome-back offer for its regulars. Review and send your interest?"</p>
+</blockquote>
+<p>The prompt opens C-1 with <code>campaignId</code> set. Treat <code>UNRESOLVED</code> results as "do not prompt" (guardrail 7), and never show a campaign's rule to the merchant's side. Limit prompts to one per partner per campaign.
+- <strong>App files and modules.</strong> <code>mobile/src/core/campaigns/</code> (no rule changes), <code>mobile/src/core/leads/catalog.ts</code> (campaign definitions in <code>catalog.v2</code>), <code>mobile/src/state/memory.ts</code>, <code>mobile/src/core/agent/</code> (a new agent message kind for campaign prompts).
+- <strong>Protocol and format impact.</strong> Adopts P5. Open question Q1 (minimum rule widths) should be enforced in <strong>OX catalog review and the phone decoder</strong>, not only in the portal, because the portal checks are "not a security boundary" (<code>campaign-dsl.md</code> §5). <strong>Portal support:</strong> it submits campaign JSON, and <code>catalog-tool</code> can bundle it in a development catalog.
+- <strong>Privacy and GDPR.</strong> Matching stays local and deterministic (guardrails 2 and 9). The merchant learns about a match only if the customer sends a lead naming the campaign, and narrow rules could make that a fact about the customer, hence the minimum widths. Local evaluation of purchase-derived states may count as profiling (Art. 4(4)), though not as a decision with legal or similarly significant effect (Art. 22). Counsel to confirm, and the privacy notice must describe it (L08 p.38).
+- <strong>Effort.</strong> M. <strong>Priority.</strong> Must, because without it campaigns have no effect.
+- <strong>HCI rationale.</strong> Direct guidance, the "next best" step offered at the right moment (L06 p.62), with the user keeping control (Shneiderman's "support internal locus of control").</p>
+</li>
+</ul>
+<h3 id="b-4-optional-offer-used-signal-sent-by-the-customer-offer_activation_v1">B-4. Optional "offer used" signal sent by the customer (<code>OFFER_ACTIVATION_V1</code>)</h3>
+<ul>
+<li><strong>Problem.</strong> Merchants want to know whether offers work. The counter code (portal item 5) already counts uses that staff type in, but missed entries undercount.</li>
+<li><strong>Proposed change.</strong> On the offer screen, after <strong>Show at counter</strong>, offer an explicit choice: <strong>Tell {merchant} I used it</strong>. One tap sends a sealed, minimal activation token through <code>OFFER_ACTIVATION_V1</code> and the relay. The gate already requires <code>userInitiated</code> and a campaign ID (<code>gate.ts</code>). Proposed token: <code>{schema:"activation.v1", partnerId, replyId, code, createdAt}</code>. Never send it automatically, never on a timer, and never in a batch.</li>
+<li><strong>App files and modules.</strong> <code>mobile/src/core/offers/</code> (token builder), <code>mobile/src/core/privacy/</code> (extend the protocol mapping), <code>mobile/src/data/</code> (audit), offer screen.</li>
+<li><strong>Protocol and format impact.</strong> The gate requires <code>campaignId</code> for <code>OFFER_ACTIVATION_V1</code>, but most replies answer a lead without a campaign. Either let replies carry a campaign ID, or adjust the gate rule to bind to a <code>replyId</code> instead. This changes the gate's golden behaviour and <strong>needs an owner decision</strong>. The token format is a <strong>new proposal</strong> (P10). <strong>Portal support:</strong> none yet. It would mark the code as used.</li>
+<li><strong>Privacy and GDPR.</strong> It reveals only what the counter already witnessed. It must not carry the mailbox key, timestamps finer than a day, or anything that links to other mailboxes. A DPIA note is needed. This adds little beyond the counter code, so it is optional.</li>
+<li><strong>Effort.</strong> M. <strong>Priority.</strong> Could.</li>
+<li><strong>HCI rationale.</strong> It gives the customer control and closure (Shneiderman), and avoids hidden data flows that would damage trust (L08 p.12–13, transparency and privacy agency).</li>
+</ul>
+<h3 id="b-5-fixed-one-tap-customer-responses-to-an-offer">B-5. Fixed, one-tap customer responses to an offer</h3>
+<ul>
+<li><strong>Problem.</strong> The merchant cannot tell a disinterested customer from an unreached one. Customers have no polite way to say "not for me" other than unsubscribing.</li>
+<li><strong>Proposed change.</strong> Under each offer, show two fixed responses: <strong>Thanks</strong> and <strong>No more offers like this</strong>. Each is a pre-written, reviewed payload sent only on tap, through a reviewed-summary style protocol with exact consent shown inline ("Sends 'No more offers like this' to Coffee Lab"). The second also lets the customer unsubscribe in the same step. There is no free text: customer-initiated chat stays out of scope, as the portal UX review §10 records.</li>
+<li><strong>App files and modules.</strong> Offer screen; <code>mobile/src/core/leads/payload.ts</code> (new response schema); gate mapping.</li>
+<li><strong>Protocol and format impact.</strong> A <strong>new payload class and protocol</strong> (P11) that needs gate review, plus portal display ("Customer said: No more offers like this"). <strong>Portal support:</strong> none yet.</li>
+<li><strong>Privacy and GDPR.</strong> Each response is its own consented send (guardrail 10). "No more offers like this" is an objection to direct marketing (Art. 21(3)), which the merchant must honour. Counsel to confirm.</li>
+<li><strong>Effort.</strong> M. <strong>Priority.</strong> Could. Run it after the pilot shows demand.</li>
+<li><strong>HCI rationale.</strong> User control and freedom (Nielsen heuristic 3), and a fixed menu based on recognition (L02 p.63).</li>
+</ul>
+<h3 id="b-6-verified-partner-identity-shown-the-same-way-everywhere">B-6. Verified partner identity, shown the same way everywhere</h3>
+<ul>
+<li><strong>Problem.</strong> The customer cannot tell a real partner from a look-alike shop name, and the merchant cannot tell how they appear in OX (portal UX review N-9).</li>
+<li><strong>Proposed change.</strong> Wherever a partner appears (subscribe sheet, offers, counter screen), show the catalog <code>displayName</code> and <code>purpose</code> with a small "OX partner" badge. Tapping it explains: "Listed in OX's signed partner list. OX checked this business; it can't see your purchases." Never show a merchant-supplied logo or link. Use the same layout the portal previews (portal N-9).</li>
+<li><strong>App files and modules.</strong> <code>mobile/src/ui/badge.tsx</code>, <code>mobile/src/app/lead/[merchantId].tsx</code>, offer screens.</li>
+<li><strong>Protocol and format impact.</strong> None. It uses existing catalog fields. <strong>Portal support:</strong> a preview is proposed (N-9).</li>
+<li><strong>Privacy and GDPR.</strong> None.</li>
+<li><strong>Effort.</strong> S. <strong>Priority.</strong> Should.</li>
+<li><strong>HCI rationale.</strong> Consistency and standards (Nielsen heuristic 4), and credible explanations (L08 p.53). Usable security means making the security property visible (L09 p.4).</li>
+</ul>
+<hr />
+<h2 id="5-group-c-customer-experience">5. Group C: customer experience</h2>
+<h3 id="c-1-one-review-and-send-flow-for-subscribing">C-1. One review-and-send flow for subscribing</h3>
+<ul>
+<li><strong>Problem.</strong> The current sheet (<code>lead/[merchantId].tsx</code>) records a local opt-in and says "Nothing is sent". Plan §3 then asks for a second review when a lead is ready to send. Once delivery exists, a customer who wants offers now would review the same text twice, minutes apart. The summary is also free text of up to 1,000 characters: the footnote says "No amounts, dates, purchase counts or identity", but nothing stops a customer typing a phone number or e-mail address, which decision D2 excludes from the pilot.</li>
+<li>
+<p><strong>Proposed change.</strong> One sheet with four parts, each on its own card:</p>
+<ol>
+<li><strong>To:</strong> the verified partner (B-6) and the purpose.</li>
+<li><strong>What you'll share:</strong> the exact text, editable.</li>
+<li><strong>What's never shared:</strong> name, contact details, amounts, dates, visit counts, places.</li>
+<li><strong>What happens next:</strong> "Coffee Lab can reply with offers for up to 30 days. You can stop at any time."</li>
+</ol>
+<p>The primary button is <strong>Send to Coffee Lab</strong>. One tap creates both the local subscription receipt and a fresh <code>EXACT_DELIVERY</code> consent bound to the exact <code>lead.v2</code> digest, then sends at once. A secondary <strong>Save for later</strong> keeps today's local-only behaviour. Add a deterministic check that blocks e-mail addresses, phone numbers and URLs in the summary and explains why (the same rule set the portal applies to replies). Keep the suggested wording short and true. The current "I have previously purchased from …" is good.
+- <strong>App files and modules.</strong> <code>mobile/src/app/lead/[merchantId].tsx</code>, <code>mobile/src/core/leads/index.ts</code> (contact-detail check), <code>mobile/src/data/leads.ts</code>.
+- <strong>Protocol and format impact.</strong> None beyond A-1 and A-2. Creating both receipts from one explicit tap <strong>needs owner confirmation</strong> that it satisfies guardrail 10. It is not silent: the exact payload is on screen when the customer taps.
+- <strong>Privacy and GDPR.</strong> Consent is specific, informed and unambiguous for this one lead (Art. 4(11), Art. 6(1)(a), Art. 7). The contact-detail check enforces D2 by design (Art. 25).
+- <strong>Effort.</strong> M. <strong>Priority.</strong> Must.
+- <strong>HCI rationale.</strong> Fewer steps for the same goal (efficiency, L02 p.78). Constraints that prevent errors (L02 p.53; Nielsen heuristic 5). A clear statement of what is and is not shared aligns the customer's mental model with the system (L02 p.52).</p>
+</li>
+</ul>
+<h3 id="c-2-a-delivery-timeline-that-never-over-claims">C-2. A delivery timeline that never over-claims</h3>
+<ul>
+<li><strong>Problem.</strong> The only states today are <em>Subscribed</em> and <em>Not subscribed</em>. Plan §5.5 defines <em>Ready to review → Approved → Sent to relay → Received by merchant</em> and forbids background retries with old consent.</li>
+<li>
+<p><strong>Proposed change.</strong> Show a compact timeline on the partner card and offer screens:</p>
+<ul>
+<li><em>Sent</em> (to OX's relay).</li>
+<li><em>Received by Coffee Lab</em> (verified receipt, A-3).</li>
+<li><em>Offer received</em> (A-5).</li>
+</ul>
+<p>Each step has a plain timestamp ("Today 10:04"). If sending fails: "Not sent. Your text is saved; sending again asks you to confirm." If more than 15 minutes have passed, <strong>Send again</strong> re-shows the exact text for a one-tap confirmation. Never show <em>Read</em>, <em>Seen</em> or <em>Delivered to phone</em>, because the system cannot know them (portal Q2).
+- <strong>App files and modules.</strong> <code>mobile/src/app/relationship/[merchantId].tsx</code>, <code>mobile/src/components/place-row.tsx</code> (status line), new <code>mobile/src/components/delivery-timeline.tsx</code>.
+- <strong>Protocol and format impact.</strong> None beyond A-1 and A-3.
+- <strong>Privacy and GDPR.</strong> It supports transparency (Art. 12).
+- <strong>Effort.</strong> S. <strong>Priority.</strong> Must.
+- <strong>HCI rationale.</strong>
+- Visibility of system status (Nielsen heuristic 1; L11 p.43).
+- Feedback after each meaningful action (L02 p.53).
+- Recoverable errors (Nielsen heuristic 9).
+- Honesty matches the transparency principle (L08 p.12).</p>
+</li>
+</ul>
+<h3 id="c-3-unsubscribe-and-deletion-that-the-customer-controls-and-can-see">C-3. Unsubscribe and deletion that the customer controls and can see</h3>
+<ul>
+<li><strong>Problem.</strong> Three issues:<ol>
+<li><strong>No confirmation.</strong> <strong>Unsubscribe</strong> acts immediately (<code>lead/[merchantId].tsx</code>: <code>haptic.remove(); unsubscribe(current.id)</code>). Once delivery exists, it will send an irreversible deletion request.</li>
+<li><strong>Silent withdrawal.</strong> <code>reconcileLeads</code> withdraws every subscription whose merchant no longer matches (<code>withdrawUnmatched</code> in <code>mobile/src/data/leads.ts</code>). That covers both the customer deleting purchases, which must propagate (guardrail 8), and evidence simply ageing: under 4 purchases in 365 days, or confidence dropping. In the second case the customer is not told. After delivery it would send deletion requests the customer never chose, and it would remove exactly the lapsed regulars that "welcome back" campaigns target.</li>
+<li><strong>No visible effect.</strong> The customer cannot see that deletion happened.</li>
+</ol>
+</li>
+<li>
+<p><strong>Proposed change.</strong></p>
+<ul>
+<li><strong>Confirmation.</strong> One confirmation sheet: "Stop offers from Coffee Lab? We'll ask Coffee Lab to delete what you sent. Offers you already have will be removed from this iPhone." Buttons: <strong>Stop offers</strong> (destructive style) and <strong>Cancel</strong>. Keep it to one step, so withdrawing is as easy as subscribing (Art. 7(3)).</li>
+<li><strong>Status.</strong> Then show <em>Deletion requested</em> and, once confirmed (A-4), <em>Coffee Lab confirmed deletion on 3 Dec</em>.</li>
+<li><strong>Separate the two automatic cases:</strong><ul>
+<li><strong>Evidence removed by the customer:</strong> withdraw and send the deletion request (guardrail 8), and tell the customer in the agent thread ("You removed Coffee Lab's purchases, so OX asked Coffee Lab to delete your earlier message").</li>
+<li><strong>Evidence aged out:</strong> keep the subscription. Hide the Subscribe button for <em>new</em> subscriptions, but let existing offers continue until the customer stops them. Optionally, ask once: "Keep offers from Coffee Lab?"</li>
+</ul>
+</li>
+</ul>
+<p>This split is a policy change and <strong>needs an owner decision</strong>.
+- <strong>App files and modules.</strong> <code>mobile/src/app/lead/[merchantId].tsx</code>, <code>mobile/src/data/leads.ts</code> (<code>withdrawUnmatched</code> reason codes), <code>mobile/src/state/memory.ts</code> (<code>reconcileLeads</code>), <code>mobile/src/core/agent/</code> (explanatory message).
+- <strong>Protocol and format impact.</strong> None beyond A-4.
+- <strong>Privacy and GDPR.</strong> Withdrawal of consent (Art. 7(3)), erasure (Art. 17) and objection to direct marketing (Art. 21(3)). Silent automatic deletion requests are not a privacy harm, but they undermine data accuracy and the customer's choice. Counsel to confirm the approach for aged-out evidence.
+- <strong>Effort.</strong> M. <strong>Priority.</strong> Must.
+- <strong>HCI rationale.</strong> User control and freedom, and error prevention for destructive actions (Nielsen heuristics 3 and 5). Shneiderman's "permit easy reversal of actions" and "support internal locus of control". It also avoids invisible system effects (L02 p.56).</p>
+</li>
+</ul>
+<h3 id="c-4-why-am-i-seeing-this-for-every-subscribe-button-and-offer">C-4. "Why am I seeing this?" for every Subscribe button and offer</h3>
+<ul>
+<li><strong>Problem.</strong> The reason string <code>matchLead</code> produces is generic ("Your local purchase history includes this merchant. Nothing is shared by matching."). Offers will arrive with no explanation of why this shop is writing, or what the shop knows. Customers may assume tracking, and that undermines trust in a privacy-first product.</li>
+<li>
+<p><strong>Proposed change.</strong> Add a <strong>Why am I seeing this?</strong> disclosure, using the existing <code>Disclosure</code> component, generated deterministically at three levels (SAP's minimum, simple and expert levels, L08 p.43):</p>
+<ul>
+<li><strong>Minimum (always visible):</strong> "Because you're a regular at Coffee Lab and it's an OX partner."</li>
+<li><strong>Simple:</strong> "OX saw 4 or more purchases there in the past year, on this iPhone. Coffee Lab doesn't know this. It only knows what you chose to send."</li>
+<li><strong>Contrastive:</strong> "Why not other shops? Only OX partners can make offers."</li>
+<li><strong>For campaign offers:</strong> "This offer is for customers who haven't visited for a while. Showing it at the counter tells staff that."</li>
+<li><strong>Link:</strong> "What Coffee Lab knows about you", which opens the exact text the customer sent (from the delivered-lead record).</li>
+</ul>
+<p>Do not involve the language model in deciding what to say. The model may at most rephrase validated facts (guardrail 12).
+- <strong>App files and modules.</strong> <code>mobile/src/core/leads/index.ts</code> (structured reasons instead of one string), offer screens, <code>mobile/src/app/relationship/[merchantId].tsx</code>.
+- <strong>Protocol and format impact.</strong> None.
+- <strong>Privacy and GDPR.</strong> It supports the duty to inform (Art. 13, Art. 15(1)(h)) and gives meaningful information about the logic involved in automated processing (L08 p.38).
+- <strong>Effort.</strong> S. <strong>Priority.</strong> Should.
+- <strong>HCI rationale.</strong>
+- Explanations should be contrastive, selective and credible (L08 p.53).
+- Allow for questions (L08 p.41).
+- Help users build correct mental models and trust (L08 p.46–47).
+- Link annotation: say what is behind an item (L06 p.63).</p>
+</li>
+</ul>
+<h3 id="c-5-what-youve-shared-a-ledger-read-from-the-egress-audit">C-5. "What you've shared": a ledger read from the egress audit</h3>
+<ul>
+<li><strong>Problem.</strong> Every gate decision is already audited (<code>SqlEgressAuditLog</code>, used in <code>mobile/src/data/leads.ts</code>), but the customer cannot see it. The Privacy screen (<code>mobile/src/app/privacy.tsx</code>, "Partner offers") describes the policy, not what actually happened.</li>
+<li><strong>Proposed change.</strong> Add a <strong>What you've shared</strong> list under Privacy. Each row names the recipient, what was sent ("Your message to Coffee Lab", "Deletion request", "Used-offer note"), when, and the current status. Tapping a row shows the exact text, while it is still held locally. Add an <strong>Export</strong> button that produces a local file the customer can keep. Never upload it.</li>
+<li><strong>App files and modules.</strong> <code>mobile/src/app/privacy.tsx</code>, new <code>mobile/src/app/shared.tsx</code>, <code>mobile/src/data/repositories.ts</code> (audit query).</li>
+<li><strong>Protocol and format impact.</strong> None.</li>
+<li><strong>Privacy and GDPR.</strong> It supports the right of access and accountability (Art. 15, Art. 5(2)) and gives the customer evidence if a merchant disputes a deletion.</li>
+<li><strong>Effort.</strong> M. <strong>Priority.</strong> Should.</li>
+<li><strong>HCI rationale.</strong> Decision processes must be reviewable (IBM, L08 p.41–42). Transparency and agency over one's data (L08 p.12–13).</li>
+</ul>
+<h3 id="c-6-a-safe-path-when-the-customer-changes-iphone">C-6. A safe path when the customer changes iPhone</h3>
+<ul>
+<li><strong>Problem.</strong> OX memory is excluded from backups (<code>privacy.tsx</code>, "Backups"). On a new iPhone, mailbox keys, delivered-lead records and offers are gone. The customer can no longer read replies or send a deletion request, and the merchant keeps sending into a dead mailbox until the 30-day relay retention expires.</li>
+<li>
+<p><strong>Proposed change.</strong> Before the problem occurs: in Settings, explain "Offers and subscriptions stay on this iPhone. On a new iPhone, subscribe again." Offer <strong>Stop all offers</strong>, which sends deletion requests for every subscription, as a one-tap step before switching phones. Longer term, the owner could choose between:</p>
+<ul>
+<li>an encrypted, customer-held export of mailbox keys and delivered-lead records (a file the customer stores, protected with a passphrase or passkey); or</li>
+<li>syncing <em>only</em> mailbox keys through iCloud Keychain.</li>
+</ul>
+<p>Either option is an owner decision under guardrail 1.
+- <strong>App files and modules.</strong> <code>mobile/src/app/privacy.tsx</code>, <code>mobile/src/data/leads.ts</code>, <code>mobile/modules/ox-crypto</code>.
+- <strong>Protocol and format impact.</strong> None for the short-term step.
+- <strong>Privacy and GDPR.</strong> It reduces the risk of orphaned data at merchants (storage limitation, Art. 5(1)(e)).
+- <strong>Effort.</strong> S for the short-term step, M or L for export. <strong>Priority.</strong> Should.
+- <strong>HCI rationale.</strong> Error prevention for a predictable, high-severity situation (L02 p.82; L12 p.35, severity 3).</p>
+</li>
+</ul>
+<h3 id="c-7-a-complete-fictional-walkthrough-in-the-sample-memory">C-7. A complete fictional walkthrough in the sample memory</h3>
+<ul>
+<li><strong>Problem.</strong> The fictional Coffee Lab sample (<code>mobile/src/data/partners.ts</code>, <code>SAMPLE_PARTNERS</code>) stops at Subscribe. New users and usability-test participants cannot see a lead's outcome without a real merchant (D7 is open).</li>
+<li>
+<p><strong>Proposed change.</strong> In the sample memory, simulate the whole loop on the phone, with no networking:</p>
+<ul>
+<li><em>Sent</em> and then <em>Received by Coffee Lab (sample)</em>;</li>
+<li>a fictional offer with a code and <strong>Show at counter</strong>;</li>
+<li><em>Mark as used</em>;</li>
+<li>unsubscribe with <em>Deletion confirmed (sample)</em>.</li>
+</ul>
+<p>Every simulated step is labelled "Sample". This lets the team run the usability study in section 7 before L-5.
+- <strong>App files and modules.</strong> <code>mobile/src/data/sample.ts</code>, <code>mobile/src/data/partners.ts</code>, offer screens.
+- <strong>Protocol and format impact.</strong> None. Sample data never leaves the phone (the gate's <code>SAMPLE_BOUNDARY</code> and the <code>demo</code> flag).
+- <strong>Privacy and GDPR.</strong> None.
+- <strong>Effort.</strong> S. <strong>Priority.</strong> Could. Should, if the pilot merchant is delayed.
+- <strong>HCI rationale.</strong> Learnability (L02 p.75–77). Prototyping and evaluation with users before release (L03 p.42–43; L12 p.44–48).</p>
+</li>
+</ul>
+<h3 id="c-8-small-consistency-fixes-found-while-reviewing">C-8. Small consistency fixes found while reviewing</h3>
+<ul>
+<li><code>place-row.tsx</code> decides <code>subscribed</code> by merchant only, but the place screen checks merchant and recipient (<code>relationship/[merchantId].tsx</code>). Align them, so a place with two partners cannot show the wrong state.</li>
+<li>The Privacy screen's "Partner offers" card says "Nothing is sent". Update it with the delivery release so it describes the live behaviour (C-5).</li>
+<li>Do not show the word "lead" to customers anywhere. Use "your message to Coffee Lab". Merchants keep "lead" only if the portal's vocabulary item 10 does (D-4).</li>
+<li><strong>Effort.</strong> S. <strong>Priority.</strong> Should.</li>
+<li><strong>HCI rationale.</strong> Consistency and standards (Nielsen heuristic 4); match with the real world (Nielsen heuristic 2).</li>
+</ul>
+<hr />
+<h2 id="6-group-d-platform-notifications-and-accessibility">6. Group D: platform, notifications and accessibility</h2>
+<h3 id="d-1-notification-policy-for-offers">D-1. Notification policy for offers</h3>
+<ul>
+<li><strong>Problem.</strong> Offers are marketing. Done badly, they destroy trust and breach App Store rules. Today the app's only notifications are agent messages, under one opt-in ("Notifications from OX"; welcome text in <code>mobile/src/core/agent/notifications.ts</code>).</li>
+<li><strong>Proposed change.</strong><ol>
+<li><strong>Local notifications only.</strong> No remote push service, because push would add a device token, which is a persistent identifier, and a server that knows when to wake which phone (guardrail 5).</li>
+<li><strong>A separate opt-in:</strong> "Offers from partners", off by default, asked the first time an offer arrives rather than at setup. It is a separate category, so iOS settings can turn it off independently.</li>
+<li><strong>Content hidden on the lock screen by default.</strong> Show "New offer from a partner" and leave out the merchant's name, because the name alone reveals a shopping relationship.</li>
+<li><strong>Limits.</strong> At most one offer notification per partner per 7 days. Quiet hours follow iOS Focus. Use the <code>passive</code> or <code>active</code> interruption level, never <code>timeSensitive</code>.</li>
+<li><strong>Expiry reminder.</strong> At most one per offer ("Your Coffee Lab offer ends tomorrow"), computed on the phone from <code>validUntil</code>, with an off switch.</li>
+<li><strong>Muting.</strong> Add a per-partner "Mute offers" control without unsubscribing.</li>
+</ol>
+</li>
+<li><strong>App files and modules.</strong> <code>mobile/modules/ox-notifications/ios/OxNotificationsModule.swift</code> (category, interruption level, hidden preview), <code>mobile/src/platform/notifications.ts</code>, <code>mobile/src/core/agent/notifications.ts</code> (new message kind with caps), <code>mobile/src/app/privacy.tsx</code> (switches).</li>
+<li><strong>Protocol and format impact.</strong> None.</li>
+<li><strong>Privacy and GDPR.</strong> Direct marketing needs specific consent. App Store Review Guideline 4.5.4 requires explicit opt-in and an opt-out for promotional notifications. Counsel to confirm the ePrivacy treatment of local notifications.</li>
+<li><strong>Effort.</strong> M. <strong>Priority.</strong> Should.</li>
+<li><strong>HCI rationale.</strong><ul>
+<li>Calm technology: capture attention only when necessary (L10 p.21).</li>
+<li>Persuasive technology must respect the user's state and must not manipulate (L05 p.27–28).</li>
+<li>No fake urgency.</li>
+<li>Apple HIG, Notifications.</li>
+</ul>
+</li>
+</ul>
+<h3 id="d-2-when-the-app-checks-the-mailbox">D-2. When the app checks the mailbox</h3>
+<ul>
+<li><strong>Problem.</strong> Plan §5.7 allows fetching replies only when the customer opens a subscription. Merchants' offers may then sit unseen for weeks, which hurts both sides.</li>
+<li><strong>Proposed change.</strong><ul>
+<li><strong>Default:</strong> fetch every active mailbox when the customer opens OX (one request per mailbox, all at once).</li>
+<li><strong>Option for the owner:</strong> also fetch during the existing daily background refresh (<code>com.personalagent.oxagent.daily</code> in <code>app.json</code>). This is background networking, so it needs an owner decision and review under guardrail 5.</li>
+<li><strong>Mitigation:</strong> fetch all mailboxes together at a randomised time inside the iOS window, so timing does not reveal which shop matters.</li>
+</ul>
+</li>
+<li><strong>App files and modules.</strong> <code>mobile/src/state/memory.ts</code> (<code>dailyCheck</code>, <code>handleNativeWork</code>), <code>mobile/modules/ox-transport</code>.</li>
+<li><strong>Protocol and format impact.</strong> None.</li>
+<li><strong>Privacy and GDPR.</strong> It reveals to the relay that mailboxes are active. No IP retention (D3/D5). Counsel to confirm.</li>
+<li><strong>Effort.</strong> S. <strong>Priority.</strong> Should for the on-open fetch; Could for the background fetch.</li>
+<li><strong>HCI rationale.</strong> Timely feedback (Nielsen heuristic 1) balanced with calm technology (L10 p.21).</li>
+</ul>
+<h3 id="d-3-accessibility-of-every-new-screen">D-3. Accessibility of every new screen</h3>
+<ul>
+<li><strong>Problem.</strong> The existing UI already respects Dynamic Type (<code>place-row.tsx</code>, "the row grows with the text size") and 44-point targets (<code>ui/button.tsx</code>). New flows, especially the counter screen, add new risks.</li>
+<li><strong>Proposed change.</strong> For every new screen:<ul>
+<li><strong>Dynamic Type</strong> up to the accessibility sizes, with no truncation of codes, merchant names or validity dates.</li>
+<li><strong>VoiceOver:</strong><ul>
+<li>every status is announced when it changes (WCAG 4.1.3);</li>
+<li>codes are read character by character;</li>
+<li>timeline steps are announced as a list with their states.</li>
+</ul>
+</li>
+<li><strong>Contrast:</strong> AA in light and dark themes (WCAG 1.4.3, 1.4.11), and state never shown by colour alone (WCAG 1.4.1).</li>
+<li><strong>Targets:</strong> at least 44 × 44 points (HIG; WCAG 2.5.8 minimum 24 × 24).</li>
+<li><strong>Time limits:</strong> none on the counter screen (WCAG 2.2.1).</li>
+<li><strong>Motion:</strong> Reduce Motion respected through the existing <code>mobile/src/ui/motion.tsx</code>.</li>
+<li><strong>Redemption:</strong> never require a QR scan only; the code must also be readable and typeable.</li>
+<li><strong>Authentication:</strong> none of the new flows may require a cognitive test (WCAG 3.3.8).</li>
+</ul>
+</li>
+<li><strong>App files and modules.</strong> All new screens; <code>mobile/src/ui/</code>.</li>
+<li><strong>Protocol and format impact.</strong> None.</li>
+<li><strong>Privacy and GDPR.</strong> None. It also supports the European Accessibility Act, which applies from June 2025 to some consumer services. Counsel to confirm whether OX is in scope.</li>
+<li><strong>Effort.</strong> S per screen, built in rather than added later. <strong>Priority.</strong> Must.</li>
+<li><strong>HCI rationale.</strong> Inclusivity (L08 p.12, fairness and accessibility), WCAG 2.2 AA, and the Apple HIG Accessibility guidance.</li>
+</ul>
+<h3 id="d-4-one-vocabulary-across-app-portal-and-counter">D-4. One vocabulary across app, portal and counter</h3>
+<ul>
+<li><strong>Problem.</strong> Customer, staff and merchant must use the same words at the counter: <em>offer</em>, <em>code</em>, <em>subscribe</em>, <em>stop offers</em>. The portal is adopting merchant vocabulary (redesign item 10). The app currently uses "Subscribe", "Partner offers" and "Offers from …".</li>
+<li><strong>Proposed change.</strong> Agree a shared glossary with the portal (its UX review §8). In the app, use "offer", "code", "Show at counter", "Stop offers" and "your message to {shop}". Never show customers "lead", "mailbox", "receipt", "digest" or "sealed".</li>
+<li><strong>App files and modules.</strong> Strings across <code>mobile/src/app/</code> and <code>mobile/src/components/</code>.</li>
+<li><strong>Protocol and format impact.</strong> None.</li>
+<li><strong>Privacy and GDPR.</strong> Plain language is required for consent and information (Art. 7(2), Art. 12(1)).</li>
+<li><strong>Effort.</strong> S. <strong>Priority.</strong> Should.</li>
+<li><strong>HCI rationale.</strong> Match between the system and the real world, and consistency (Nielsen heuristics 2 and 4; L02 p.52).</li>
+</ul>
+<h3 id="d-5-greek-and-english-for-the-cyprus-pilot">D-5. Greek and English for the Cyprus pilot</h3>
+<ul>
+<li><strong>Problem.</strong> No localisation framework is present in <code>mobile/src</code> (no <code>i18n</code> or <code>expo-localization</code>). Many Cypriot customers and counter staff will expect Greek, and the code at the counter must be readable in both languages.</li>
+<li><strong>Proposed change.</strong> Externalise strings and add Greek, starting with the subscribe, offer and counter screens and the privacy texts. Use a Latin-only, unambiguous alphabet for codes (no <code>0/O</code> or <code>1/I/l</code>), so codes read the same in either language.</li>
+<li><strong>App files and modules.</strong> <code>mobile/src/</code> strings; <code>mobile/app.json</code> (supported locales).</li>
+<li><strong>Protocol and format impact.</strong> None. Ask the portal to use the same code alphabet.</li>
+<li><strong>Privacy and GDPR.</strong> Information must be intelligible to the data subject (Art. 12(1)).</li>
+<li><strong>Effort.</strong> M. <strong>Priority.</strong> Could; Should if the pilot merchant serves mainly Greek speakers.</li>
+<li><strong>HCI rationale.</strong> Context of use and user characteristics (L03 p.23). Cultural background affects processing (L04 p.45).</li>
+</ul>
+<h3 id="d-6-usability-evaluation-without-analytics">D-6. Usability evaluation without analytics</h3>
+<ul>
+<li><strong>Problem.</strong> Guardrail 5 forbids analytics and telemetry, so the team cannot measure funnels in production.</li>
+<li>
+<p><strong>Proposed change.</strong> Use the sample walkthrough (C-7) and TestFlight builds for moderated tests:</p>
+<ul>
+<li>5 to 8 customers per round, plus counter staff from the pilot merchant;</li>
+<li>think-aloud and task success;</li>
+<li>SEQ after each task and SUS at the end;</li>
+<li>a short trust questionnaire.</li>
+</ul>
+<p>Run a cognitive walkthrough of C-1, C-3 and B-1 before coding (L12 p.21–22). The portal's test plan (UX review §11) can be joined, so the counter moment is tested with both sides at once.
+- <strong>App files and modules.</strong> None.
+- <strong>Protocol and format impact.</strong> None.
+- <strong>Privacy and GDPR.</strong> Recordings need participant consent and must use fictional data.
+- <strong>Effort.</strong> S per round. <strong>Priority.</strong> Should.
+- <strong>HCI rationale.</strong> Iterative, user-centred design (L03 p.14–16; L12 p.9). Experimental and exploratory evaluation (L12 p.44–50).</p>
+</li>
+</ul>
+<hr />
+<h2 id="7-suggested-sequencing">7. Suggested sequencing</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Content</th>
+<th>Depends on</th>
+<th>Unblocks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>0. Decisions (2 weeks)</strong></td>
+<td>Owner decisions in section 9 (Q-A to Q-H); counsel review of section 8; agree P1–P7, plus new P8–P11 as needed</td>
+<td>none</td>
+<td>everything</td>
+</tr>
+<tr>
+<td><strong>1. Correctness (1 week)</strong></td>
+<td>A-4 sealing fix; C-8 consistency fixes; C-3 confirmation sheet; D-4 glossary</td>
+<td>none</td>
+<td>safe pilot</td>
+</tr>
+<tr>
+<td><strong>2. Loop, pilot build only (6–8 weeks)</strong></td>
+<td>A-1 transport and relay client; A-2 <code>lead.v2</code>; A-3 receipts; A-4 deletion status; C-1 single review-and-send; C-2 timeline; C-3 aged-out policy; D-3 accessibility built in</td>
+<td>phase 0, L-3 relay</td>
+<td>first real lead (L-5)</td>
+</tr>
+<tr>
+<td><strong>3. Offers (4–6 weeks)</strong></td>
+<td>A-5 inbox; B-1 wallet and counter screen; C-4 explanations; D-1 notifications; D-2 on-open fetch; C-7 sample walkthrough</td>
+<td>phase 2, D7 pilot merchant</td>
+<td>first redeemed offer</td>
+</tr>
+<tr>
+<td><strong>Evaluation round 1</strong></td>
+<td>D-6 with customers and counter staff of the pilot merchant</td>
+<td>phase 3</td>
+<td>iteration</td>
+</tr>
+<tr>
+<td><strong>4. Campaigns (4–6 weeks)</strong></td>
+<td>B-3 local evaluation and prompts (P5, Q1 minimum widths in OX review and decoder); B-6 verified partner badge; C-5 ledger</td>
+<td>phase 3</td>
+<td>campaign-tagged leads</td>
+</tr>
+<tr>
+<td><strong>5. Speed (3–4 weeks)</strong></td>
+<td>B-2 signed catalog fetch with rollback protection and expiry; faster revocation</td>
+<td>owner change to D4</td>
+<td>campaigns live within a day</td>
+</tr>
+<tr>
+<td><strong>6. Options</strong></td>
+<td>B-4 used signal; B-5 fixed responses; C-6 export; D-2 background fetch; D-5 Greek</td>
+<td>evidence from evaluation</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>The pilot can run after phase 3. Phases 4 and 5 are where merchants feel the largest speed-up.</p>
+<hr />
+<h2 id="8-what-stays-ruled-out-and-why">8. What stays ruled out, and why</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Idea</th>
+<th>Why it stays out</th>
+<th>Guardrail or rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Showing merchants who matched a campaign, how many matched, or match rates</td>
+<td>It reveals behavioural profiles. <code>ANONYMOUS_CAMPAIGN_ELIGIBILITY_V1</code> exists in the gate but should stay disabled for merchant use.</td>
+<td>G1, G4; portal UX review §10</td>
+</tr>
+<tr>
+<td>Campaign-linked metrics sent from phones</td>
+<td>The gate denies <code>PRIVACY_SAFE_METRIC_V1</code> with a campaign ID (<code>gate.ts</code>: "Campaign-linked metrics could re-identify eligibility")</td>
+<td>G4</td>
+</tr>
+<tr>
+<td>Read receipts, "seen" or "opened" signals</td>
+<td>They are behavioural signals the customer did not choose to send, and would over-claim (C-2)</td>
+<td>G10; honesty</td>
+</tr>
+<tr>
+<td>Identity, contact details, amounts, visit counts, purchase history or places in any payload</td>
+<td>Restricted payloads are local-only; D2 excludes contact details from the pilot</td>
+<td>G1, G4, D2</td>
+</tr>
+<tr>
+<td>Remote push notifications</td>
+<td>Device tokens are persistent identifiers, and the server would learn timing</td>
+<td>G5</td>
+</tr>
+<tr>
+<td>Campaign rules or offer logic delivered as code, or over-the-air JavaScript updates</td>
+<td>Campaigns are data in a typed DSL; code updates are forbidden</td>
+<td>G9, G11</td>
+</tr>
+<tr>
+<td>A model deciding eligibility, wording what is sent without review, or redeeming offers</td>
+<td>Deterministic logic first; models are not the security authority</td>
+<td>G2, G3, G12</td>
+</tr>
+<tr>
+<td>Location- or branch-based targeting</td>
+<td>The DSL has no location operator, and visits stay local (<code>docs/visits-design.md</code>)</td>
+<td>G1, G9</td>
+</tr>
+<tr>
+<td>Free-text customer chat with merchants</td>
+<td>Each send is its own consented payload; fixed responses (B-5) are the most allowed</td>
+<td>G10; portal UX review §10</td>
+</tr>
+<tr>
+<td>Automatic re-sending of leads</td>
+<td>Consent expires after 15 minutes and must be fresh for each send</td>
+<td>G10; plan §5.5</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Aggregates that could be allowed later, only with OX owner and legal agreement.</strong> Counts computed by the merchant from codes typed at the counter (portal item 5) already give per-offer results without phone data. If more is ever wanted, for example "how many customers saw this campaign", it would need all of the following:</p>
+<ul>
+<li>a new gate protocol;</li>
+<li>a threshold of at least k = 10 per reported cell, with small cells suppressed;</li>
+<li>coarse time buckets (a week);</li>
+<li>added noise (differential privacy);</li>
+<li>no linkage to mailboxes;</li>
+<li>a DPIA.</li>
+</ul>
+<p>This document does not recommend it for the pilot.</p>
+<hr />
+<h2 id="9-open-questions-for-the-ox-owner">9. Open questions for the OX owner</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Question</th>
+<th>Recommendation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q-A</td>
+<td>Agree portal proposals P1–P7 as the app's wire formats?</td>
+<td>Yes, with the A-4 <code>info</code> fix and new TypeScript-only golden fixtures</td>
+</tr>
+<tr>
+<td>Q-B</td>
+<td>May one explicit tap on <strong>Send</strong> create both the local subscription and the exact-delivery consent (C-1)?</td>
+<td>Yes; the exact payload is on screen, so the consent is not silent</td>
+</tr>
+<tr>
+<td>Q-C</td>
+<td>When evidence ages out, keep the subscription instead of withdrawing it and sending a deletion request (C-3)?</td>
+<td>Keep it; withdraw only when the customer removes evidence or stops offers</td>
+</tr>
+<tr>
+<td>Q-D</td>
+<td>Change D4: allow signed catalog and campaign updates to be fetched separately from releases (B-2)?</td>
+<td>Yes, with rollback protection, expiry, the same request for everyone, and the same pinned key</td>
+</tr>
+<tr>
+<td>Q-E</td>
+<td>Background mailbox fetch in the daily refresh (D-2)?</td>
+<td>Not for the pilot; review after evaluation round 1</td>
+</tr>
+<tr>
+<td>Q-F</td>
+<td>Structured <code>code</code> in <code>reply.v2</code> (P9), a deletion confirmation (P8), an activation token (P10), fixed responses (P11)?</td>
+<td>P8 and P9 now; P10 and P11 after the pilot</td>
+</tr>
+<tr>
+<td>Q-G</td>
+<td><code>OFFER_ACTIVATION_V1</code> requires a campaign ID; bind it to a <code>replyId</code> instead?</td>
+<td>Decide together with Q-F (P10)</td>
+</tr>
+<tr>
+<td>Q-H</td>
+<td>Customer-held export or iCloud Keychain sync of mailbox keys (C-6)?</td>
+<td>Start with "Stop all offers" before a phone change; decide on export after the pilot</td>
+</tr>
+<tr>
+<td>Q-I</td>
+<td>Minimum campaign rule widths (portal Q1): enforce them in OX catalog review and the phone decoder?</td>
+<td>Yes; the portal's checks are not a security boundary</td>
+</tr>
+<tr>
+<td>Q-J</td>
+<td>Localise to Greek before the pilot (D-5)?</td>
+<td>Depends on the pilot merchant (D7)</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="10-legal-and-compliance-note">10. Legal and compliance note</h2>
+<p>All GDPR, ePrivacy, accessibility-law and App Store statements in this document are engineering readings for planning purposes. They must be confirmed by legal counsel under Cyprus and EU law before implementation, in particular:</p>
+<ul>
+<li>the controller and processor roles of the merchant and OX;</li>
+<li>the legal basis for each send (Art. 6(1)(a));</li>
+<li>whether local campaign evaluation is profiling under Art. 4(4), and the information required under Art. 13–15;</li>
+<li>erasure and objection deadlines (Art. 12(3), 17, 21);</li>
+<li>the treatment of offers as direct marketing under the ePrivacy Directive;</li>
+<li>the App Store privacy label and Guideline 4.5.4;</li>
+<li>whether the European Accessibility Act applies;</li>
+<li>the DPIA for any optional signal (B-4, B-5) or aggregate.</li>
+</ul>
+<p>Nothing in this document is a commitment or a binding statement by any party.</p>
+<hr />
+<h2 id="11-references">11. References</h2>
+<p><strong>Course lectures (MAI648, University of Cyprus, 2026; page = slide number).</strong></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Lecture</th>
+<th>Pages cited</th>
+<th>Topic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L02 HCI</td>
+<td>p.26, p.27–28, p.31, p.52, p.53, p.56, p.63, p.75–78, p.82</td>
+<td>Memory, Norman's action cycle and gulfs, ideal models, constraints, feedback and causality, recognition over recall, Nielsen's usability attributes, errors</td>
+</tr>
+<tr>
+<td>L03 HCD</td>
+<td>p.14–16, p.23, p.42–43</td>
+<td>User-centred design, context of use, prototyping</td>
+</tr>
+<tr>
+<td>L04 Cognition</td>
+<td>p.14, p.45</td>
+<td>Short-term memory (7 ± 2), cultural differences</td>
+</tr>
+<tr>
+<td>L05 Affect</td>
+<td>p.27–28</td>
+<td>Persuasive technology; hot and cold cognition</td>
+</tr>
+<tr>
+<td>L06 AUI</td>
+<td>p.62, p.63</td>
+<td>Direct guidance, link annotation</td>
+</tr>
+<tr>
+<td>L08 XAI</td>
+<td>p.12–13, p.38, p.41–43, p.46–47, p.53</td>
+<td>Responsible AI principles, GDPR Art. 13/15/22, IBM and SAP explainability guidance, contrastive and selective explanations</td>
+</tr>
+<tr>
+<td>L09 Adaptive Security</td>
+<td>p.4</td>
+<td>Usable security</td>
+</tr>
+<tr>
+<td>L10 Workplace</td>
+<td>p.21</td>
+<td>Calm technology</td>
+</tr>
+<tr>
+<td>L11 Voice UI</td>
+<td>p.43</td>
+<td>Visibility of system status; say what the system cannot do</td>
+</tr>
+<tr>
+<td>L12 Evaluation</td>
+<td>p.9, p.21–22, p.27, p.35, p.44–50</td>
+<td>Iterative design, cognitive walkthrough, Nielsen's heuristics, severity, usability testing</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Standard sources.</strong>
+- Nielsen, J. (1994, updated 2020). <em>10 Usability Heuristics for User Interface Design</em>. Nielsen Norman Group.
+- Norman, D. (2013). <em>The Design of Everyday Things</em>, revised edition. Basic Books.
+- Shneiderman, B., Plaisant, C., et al. (2016). <em>Designing the User Interface</em>, 6th edition: the Eight Golden Rules.
+- W3C (2023). <em>Web Content Accessibility Guidelines (WCAG) 2.2</em>. Applied to native screens as the accessibility benchmark.
+- Apple. <em>Human Interface Guidelines</em>: Accessibility, Notifications, Privacy. <em>App Store Review Guidelines</em> §4.5.4 and §5.1.
+- Regulation (EU) 2016/679 (GDPR); Directive 2002/58/EC (ePrivacy); Directive (EU) 2019/882 (European Accessibility Act).
+- Sweeney, L. (2002). k-anonymity: a model for protecting privacy. <em>Int. J. Uncertainty, Fuzziness and Knowledge-Based Systems</em> 10(5).
+- Dwork, C. (2006). Differential privacy. <em>ICALP 2006</em>.</p>
+<p><strong>Project sources.</strong> <code>ox-agent</code> at the reviewed copy: <code>AGENTS.md</code>, <code>docs/lead-delivery-plan.md</code>, <code>docs/app-guide.md</code>, <code>docs/reports/L-1-report.md</code> and <code>L-2-report.md</code>, and the <code>mobile/</code> files cited inline. Merchant portal: <code>README.md</code>, <code>docs/decisions.md</code>, <code>docs/protocols.md</code>, <code>docs/campaign-dsl.md</code>, <code>docs/ux-review/ux-review.md</code>.</p>
+</main>
+<script>
+(function(){var b=document.getElementById('theme');var r=document.documentElement;
+function cur(){var t=r.getAttribute('data-theme');if(t)return t;return window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
+function label(){b.textContent=cur()==='dark'?'Light theme':'Dark theme';b.setAttribute('aria-pressed',cur()==='dark'?'true':'false');}
+try{var s=localStorage.getItem('ox-doc-theme');if(s)r.setAttribute('data-theme',s);}catch(e){}
+label();b.addEventListener('click',function(){var n=cur()==='dark'?'light':'dark';r.setAttribute('data-theme',n);try{localStorage.setItem('ox-doc-theme',n);}catch(e){}label();});})();
+</script>
+</body>
+</html>
