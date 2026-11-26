@@ -9,3 +9,5 @@ export * from './campaigns/model';
 export * from './campaigns/campaign';
 export * from './campaigns/decoder';
 export * from './campaigns/builder';
+export * from './redemption';
+export * from './campaigns/templates';

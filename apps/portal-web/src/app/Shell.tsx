@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { errorMessage } from '../lib/api';
-import { daysUntil, initials } from '../lib/format';
+import { initials } from '../lib/format';
+import { passkeysAvailable } from '../lib/passkey';
 import { can, ROLE_LABEL, type Role } from '../lib/types';
 import { useData } from '../state/data';
 import { useSession, useUser } from '../state/session';
@@ -25,21 +26,20 @@ export function AuthFrame({ title, wide, children }: { title: string; wide?: boo
   );
 }
 
-type UnlockApi = { requireUnlocked: (then?: () => void) => void; openPrivacy: () => void };
-const UnlockContext = createContext<UnlockApi | null>(null);
-/** Runs `then` straight away when unlocked, otherwise after the user unlocks (or never, if they cancel). */
+type ShellApi = { requireUnlocked: (then?: () => void) => void; openPrivacy: () => void };
+const ShellContext = createContext<ShellApi | null>(null);
+/** `requireUnlocked(then)` runs `then` straight away when unlocked, otherwise after the person unlocks. */
 export const useShell = () => {
-  const u = useContext(UnlockContext);
+  const u = useContext(ShellContext);
   if (!u) throw new Error('useShell outside Shell');
   return u;
 };
 
+/** Four places, phone-first (redesign item 3). Campaigns live inside Offers; compliance under Settings. */
 const NAV: { to: string; label: string; icon: IconName; allowed: (r: Role) => boolean }[] = [
-  { to: '/overview', label: 'Overview', icon: 'home', allowed: () => true },
-  { to: '/leads', label: 'Leads', icon: 'inbox', allowed: can.readLeads },
-  { to: '/replies', label: 'Replies & offers', icon: 'send', allowed: can.readLeads },
-  { to: '/campaigns', label: 'Campaigns', icon: 'target', allowed: can.readLeads },
-  { to: '/deletions', label: 'Deletion requests', icon: 'trash', allowed: can.handleDeletions },
+  { to: '/', label: 'Home', icon: 'home', allowed: () => true },
+  { to: '/customers', label: 'Customers', icon: 'users', allowed: can.readLeads },
+  { to: '/offers', label: 'Offers', icon: 'tag', allowed: can.readLeads },
   { to: '/settings', label: 'Settings', icon: 'gear', allowed: () => true },
 ];
 
@@ -49,12 +49,13 @@ export function Shell() {
   const user = useUser();
   const { signOut } = useSession();
   const vault = useVault();
+  const data = useData();
   const { toast } = useFeedback();
   const { theme, cycle } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const [unlockThen, setUnlockThen] = useState<{ then?: () => void } | null>(null);
-  const [drawer, setDrawer] = useState<'nav' | 'privacy' | null>(null);
+  const [drawer, setDrawer] = useState<'privacy' | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const acctRef = useRef<HTMLButtonElement>(null);
@@ -68,19 +69,18 @@ export function Shell() {
   );
   const openPrivacy = useCallback(() => setDrawer('privacy'), []);
 
-  // Route changes move focus to the new page's heading, or keep it where the change happened.
+  // Route changes move focus to the new page's heading (or keep it where the change happened).
   const previous = useRef(location.pathname);
   useEffect(() => {
     const from = previous.current;
     const to = location.pathname;
     previous.current = to;
     if (from === to) return;
-    setDrawer((d) => (d === 'nav' ? null : d));
     requestAnimationFrame(() => {
       let target: HTMLElement | null = null;
-      if (/^\/leads\/[^/]+$/.test(to)) target = document.getElementById('lead-h');
-      else if (to === '/leads' && /^\/leads\/[^/]+$/.test(from)) target = document.querySelector<HTMLElement>(`#leadList a[href="${from}"]`);
-      else if (to.startsWith('/settings') && from.startsWith('/settings')) target = document.querySelector<HTMLElement>('.tabs a[aria-current="page"]');
+      if (/^\/customers\/[^/]+$/.test(to)) target = document.getElementById('thread-h');
+      else if (to === '/customers' && /^\/customers\/[^/]+$/.test(from)) target = document.querySelector<HTMLElement>(`#customerList a[href="${from}"]`);
+      else if (/^\/offers(\/campaigns|\/templates)?$/.test(to) && /^\/offers(\/campaigns|\/templates)?$/.test(from)) target = document.querySelector<HTMLElement>('.tabs a[aria-current="page"]');
       if (!target) {
         window.scrollTo(0, 0);
         target = document.querySelector<HTMLElement>('#main h1');
@@ -116,7 +116,7 @@ export function Shell() {
   const toggleLock = () => {
     if (vault.unlocked) {
       vault.lock();
-      toast('Inbox locked. Leads stay hidden until someone unlocks it with the passphrase.', 'lock');
+      toast('Inbox locked. Customers’ messages stay hidden until someone unlocks it.', 'lock');
     } else requireUnlocked();
   };
 
@@ -128,38 +128,10 @@ export function Shell() {
     toast('Signed out. Your inbox is locked on this device.', 'lock');
   };
 
-  const sidebar = (inDrawer: boolean) => (
-    <>
-      <Link className="brand" to="/overview">
-        <span className="logo" aria-hidden="true">
-          OX
-        </span>
-        <span>
-          <span className="brand-name">OX Merchant Portal</span>
-          <br />
-          <span className="brand-sub">Business portal</span>
-        </span>
-      </Link>
-      <MainNav role={user.role} />
-      <div className="nav-foot">
-        <button
-          type="button"
-          className="btn btn-outline btn-block"
-          onClick={() => {
-            if (inDrawer) setDrawer(null);
-            requestAnimationFrame(() => setDrawer('privacy'));
-          }}
-        >
-          <Icon name="shield" />
-          How privacy works
-        </button>
-        <PartnerCard />
-      </div>
-    </>
-  );
+  const partnerName = data.partner?.displayName ?? 'OX Merchant Portal';
 
   return (
-    <UnlockContext.Provider value={{ requireUnlocked, openPrivacy }}>
+    <ShellContext.Provider value={{ requireUnlocked, openPrivacy }}>
       <a
         className="skip"
         href="#main"
@@ -172,36 +144,49 @@ export function Shell() {
       </a>
       <div className="app">
         <aside className="sidebar" aria-label="Sidebar">
-          {sidebar(false)}
+          <Link className="brand" to="/">
+            <span className="logo" aria-hidden="true">
+              OX
+            </span>
+            <span>
+              <span className="brand-name">{partnerName}</span>
+              <br />
+              <span className="brand-sub">OX Merchant Portal</span>
+            </span>
+          </Link>
+          <MainNav role={user.role} variant="side" />
+          {can.checkCodes(user.role) ? (
+            <Link className="btn btn-primary btn-block" to="/offers/check">
+              <Icon name="ticket" />
+              Check a code
+            </Link>
+          ) : null}
+          <div className="nav-foot">
+            <button type="button" className="btn btn-outline btn-block" onClick={openPrivacy}>
+              <Icon name="shield" />
+              How privacy works
+            </button>
+          </div>
         </aside>
         <div className="content">
           <header className="topbar">
-            <button type="button" className="icon-btn plain menu-btn" aria-label="Open menu" onClick={() => setDrawer('nav')}>
-              <Icon name="menu" />
-            </button>
-            <Link className="mob-brand brand" to="/overview">
+            <Link className="mob-brand brand" to="/">
               <span className="logo" aria-hidden="true">
                 OX
               </span>
-              <span className="sr-only">OX Merchant Portal, overview</span>
+              <span className="mob-name">{partnerName}</span>
             </Link>
             <div className="topbar-spacer" />
             <button
               type="button"
               className={vault.unlocked ? 'lock-chip' : 'lock-chip locked'}
-              aria-label={vault.unlocked ? 'Inbox unlocked on this device. Lock inbox' : 'Inbox locked. Unlock with your passphrase'}
-              aria-describedby="lockHint"
+              aria-label={vault.unlocked ? 'Inbox unlocked. Lock now' : 'Inbox locked. Unlock'}
               onClick={toggleLock}
               data-testid="lock-chip"
             >
               <Icon name={vault.unlocked ? 'unlock' : 'lock'} size="sm" />
-              <span className="lock-label" aria-hidden="true">
-                {vault.unlocked ? 'Inbox unlocked on this device' : 'Inbox locked'}
-              </span>
+              <span aria-hidden="true">{vault.unlocked ? 'Lock' : 'Unlock'}</span>
             </button>
-            <span id="lockHint" className="sr-only">
-              Lead messages can be read only in a browser where the inbox is unlocked with your passphrase.
-            </span>
             <button type="button" className="icon-btn plain hide-xs" aria-label="How privacy works" onClick={openPrivacy}>
               <Icon name="shield" />
             </button>
@@ -239,7 +224,17 @@ export function Shell() {
                 type="button"
                 onClick={() => {
                   setMenuOpen(false);
-                  if (location.pathname.startsWith('/settings')) focusMainHeading();
+                  openPrivacy();
+                }}
+              >
+                <Icon name="shield" />
+                How privacy works
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  if (location.pathname === '/settings') focusMainHeading();
                   else navigate('/settings');
                 }}
               >
@@ -257,20 +252,8 @@ export function Shell() {
           </main>
         </div>
       </div>
+      <MainNav role={user.role} variant="tabs" />
 
-      {drawer === 'nav' ? (
-        <Drawer side="left" label="Main menu" onClose={() => setDrawer(null)}>
-          <div className="sidebar-inner">
-            <div className="row-between">
-              <span />
-              <button type="button" className="icon-btn plain" aria-label="Close menu" onClick={() => setDrawer(null)}>
-                <Icon name="x" />
-              </button>
-            </div>
-            {sidebar(true)}
-          </div>
-        </Drawer>
-      ) : null}
       {drawer === 'privacy' ? (
         <Drawer side="right" labelledBy="privacy-title" onClose={() => setDrawer(null)}>
           <PrivacyExplainer onClose={() => setDrawer(null)} />
@@ -287,52 +270,37 @@ export function Shell() {
           }}
         />
       ) : null}
-    </UnlockContext.Provider>
+    </ShellContext.Provider>
   );
 }
 
-function MainNav({ role }: { role: Role }) {
+function MainNav({ role, variant }: { role: Role; variant: 'side' | 'tabs' }) {
   const { overview } = useData();
   const location = useLocation();
-  const newLeads = overview?.newLeads ?? 0;
-  const open = overview?.openDeletions ?? 0;
-  const urgent = overview?.nextDeletionDue != null && daysUntil(overview.nextDeletionDue) <= 7;
+  const fresh = overview?.newLeads ?? 0;
   return (
-    <nav className="nav" aria-label="Main">
+    <nav className={variant === 'side' ? 'nav' : 'tabbar'} aria-label="Main">
       {NAV.filter((n) => n.allowed(role)).map((n) => {
-        let count: ReactNode = null;
-        if (n.to === '/leads' && newLeads > 0)
-          count = (
-            <>
-              <span className="count" aria-hidden="true">
-                {newLeads}
-              </span>
-              <span className="sr-only">, {newLeads} new</span>
-            </>
-          );
-        if (n.to === '/deletions' && open > 0)
-          count = (
-            <>
-              <span className={urgent ? 'count alert' : 'count'} aria-hidden="true">
-                {open}
-              </span>
-              <span className="sr-only">
-                , {open} open{urgent ? ', one or more due within 7 days' : ''}
-              </span>
-            </>
-          );
         return (
           <NavLink
             key={n.to}
             to={n.to}
+            end={n.to === '/'}
             onClick={() => {
               // Activating the page you're on causes no navigation, so move focus to its heading.
               if (location.pathname === n.to) requestAnimationFrame(focusMainHeading);
             }}
           >
-            <Icon name={n.icon} />
-            <span>{n.label}</span>
-            {count}
+            <span className="nav-ic">
+              <Icon name={n.icon} />
+              {n.to === '/customers' && fresh > 0 ? (
+                <span className="count" aria-hidden="true">
+                  {fresh}
+                </span>
+              ) : null}
+            </span>
+            <span className="nav-label">{n.label}</span>
+            {n.to === '/customers' && fresh > 0 ? <span className="sr-only">, {fresh} new</span> : null}
           </NavLink>
         );
       })}
@@ -340,29 +308,19 @@ function MainNav({ role }: { role: Role }) {
   );
 }
 
-function PartnerCard() {
-  const { partner } = useData();
-  if (!partner) return null;
-  return (
-    <div className="partner-card">
-      <div className="row">
-        <span className="logo logo-sm" aria-hidden="true">
-          {initials(partner.displayName)}
-        </span>
-        <div className="grow">
-          <div className="partner-name">{partner.displayName}</div>
-          <div className="xs muted mono">{partner.id}</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
+/**
+ * Unlock, one tap (redesign item 1): with the person's passkey when they have access; the backup
+ * password and the lost-access route are behind "Other ways to unlock".
+ */
 function UnlockDialog({ onCancel, onUnlocked }: { onCancel: () => void; onUnlocked: () => void }) {
   const vault = useVault();
+  const user = useUser();
+  const { usedPasskey } = useSession();
+  const navigate = useNavigate();
   const [passphrase, setPassphrase] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [passkeyError, setPasskeyError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<null | 'pass' | 'passkey'>(null);
   const cancelled = useRef(false);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -372,81 +330,157 @@ function UnlockDialog({ onCancel, onUnlocked }: { onCancel: () => void; onUnlock
     };
   }, []);
 
+  // Access may have been given since the page loaded (Owner tapped "Give access").
+  const { refreshAccess } = vault;
+  useEffect(() => {
+    void refreshAccess();
+  }, [refreshAccess]);
+
+  const passkey = vault.canUsePasskey;
+  const waiting = vault.access?.accessKey && vault.access.status === 'WAITING';
+  const canSetUp = passkeysAvailable() && !vault.access?.accessKey && usedPasskey;
+
   const submit = async () => {
     if (!passphrase) {
-      setError('Enter your inbox passphrase.');
+      setError('Enter the backup password.');
       input.current?.focus();
       return;
     }
-    setBusy(true);
+    setBusy('pass');
     setError(null);
     try {
-      const ok = await vault.unlock(passphrase);
+      const ok = await vault.unlockWithPassphrase(passphrase);
       if (cancelled.current) {
         if (ok) vault.lock(); // closed while working: stay locked
         return;
       }
       if (ok) onUnlocked();
       else {
-        setError('That passphrase doesn’t match. Check for typing mistakes and try again.');
-        setBusy(false);
+        setError('That password doesn’t match. Check for typing mistakes and try again.');
+        setBusy(null);
         input.current?.select();
       }
     } catch (e) {
       if (cancelled.current) return;
       setError(`Your inbox couldn’t be unlocked right now. ${errorMessage(e)}`);
-      setBusy(false);
+      setBusy(null);
+    }
+  };
+
+  const withPasskey = async (setUp: boolean) => {
+    setBusy('passkey');
+    setPasskeyError(null);
+    try {
+      const r = setUp ? await vault.setUpPasskeyUnlock() : await vault.unlockWithPasskey();
+      if (cancelled.current) {
+        if (r === 'OK') vault.lock();
+        return;
+      }
+      if (r === 'OK') return onUnlocked();
+      setPasskeyError(
+        r === 'CANCELLED'
+          ? 'The passkey request was cancelled. Try again.'
+          : r === 'WAITING'
+            ? user.role === 'OWNER'
+              ? 'Your passkey is ready. Unlock once with the backup password, and your passkey works from then on.'
+              : 'Your passkey is ready. The Owner now needs to give you access: ask them to open the portal and tap “Give access”.'
+            : r === 'NO_PRF'
+              ? 'This device or browser can’t unlock with a passkey. Use the backup password below.'
+              : r === 'NO_PASSKEY'
+                ? 'This passkey isn’t set up to unlock the inbox. Use the backup password below.'
+                : 'Your passkey couldn’t unlock the inbox. Use the backup password below, or ask the Owner to give you access again.',
+      );
+      setBusy(null);
+    } catch (e) {
+      if (cancelled.current) return;
+      setPasskeyError(errorMessage(e));
+      setBusy(null);
     }
   };
 
   return (
     <Modal
       title="Unlock your inbox"
-      subtitle="Enter the inbox passphrase your business uses to read leads."
+      subtitle="Customers’ messages stay locked so that only your team can read them, not OX."
       onClose={onCancel}
       onSubmit={() => void submit()}
-      busy={busy}
+      busy={busy !== null}
       footer={
-        <>
-          <button type="button" className="btn btn-secondary" onClick={onCancel}>
-            Cancel
-          </button>
-          <BusyButton type="submit" className="btn btn-primary" busy={busy} busyLabel="Unlocking…">
-            <Icon name="key" />
-            Unlock
-          </BusyButton>
-        </>
+        <button type="button" className="btn btn-secondary" onClick={onCancel}>
+          Cancel
+        </button>
       }
     >
-      <div className="field">
-        <label htmlFor="unlock-pass">Inbox passphrase</label>
-        <input
-          ref={input}
-          id="unlock-pass"
-          className="input"
-          type="password"
-          autoComplete="current-password"
-          value={passphrase}
-          onChange={(e) => setPassphrase(e.target.value)}
-          aria-invalid={error ? 'true' : 'false'}
-          aria-describedby="unlock-hint unlock-err"
-        />
-        <span className="hint" id="unlock-hint">
-          The business Owner chose it during setup and shares it with the team in person.
-        </span>
-        <FieldError id="unlock-err" message={error} />
-      </div>
-      <details className="help-details">
-        <summary>Forgotten the passphrase?</summary>
-        <div className="small muted stack-sm mt-8">
-          <p>Ask your business Owner first. For privacy, nobody can reset or recover it, not even OX.</p>
-          <p>
-            If no one on the team knows it, the Owner can create a new inbox key with a new passphrase in Settings, Inbox security. New leads will then work again, but leads you already received can’t be
-            opened.
-          </p>
+      {passkey ? (
+        <div className="stack-sm">
+          <BusyButton type="button" className="btn btn-primary btn-lg btn-block" id="unlock-passkey" busy={busy === 'passkey'} busyLabel="Waiting for your passkey…" onClick={() => void withPasskey(false)}>
+            <Icon name="key" />
+            Unlock with passkey
+          </BusyButton>
+          <p className="hint center">Use your face, fingerprint or screen lock, as when you sign in.</p>
+        </div>
+      ) : waiting ? (
+        <Note icon="clock" role="status">
+          <strong>Waiting for access.</strong> {user.role === 'OWNER' ? 'Unlock once with the backup password below; your passkey then works every time.' : 'Ask the Owner to open the portal and tap “Give access”. You can then unlock with your passkey.'}
+        </Note>
+      ) : canSetUp ? (
+        <div className="stack-sm">
+          <BusyButton type="button" className="btn btn-primary btn-lg btn-block" busy={busy === 'passkey'} busyLabel="Waiting for your passkey…" onClick={() => void withPasskey(true)}>
+            <Icon name="key" />
+            Use my passkey to unlock
+          </BusyButton>
+          <p className="hint center">Sets up one-tap unlock for you on this device.</p>
+        </div>
+      ) : null}
+      {passkeyError ? (
+        <Note icon="info" role="alert">
+          {passkeyError}
+        </Note>
+      ) : null}
+      <details className="help-details unlock-other" open={!passkey && !canSetUp}>
+        <summary>Other ways to unlock</summary>
+        <div className="stack mt-8">
+          <div className="field">
+            <label htmlFor="unlock-pass">Backup password</label>
+            <input
+              ref={input}
+              id="unlock-pass"
+              className="input"
+              type="password"
+              autoComplete="current-password"
+              value={passphrase}
+              onChange={(e) => setPassphrase(e.target.value)}
+              aria-invalid={error ? 'true' : 'false'}
+              aria-describedby="unlock-hint unlock-err"
+            />
+            <span className="hint" id="unlock-hint">
+              The password the Owner chose when setting up the portal. It also opens the backup file.
+            </span>
+            <FieldError id="unlock-err" message={error} />
+          </div>
+          <BusyButton type="submit" className="btn btn-secondary btn-block" busy={busy === 'pass'} busyLabel="Unlocking…">
+            Unlock with password
+          </BusyButton>
+          <div className="small muted stack-sm">
+            <p>
+              <strong className="strong-text">Lost access?</strong>{' '}
+              {user.role === 'OWNER' ? 'If nobody knows the backup password any more, you can restore from your backup file or start a new inbox key.' : 'Ask your business Owner to give you access again.'}
+            </p>
+            {user.role === 'OWNER' ? (
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => {
+                  onCancel();
+                  navigate('/settings/security#restore');
+                }}
+              >
+                Restore from backup file
+              </button>
+            ) : null}
+          </div>
         </div>
       </details>
-      <Note icon="key">Leads are opened only in this browser; OX and the portal server can’t read them. The inbox locks itself after 15 minutes without activity and when you sign out.</Note>
     </Modal>
   );
 }

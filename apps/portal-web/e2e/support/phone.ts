@@ -70,7 +70,13 @@ async function mailbox() {
   const s = load();
   const phone = phoneFor(s, s.customers[Number(need('customer'))] ?? []);
   const box = await phone.checkMailbox(phone.catalog().partners[0]!.id);
-  console.log(JSON.stringify({ receipts: box.receipts.map((r) => r.valid), replies: box.replies.map((r) => (r.valid ? r.reply?.title : null)) }));
+  console.log(
+    JSON.stringify({
+      receipts: box.receipts.map((r) => r.valid),
+      replies: box.replies.map((r) => (r.valid ? r.reply?.title : null)),
+      bodies: box.replies.map((r) => (r.valid ? r.reply?.body : null)),
+    }),
+  );
 }
 
 const commands: Record<string, () => Promise<void>> = { catalog, lead, unsubscribe, mailbox };

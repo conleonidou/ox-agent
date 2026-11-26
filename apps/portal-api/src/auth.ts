@@ -9,6 +9,7 @@ import {
 } from '@simplewebauthn/server';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { base64Url } from '@ox-portal/shared';
+import { portalPrfSalt } from './access';
 import type { Db } from './db';
 
 /**
@@ -128,7 +129,8 @@ export function registerAuth(app: FastifyInstance, db: Db, o: AuthOptions) {
       authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
     });
     const challengeId = saveChallenge(options.challenge, 'register', { userId, email, displayName, role: first ? 'OWNER' : invite!.role, invite: body.invite ?? null });
-    return { challengeId, options };
+    // prfSalt: pass as extensions.prf.eval.first (bytes) to get the PRF output at registration.
+    return { challengeId, options, prfSalt: portalPrfSalt(db) };
   });
 
   app.post('/api/auth/register/verify', async (request, reply) => {
@@ -160,7 +162,8 @@ export function registerAuth(app: FastifyInstance, db: Db, o: AuthOptions) {
 
   app.post('/api/auth/login/options', async () => {
     const options = await generateAuthenticationOptions({ rpID: o.rpId, userVerification: 'required' });
-    return { challengeId: saveChallenge(options.challenge, 'login', {}), options };
+    // prfSalt: pass as extensions.prf.eval.first (bytes); the PRF output unwraps the access key in the browser.
+    return { challengeId: saveChallenge(options.challenge, 'login', {}), options, prfSalt: portalPrfSalt(db) };
   });
 
   app.post('/api/auth/login/verify', async (request, reply) => {

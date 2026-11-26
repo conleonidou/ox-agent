@@ -87,8 +87,8 @@ export function SignIn() {
         </h1>
         <p className="muted small">
           {needsSetup
-            ? 'This portal has no accounts yet. The first person becomes the Owner and sets up the business. You sign in with a passkey (your fingerprint, face or device PIN), so there’s no password to remember.'
-            : 'Use the passkey you created for this portal: your fingerprint, face or device PIN. There’s no password.'}
+            ? 'This portal has no accounts yet. The first person becomes the Owner and sets up the business. You sign in with a passkey (your face, fingerprint or screen lock), so there’s no password to remember.'
+            : 'Use your passkey: your face, fingerprint or screen lock. Signing in also unlocks your inbox.'}
         </p>
       </div>
 
@@ -129,15 +129,15 @@ export function SignIn() {
             />
             <FieldError id="err-su-email" message={fieldErrors.email} />
           </div>
-          <BusyButton type="submit" className="btn btn-primary btn-lg btn-block" busy={busy === 'register'} busyLabel="Waiting for passkey…" aria-disabled={!webauthn}>
+          <BusyButton type="submit" className="btn btn-primary btn-lg btn-block" busy={busy === 'register'} busyLabel="Waiting for your passkey…" aria-disabled={!webauthn}>
             <Icon name="key" />
             Create passkey and continue
           </BusyButton>
         </form>
       ) : (
-        <BusyButton type="button" className="btn btn-primary btn-lg btn-block" busy={busy === 'passkey'} busyLabel="Waiting for passkey…" aria-disabled={!webauthn} onClick={() => void run('passkey', s.signInWithPasskey)}>
+        <BusyButton type="button" className="btn btn-primary btn-lg btn-block" busy={busy === 'passkey'} busyLabel="Waiting for your passkey…" aria-disabled={!webauthn} onClick={() => void run('passkey', s.signInWithPasskey)}>
           <Icon name="key" />
-          Continue with passkey
+          Sign in with passkey
         </BusyButton>
       )}
 
@@ -152,7 +152,7 @@ export function SignIn() {
               Local only
             </span>
           </div>
-          <p className="small muted">This server was started with development sign-in on. It signs in by email without a passkey{needsSetup ? ' and creates the Owner' : ''}. It is off by default and must stay off anywhere real.</p>
+          <p className="small muted">This server was started with development sign-in on. It signs in by email without a passkey{needsSetup ? ' and creates the Owner' : ''}, so the inbox then opens with the backup password. It is off by default and must stay off anywhere real.</p>
           <form className="stack-sm" noValidate onSubmit={submitDev}>
             {needsSetup ? (
               <div className="field">

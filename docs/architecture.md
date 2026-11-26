@@ -32,17 +32,20 @@ phone-sim (CLI)           relay (local)                 portal-api              
 ## 2. Trust boundaries
 
 1. **Browser (trusted for plaintext).** Only place private keys and decrypted leads exist, and only in memory while the inbox is unlocked. Nothing secret is written to browser storage. Locks after 15 minutes idle and on sign-out.
-2. **Portal API (not trusted with content).** Stores ciphertext, encapsulated keys, digests, statuses and account data, plus the **passphrase-wrapped** private keys the browser made (AES-256-GCM, PBKDF2-SHA256 600,000 iterations), so any team device can unlock with the inbox passphrase. Never receives a private key, passphrase or plaintext summary; request bodies with such fields are refused. Sealed replies arrive already sealed from the browser. The merchant's own offer text is stored in plain form (it is the merchant's content).
+2. **Portal API (not trusted with content).** Stores ciphertext, encapsulated keys, digests, statuses and account data, plus the **passphrase-wrapped** private keys the browser made (AES-256-GCM, PBKDF2-SHA256 600,000 iterations, with previous key versions during the overlap), each person's **passkey-wrapped access key** and their **sealed grant** (B10), so any team device can unlock with a passkey or the inbox passphrase. Never receives a private key, passphrase, passkey PRF output or plaintext summary; request bodies with such fields are refused. Sealed replies arrive already sealed from the browser. The merchant's own offer text is stored in plain form (it is the merchant's content), with any redemption code replaced by `{code}`; codes are kept only as a peppered HMAC. It fetches from the relay on its own every `RELAY_POLL_SECONDS`.
 3. **Relay (not trusted with content or identity).** Sees partner ID, mailbox ID, ciphertext, timestamps. Deletes leads when fetched or after 30 days (D5). Keeps no IPs beyond rate limiting.
 4. **Phone-sim (stands in for a trusted OX phone).** Holds the customer's mailbox key; pins the OX catalog key.
 
 ## 3. Main flows
 
-1. **Onboarding:** browser generates keys → API stores public keys + catalog entry request → catalog-tool signs a dev catalog including the partner → phone-sim loads and verifies it.
+1. **Onboarding:** browser generates keys → API stores public keys + catalog entry request → catalog-tool signs a dev catalog including the partner → phone-sim loads and verifies it. With a PRF-capable passkey the Owner's browser also makes an access key and grants itself the inbox keys.
+1. **Unlock (B10):** passkey sign-in returns the PRF output → browser unwraps the person's access key → opens their grant → inbox keys in memory. Fallback: passphrase. An Owner's unlocked browser grants access to waiting members.
 2. **Lead:** phone-sim builds `lead.v2` (or `v1`), seals to the partner's lead key → relay → API fetches → browser decrypts and validates → (receipt).
 3. **Receipt:** browser signs `receipt.v1` with the receipt key → API → relay → phone-sim fetches by mailbox and verifies against the catalog's receipt key.
 4. **Reply:** browser seals `reply.v1` to the lead's `replyKey` → API → relay mailbox (30-day window) → phone-sim opens it.
-5. **Deletion:** phone-sim seals `deletion.v1` → relay → API → browser opens, matches the lead digest → user confirms → API deletes and withdraws relay replies.
+5. **Deletion:** phone-sim seals `deletion.v1` → relay → API → browser opens, matches the lead digest → user confirms, or the browser applies it automatically on unlock (B10, logged as automatic) → API deletes, withdraws relay replies and erases redemption-code links.
+6. **Updates (B10):** API polls the relay in the background → browser polls `GET /api/updates` (counts) → browser notification.
+7. **Redemption (B10):** browser puts a code in the sealed offer and registers it with the reply → staff type it at the counter → API checks the HMAC → redeemed.
 
 ## 4. Tech stack
 

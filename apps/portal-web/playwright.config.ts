@@ -44,6 +44,9 @@ export default defineConfig({
         DEV_LOGIN: '1',
         PORTAL_DB: join(dir, 'portal.sqlite'),
         WEB_DIST: resolve(import.meta.dirname, 'dist'),
+        // Push instead of pull: the API fetches from the relay by itself; fast for the tests.
+        RELAY_POLL_SECONDS: '1',
+        OX_NEXT_UPDATE_DATE: '2026-12-15',
       },
       url: `http://127.0.0.1:${ports.api}/api/auth/state`,
       reuseExistingServer: false,

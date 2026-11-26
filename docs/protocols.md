@@ -110,3 +110,37 @@ Base `http://localhost:4100/v1`. Partner calls carry `Authorization: Bearer <par
 | `GET /health` | anyone | Liveness |
 
 Retention: unfetched envelopes and replies are deleted after 30 days. The relay logs no IP addresses; rate-limit counters only.
+
+## 9. Portal-internal formats (Portal-only, decision B10)
+
+These never reach a phone or the relay; the phone formats above are unchanged. Full API: [api-contract-v2](api-contract-v2.md).
+
+### 9.1 `prf-wrapped.v1` (a person's access key)
+
+```json
+{"schema":"prf-wrapped.v1","kdf":"HKDF-SHA256","info":"OX portal access key v1","salt":"<b64 16>","iv":"<b64 12>","data":"<b64 48>"}
+```
+
+Key = HKDF-SHA256(IKM = the passkey's 32-byte WebAuthn PRF output for the portal's PRF salt, salt = `salt`, info = `info`) → AES-256-GCM, AAD = UTF-8 `info`. `data` = the 32-byte X25519 access private key plus the 16-byte tag.
+
+### 9.2 `grant.v1` (inbox keys for one person)
+
+```json
+{"schema":"grant.v1","accessKey":"<b64 32>","enc":"<b64 32>","ct":"<b64>","keyVersions":[2,1]}
+```
+
+HPKE base mode, same suite as leads (§3), `info` = `OX portal grant v1`, AAD = UTF-8 `"<partnerId>\n<userId>"`, recipient = the person's access public key. Plaintext (never leaves the browser in clear):
+
+```json
+{"schema":"keyring.v1","partnerId":"coffee-lab-nicosia","keys":[{"version":2,"lead":"<b64 32>","receipt":"<b64 32>"},{"version":1,"lead":"…","receipt":"…"}]}
+```
+
+The first entry is the current key pair and must match the published public keys; the rest are previous versions still in their overlap.
+
+### 9.3 Restore proof
+
+`POST /api/partner/keys/restore/challenge` returns a 32-byte `nonce` and a 32-byte secret sealed with HPKE (`info` `OX portal restore v1`, AAD = partner ID) to the recovery file's lead key. The browser returns an Ed25519 signature over UTF-8 `"OX portal restore v1\n<partnerId>\n<nonce>"` with the receipt key, and the opened secret.
+
+### 9.4 Redemption codes
+
+`<PREFIX>-<XXXX>-<XXXX>`: prefix 1–4 letters (business initials), 8 Crockford base32 characters (40 random bits). Written inside the `reply.v1` body; `reply.v1` itself is unchanged. The portal API stores HMAC-SHA256(per-partner pepper, normalised code) only.

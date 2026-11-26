@@ -52,7 +52,7 @@ export function Invite() {
         <h1 tabIndex={-1} className="auth-title">
           Join your team
         </h1>
-        <p className="muted small">You were invited to your business’s OX portal. Create a passkey (your fingerprint, face or device PIN) to accept. Your role and email come from the invitation.</p>
+        <p className="muted small">You were invited to your business’s OX portal. Create a passkey (your face, fingerprint or screen lock) to accept. Your role and email come from the invitation.</p>
       </div>
       {error ? (
         <div tabIndex={-1} ref={errorRef} className="note alert" role="alert">
@@ -66,12 +66,12 @@ export function Invite() {
           <input id="iv-name" className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={nameError ? 'true' : 'false'} aria-describedby="err-iv-name" />
           <FieldError id="err-iv-name" message={nameError} />
         </div>
-        <BusyButton type="submit" className="btn btn-primary btn-lg btn-block" busy={busy} busyLabel="Waiting for passkey…" aria-disabled={!browserSupportsWebAuthn()}>
+        <BusyButton type="submit" className="btn btn-primary btn-lg btn-block" busy={busy} busyLabel="Waiting for your passkey…" aria-disabled={!browserSupportsWebAuthn()}>
           <Icon name="key" />
           Create passkey and join
         </BusyButton>
       </form>
-      <Note icon="shield">To read leads you’ll also need the inbox passphrase. Your business Owner gives it to you in person. Invitations work once and expire after 7 days.</Note>
+      <Note icon="shield">After you join, the Owner gives you access with one tap. From then on your passkey signs you in and unlocks customers’ messages; there’s no password to share. Invitations work once and expire after 7 days.</Note>
       <p className="auth-foot">
         Already on the team? <Link to="/sign-in">Sign in</Link>
       </p>

@@ -109,3 +109,68 @@ export async function unwrapSecret(wrapped: WrappedSecret, passphrase: string): 
     return null;
   }
 }
+
+// ---- Generic HPKE with an explicit `info` (portal-internal: grants, restore proofs) ------------
+
+/**
+ * Same HPKE suite as leads, but for portal-internal messages that never reach a phone. `info`
+ * separates the purposes, so a grant can never be opened as a lead or the other way round.
+ */
+export async function sealWithInfo(info: string, plaintext: Uint8Array, recipientPublicKey: Uint8Array, aad: Uint8Array): Promise<Sealed> {
+  const recipient = await suite.kem.deserializePublicKey(copy(recipientPublicKey));
+  const { ct, enc } = await suite.seal({ recipientPublicKey: recipient, info: utf8Bytes(info) }, copy(plaintext), copy(aad));
+  return { enc: new Uint8Array(enc), ct: new Uint8Array(ct) };
+}
+
+/** Null on any failure. */
+export async function openWithInfo(info: string, sealed: Sealed, recipientPrivateKey: Uint8Array, aad: Uint8Array): Promise<Uint8Array | null> {
+  try {
+    const key = await suite.kem.deserializePrivateKey(copy(recipientPrivateKey));
+    const pt = await suite.open({ recipientKey: key, enc: copy(sealed.enc), info: utf8Bytes(info) }, copy(sealed.ct), copy(aad));
+    return new Uint8Array(pt);
+  } catch {
+    return null;
+  }
+}
+
+// ---- Key wrapping under a passkey's PRF output (WebAuthn `prf` extension) -----------------------
+
+export type PrfWrappedSecret = Readonly<{
+  schema: 'prf-wrapped.v1';
+  kdf: 'HKDF-SHA256';
+  /** HKDF `info`; also the AES-GCM additional data. */
+  info: string;
+  /** Random HKDF salt, base64 (16 bytes). */
+  salt: string;
+  iv: string;
+  data: string;
+}>;
+
+async function hkdfAesKey(ikm: Uint8Array, salt: Uint8Array, info: string): Promise<CryptoKey> {
+  const base = await crypto.subtle.importKey('raw', copy(ikm), 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: copy(salt), info: copy(utf8Bytes(info)) }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+
+/** Encrypts secret bytes under a key derived (HKDF-SHA256) from a 32-byte PRF output. */
+export async function wrapWithPrf(secret: Uint8Array, prfOutput: Uint8Array, info: string): Promise<PrfWrappedSecret> {
+  if (prfOutput.length < 32) throw new RangeError('The passkey PRF output must be at least 32 bytes.');
+  const salt = randomBytes(16);
+  const iv = randomBytes(12);
+  const key = await hkdfAesKey(prfOutput, salt, info);
+  const data = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: copy(utf8Bytes(info)) }, key, copy(secret)));
+  return { schema: 'prf-wrapped.v1', kdf: 'HKDF-SHA256', info, salt: btoaBytes(salt), iv: btoaBytes(iv), data: btoaBytes(data) };
+}
+
+/** Null when the PRF output is wrong (another passkey or salt) or the data was changed. */
+export async function unwrapWithPrf(wrapped: PrfWrappedSecret, prfOutput: Uint8Array): Promise<Uint8Array | null> {
+  const salt = atobBytes(wrapped.salt);
+  const iv = atobBytes(wrapped.iv);
+  const data = atobBytes(wrapped.data);
+  if (wrapped.schema !== 'prf-wrapped.v1' || salt === null || iv === null || data === null || prfOutput.length < 32) return null;
+  try {
+    const key = await hkdfAesKey(prfOutput, salt, wrapped.info);
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: copy(iv), additionalData: copy(utf8Bytes(wrapped.info)) }, key, copy(data)));
+  } catch {
+    return null;
+  }
+}

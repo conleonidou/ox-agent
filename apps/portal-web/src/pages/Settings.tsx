@@ -1,52 +1,104 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useMatch } from 'react-router';
-import { createPartnerKeys, MIN_PASSPHRASE, wrapPartnerKeys, type PartnerKeys, type WrappedKeys } from '@ox-portal/portal-core';
+import { Link, useLocation, useMatch } from 'react-router';
+import {
+  createPartnerKeys,
+  kitAsWrapped,
+  MIN_PASSPHRASE,
+  parseRecoveryFile,
+  restoreProof,
+  rotateKeyring,
+  unlockKeyring,
+  wrapPartnerKeys,
+  wrapPreviousKeys,
+  type PartnerKeys,
+  type RecoveryKit,
+  type RestoreChallenge,
+  type WrappedKeysResponse,
+} from '@ox-portal/portal-core';
 import { useShell } from '../app/Shell';
 import { api, ApiError, errorMessage } from '../lib/api';
+import { LOCK_CHOICES, lockLabel, notificationsSupported, type LockMinutes } from '../lib/device';
 import { download } from '../lib/download';
-import { fmtDate, fmtWhen } from '../lib/format';
+import { fmtDate, fmtDayWords, fmtWhen } from '../lib/format';
 import { OBLIGATIONS, OBLIGATION_TEXT } from '../lib/obligations';
-import { can, ROLE_LABEL, type CatalogStatus, type Member, type Partner, type Role, type Team } from '../lib/types';
+import { can, ROLE_LABEL, type AccessStatus, type CatalogStatus, type ComplianceEntry, type Member, type Partner, type Role, type Team, type TeamAccess, type TeamAccessMember } from '../lib/types';
 import { useData } from '../state/data';
 import { useSession, useUser } from '../state/session';
 import { useVault } from '../state/vault';
 import { BusyButton, CopyButton, FieldError, LoadError, Loading, Note, PageHead, usePageTitle } from '../ui/common';
 import { Modal } from '../ui/dialog';
 import { useFeedback } from '../ui/feedback';
-import { Icon } from '../ui/icons';
-import { keyFingerprint, saveRecoveryKit } from './Setup';
+import { Icon, type IconName } from '../ui/icons';
+import { THEME_LABEL, useTheme, type Theme } from '../ui/theme';
+import { NotAllowed, NotFound } from './NotFound';
+import { PrivacyTasks } from './PrivacyTasks';
+import { keyFingerprint, saveBackupFile } from './Setup';
 
-const TABS = [
-  { id: 'catalog', label: 'Business listing' },
-  { id: 'keys', label: 'Inbox security' },
-  { id: 'team', label: 'Team' },
-  { id: 'agreement', label: 'Agreement & data' },
-] as const;
-type Tab = (typeof TABS)[number]['id'];
+type Section = 'business' | 'team' | 'security' | 'privacy' | 'agreement' | 'device';
+const SECTIONS: { id: Section; label: string; sub: string; icon: IconName; allowed: (r: Role) => boolean }[] = [
+  { id: 'business', label: 'Business', sub: 'How you appear in the OX app', icon: 'file', allowed: () => true },
+  { id: 'team', label: 'Team and access', sub: 'Who can use the portal and read customers’ messages', icon: 'users', allowed: () => true },
+  { id: 'security', label: 'Security and backup', sub: 'Locking, passkeys, your backup file', icon: 'lock', allowed: () => true },
+  { id: 'privacy', label: 'Privacy tasks', sub: 'Automatic handling, deletion requests, privacy log', icon: 'shield', allowed: can.handleDeletions },
+  { id: 'agreement', label: 'Agreement and data', sub: 'What you agreed to, how long data is kept', icon: 'receipt', allowed: () => true },
+  { id: 'device', label: 'This device', sub: 'Theme and notifications', icon: 'phone', allowed: () => true },
+];
 
 export const CATALOG_STATUS: Record<CatalogStatus, { label: string; cls: string }> = {
   DRAFT: { label: 'Not sent to OX', cls: 'pill pill-dashed' },
   SUBMITTED: { label: 'Waiting for OX approval', cls: 'pill pill-outline' },
   IN_CATALOG: { label: 'Listed in the OX app', cls: 'pill pill-strong' },
-  CHANGE_REQUESTED: { label: 'Change waiting for the next OX app update', cls: 'pill pill-dashed' },
+  CHANGE_REQUESTED: { label: 'Change waiting for the next OX update', cls: 'pill pill-dashed' },
 };
 
-/** FR-24..FR-26. */
+/** Settings (redesign item 3): everything that isn't daily work, including team, security and compliance. */
 export function Settings() {
-  usePageTitle('Settings');
-  const match = useMatch('/settings/:tab');
-  const tab: Tab = TABS.some((t) => t.id === match?.params.tab) ? (match!.params.tab as Tab) : 'catalog';
+  const match = useMatch('/settings/:section');
+  const user = useUser();
+  const known = SECTIONS.find((s) => s.id === match?.params.section);
+  const section = known && known.allowed(user.role) ? known : undefined;
+  usePageTitle(section ? section.label : 'Settings');
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) requestAnimationFrame(() => document.getElementById(hash.slice(1))?.scrollIntoView());
+  }, [hash, section?.id]);
+
+  if (known && !section) return <NotAllowed />;
+  if (match?.params.section && !known) return <NotFound />;
+  if (!section)
+    return (
+      <>
+        <PageHead title="Settings" />
+        <nav aria-label="Settings sections">
+          <ul className="card list settings-list">
+            {SECTIONS.filter((s) => s.allowed(user.role)).map((s) => (
+              <li key={s.id}>
+                <Link className="list-row" to={`/settings/${s.id}`}>
+                  <span className="avatar-seal">
+                    <Icon name={s.icon} size="sm" />
+                  </span>
+                  <span className="grow">
+                    <span className="fw-600 block">{s.label}</span>
+                    <span className="small muted">{s.sub}</span>
+                  </span>
+                  <Icon name="chev-r" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </>
+    );
+
   return (
     <>
-      <PageHead title="Settings" sub="Your business listing in the OX app, inbox security, team and agreement." />
-      <nav className="tabs" aria-label="Settings sections">
-        {TABS.map((t) => (
-          <Link key={t.id} to={`/settings/${t.id}`} aria-current={t.id === tab ? 'page' : undefined}>
-            {t.label}
-          </Link>
-        ))}
-      </nav>
-      {tab === 'catalog' ? <CatalogTab /> : tab === 'keys' ? <KeysTab /> : tab === 'team' ? <TeamTab /> : <AgreementTab />}
+      <PageHead title={section.label} back={{ to: '/settings', label: 'Settings' }} />
+      {section.id === 'business' ? <BusinessSection /> : null}
+      {section.id === 'team' ? <TeamSection /> : null}
+      {section.id === 'security' ? <SecuritySection /> : null}
+      {section.id === 'privacy' ? <PrivacyTasks /> : null}
+      {section.id === 'agreement' ? <AgreementSection /> : null}
+      {section.id === 'device' ? <DeviceSection /> : null}
     </>
   );
 }
@@ -63,33 +115,26 @@ function useFingerprint(key: string | null | undefined) {
   return fp;
 }
 
+// ---- Business ---------------------------------------------------------------------------------
+
 type Entry = { entry: { id: string; displayName: string; merchantAliases: string[]; purpose: string; leadKey: string; receiptKey: string; campaigns: string[] } };
 
-function CatalogTab() {
+function BusinessSection() {
   const data = useData();
   const user = useUser();
   const { authState } = useSession();
   const { toast } = useFeedback();
   const p = data.partner!;
   const [entry, setEntry] = useState<Entry['entry'] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [requesting, setRequesting] = useState(false);
   const [shipping, setShipping] = useState(false);
-  const leadFp = useFingerprint(p.leadKey);
-  const receiptFp = useFingerprint(p.receiptKey);
   const status = CATALOG_STATUS[p.catalogStatus];
 
-  const load = useCallback(async () => {
-    try {
-      setEntry((await api<Entry>('GET', '/api/partner/catalog-entry')).entry);
-      setError(null);
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }, []);
   useEffect(() => {
-    void load();
-  }, [load, data.campaigns]);
+    api<Entry>('GET', '/api/partner/catalog-entry')
+      .then((r) => setEntry(r.entry))
+      .catch(() => setEntry(null));
+  }, [data.campaigns]);
 
   const ship = async () => {
     setShipping(true);
@@ -108,51 +153,31 @@ function CatalogTab() {
     <div className="grid-2">
       <section className="card card-pad stack" aria-labelledby="ce-h">
         <div className="row-between">
-          <h2 id="ce-h">How your business appears in OX</h2>
+          <h2 id="ce-h">How you appear in OX</h2>
           <span className={status.cls}>{status.label}</span>
         </div>
-        <p className="small muted">OX approves every business before it appears in the OX app, and the app accepts only approved businesses. Changes reach customers with OX app updates, not instantly.</p>
-        {error ? (
-          <LoadError message={error} onRetry={() => void load()} />
-        ) : (
-          <dl className="facts">
-            <dt>Name customers see</dt>
-            <dd>{p.displayName}</dd>
-            <dt>Business ID</dt>
-            <dd className="mono">{p.id}</dd>
-            <dt>Names on card statements</dt>
-            <dd>
-              <div className="chips">
-                {p.merchantAliases.map((a) => (
-                  <span className="tag mono" key={a}>
-                    {a}
-                  </span>
-                ))}
-              </div>
-              <span className="hint">How the OX app recognises purchases at your business, privately on the customer’s phone.</span>
-            </dd>
-            <dt>Purpose of your offers</dt>
-            <dd>{p.purpose}</dd>
-            <dt>Campaigns</dt>
-            <dd>
-              {entry?.campaigns.length ? (
-                <div className="chips">
-                  {entry.campaigns.map((c) => (
-                    <span className="tag mono" key={c}>
-                      {c}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <span className="muted">None sent to OX yet</span>
-              )}
-            </dd>
-            <dt>Inbox security code</dt>
-            <dd className="mono small">{leadFp}</dd>
-            <dt>Receipt security code</dt>
-            <dd className="mono small">{receiptFp}</dd>
-          </dl>
-        )}
+        <p className="small muted">OX approves every business before it appears in the OX app. Changes reach customers with OX updates{data.nextOxUpdate ? ` (the next is expected ${fmtDayWords(Date.parse(data.nextOxUpdate.date))})` : ''}.</p>
+        <dl className="facts">
+          <dt>Name customers see</dt>
+          <dd>{p.displayName}</dd>
+          <dt>Names on card statements</dt>
+          <dd>
+            <div className="chips">
+              {p.merchantAliases.map((a) => (
+                <span className="tag" key={a}>
+                  {a}
+                </span>
+              ))}
+            </div>
+            <span className="hint">How customers’ phones recognise purchases at your business, privately.</span>
+          </dd>
+          <dt>Purpose of your offers</dt>
+          <dd>{p.purpose}</dd>
+          <dt>Business ID</dt>
+          <dd className="mono">{p.id}</dd>
+          <dt>Connection to OX</dt>
+          <dd>{p.relayConnected ? 'Connected. New customers can reach you.' : 'Not connected yet. Contact your OX partner contact.'}</dd>
+        </dl>
         <div className="row">
           <button type="button" className="btn btn-secondary" onClick={() => setRequesting(true)}>
             <Icon name="edit" />
@@ -168,7 +193,7 @@ function CatalogTab() {
         {authState?.devLogin && can.manage(user.role) ? (
           <div className="dev-box">
             <strong className="small">Development only</strong>
-            <p className="small muted">Pretends that OX has approved your listing and campaigns and released an app update, so you can test the next steps.</p>
+            <p className="small muted">Pretends that OX has approved your listing and campaigns and released an update, so you can test the next steps.</p>
             <BusyButton type="button" className="btn btn-outline btn-sm" busy={shipping} busyLabel="Marking…" onClick={() => void ship()}>
               <Icon name="flask" size="sm" />
               Mark as approved
@@ -177,16 +202,14 @@ function CatalogTab() {
         ) : null}
       </section>
       <section className="card card-pad stack" aria-labelledby="bd-h">
-        <h2 id="bd-h">Business details</h2>
+        <h2 id="bd-h">Responsibility</h2>
         <dl className="facts">
-          <dt>Responsible for leads (data controller)</dt>
+          <dt>Responsible for customers’ messages (data controller)</dt>
           <dd>{p.displayName}</dd>
-          <dt>Connection to OX</dt>
-          <dd>{p.relayConnected ? 'Connected. New leads can arrive.' : 'Not connected yet, so leads can’t arrive. Contact your OX partner contact.'}</dd>
-          <dt>Inbox key created</dt>
-          <dd>{p.keyCreatedAt ? fmtDate(p.keyCreatedAt, true) : '–'}</dd>
+          <dt>Delivers them for you (processor)</dt>
+          <dd>OX, from servers in the EU</dd>
         </dl>
-        <Note icon="info">Changes to your listing reach customers with OX app updates, which can take a few weeks. Plan name changes ahead.</Note>
+        <Note icon="info">Changes to your listing reach customers with OX updates, which can take a few weeks. Plan name changes ahead.</Note>
       </section>
       {requesting ? <ChangeRequestDialog partner={p} onClose={() => setRequesting(false)} /> : null}
     </div>
@@ -212,7 +235,7 @@ function ChangeRequestDialog({ partner, onClose }: { partner: Partner; onClose: 
   return (
     <Modal
       title="Request a change to your listing"
-      subtitle="OX’s partner team reviews changes. Approved changes reach customers with the next OX app update."
+      subtitle="OX reviews changes. Approved changes reach customers with the next OX update."
       onClose={onClose}
       onSubmit={submit}
       footer={
@@ -246,298 +269,43 @@ function ChangeRequestDialog({ partner, onClose }: { partner: Partner; onClose: 
   );
 }
 
-function KeysTab() {
-  const data = useData();
+// ---- Team and access ----------------------------------------------------------------------------
+
+export const ACCESS_LABEL: Record<AccessStatus, { label: string; cls: string }> = {
+  GRANTED: { label: 'Has access', cls: 'pill pill-ok' },
+  WAITING: { label: 'Waiting for access', cls: 'pill pill-alert' },
+  NEEDS_UPDATE: { label: 'Needs access again', cls: 'pill pill-alert' },
+  NO_ACCESS_KEY: { label: 'Uses the backup password', cls: 'pill pill-outline' },
+};
+
+function TeamSection() {
   const user = useUser();
+  const data = useData();
   const vault = useVault();
   const { requireUnlocked } = useShell();
   const { toast } = useFeedback();
-  const p = data.partner!;
-  const owner = can.manage(user.role);
-  const leadFp = useFingerprint(p.leadKey);
-  const [rotating, setRotating] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [kitBusy, setKitBusy] = useState(false);
-
-  const toggleAuto = async () => {
-    setSaving(true);
-    try {
-      const r = await api<{ partner: Partner }>('PATCH', '/api/partner/settings', { autoReceipt: !p.autoReceipt });
-      data.setPartner(r.partner);
-      toast(r.partner.autoReceipt ? 'Receipts will be confirmed automatically when new leads arrive and the inbox is unlocked.' : 'Receipts will be confirmed when someone opens each lead.', 'receipt');
-    } catch (e) {
-      toast(errorMessage(e), 'alert');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const kit = async () => {
-    setKitBusy(true);
-    try {
-      const w = await api<{ wrappedKeys: WrappedKeys; leadKey: string; receiptKey: string }>('GET', '/api/partner/keys/wrapped');
-      saveRecoveryKit(p.id, w.wrappedKeys, w, p.keyCreatedAt ?? Date.now());
-      toast('Recovery file saved to your downloads. It’s locked with your inbox passphrase; keep it somewhere safe.', 'download');
-    } catch (e) {
-      toast(errorMessage(e), 'alert');
-    } finally {
-      setKitBusy(false);
-    }
-  };
-
-  return (
-    <div className="grid-2">
-      <section className="card card-pad stack" aria-labelledby="k-h">
-        <div className="row-between">
-          <h2 id="k-h">Inbox key</h2>
-          <span className="pill">
-            <Icon name={vault.unlocked ? 'unlock' : 'lock'} />
-            {vault.unlocked ? 'Unlocked in this browser' : 'Locked'}
-          </span>
-        </div>
-        <p className="small muted">Customers’ phones lock each lead so that only this key can open it. Your passphrase protects the key; OX and the portal server can never use it.</p>
-        <div className="field">
-          <span className="label">Security code</span>
-          <div className="fingerprint" data-testid="key-fingerprint">
-            {leadFp}
-          </div>
-          <span className="hint">Identifies your inbox key. It should match the code in your business listing{p.keyCreatedAt ? ` · created ${fmtDate(p.keyCreatedAt, true)}` : ''}.</span>
-        </div>
-        <div className="row">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              if (vault.unlocked) {
-                vault.lock();
-                toast('Inbox locked. Leads stay hidden until someone unlocks it with the passphrase.', 'lock');
-              } else requireUnlocked();
-            }}
-          >
-            <Icon name={vault.unlocked ? 'lock' : 'unlock'} />
-            {vault.unlocked ? 'Lock inbox' : 'Unlock inbox'}
-          </button>
-          <BusyButton type="button" className="btn btn-ghost" busy={kitBusy} busyLabel="Preparing…" onClick={() => void kit()}>
-            <Icon name="download" />
-            Save recovery file
-          </BusyButton>
-          {owner ? (
-            <button type="button" className="btn btn-ghost" onClick={() => setRotating(true)}>
-              <Icon name="refresh" />
-              Replace inbox key…
-            </button>
-          ) : null}
-        </div>
-        <div className="row-between settings-switch">
-          <div className="grow">
-            <div className="fw-600" id="ar-l">
-              Confirm receipts automatically
-            </div>
-            <div className="small muted" id="ar-d">
-              Confirm receipt as soon as a new lead arrives in an unlocked inbox, instead of when someone opens it. Customers then see “Received” sooner.{owner ? '' : ' Only an Owner can change this.'}
-            </div>
-          </div>
-          <button
-            type="button"
-            className="switch"
-            role="switch"
-            id="autoReceipt"
-            aria-checked={p.autoReceipt}
-            aria-labelledby="ar-l"
-            aria-describedby="ar-d"
-            disabled={!owner}
-            aria-busy={saving || undefined}
-            onClick={() => {
-              if (!saving) void toggleAuto();
-            }}
-          />
-        </div>
-      </section>
-      <section className="card" aria-labelledby="dv-h">
-        <div className="card-head">
-          <h2 id="dv-h">Where the inbox is unlocked</h2>
-        </div>
-        <ul className="list mt-8">
-          <li>
-            <div className="list-row">
-              <span className="avatar-seal">
-                <Icon name="laptop" size="sm" />
-              </span>
-              <div className="grow">
-                <div className="fw-600">
-                  This browser <span className="tag">This device</span>
-                </div>
-                <div className="xs muted">{vault.unlocked ? 'Unlocked now. Locks itself after 15 minutes without activity, and when you sign out.' : 'Locked.'}</div>
-              </div>
-            </div>
-          </li>
-        </ul>
-        <div className="card-section stack-sm">
-          <p className="small muted">
-            Any team member can unlock the inbox in their own browser with the passphrase. An unlocked inbox stays open only in that browser tab, and nothing readable is saved on the computer.
-          </p>
-          <p className="small muted">The portal can’t list other browsers yet. If someone who knows the passphrase leaves, or the passphrase may have been shared, replace the inbox key and choose a new passphrase.</p>
-          <details className="help-details">
-            <summary>Forgotten the passphrase?</summary>
-            <p className="small muted mt-8">
-              Nobody can reset or recover it, not even OX. If no one on the team knows it, an Owner can replace the inbox key with a new passphrase. New leads then work again, but leads already received stay unreadable.
-            </p>
-          </details>
-        </div>
-      </section>
-      {rotating ? <RotateKeyDialog partner={p} onClose={() => setRotating(false)} /> : null}
-    </div>
-  );
-}
-
-/** Rotation (privacy-and-security §2): a new key pair made here, a new catalog entry request. */
-function RotateKeyDialog({ partner, onClose }: { partner: Partner; onClose: () => void }) {
-  const data = useData();
-  const vault = useVault();
-  const { toast } = useFeedback();
-  const [pass, setPass] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [errors, setErrors] = useState<{ pass?: string; confirm?: string; kit?: string }>({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [made, setMade] = useState<{ keys: PartnerKeys; wrapped: WrappedKeys; leadKey: string; receiptKey: string; fp: string } | null>(null);
-  const [kitSaved, setKitSaved] = useState(false);
-  const [ticked, setTicked] = useState(false);
-  const pending = (data.leads ?? []).filter((l) => l.status === 'SEALED').length + (data.deletions ?? []).filter((d) => d.status === 'SEALED' || d.status === 'OPEN').length;
-  const createdAt = useRef(Date.now());
-
-  const create = async () => {
-    const er: typeof errors = {};
-    if (pass.length < MIN_PASSPHRASE) er.pass = `Use at least ${MIN_PASSPHRASE} characters.`;
-    else if (confirm !== pass) er.confirm = 'The passphrases don’t match.';
-    setErrors(er);
-    if (er.pass || er.confirm) return document.getElementById(er.pass ? 'rk-pass' : 'rk-confirm')?.focus();
-    setBusy(true);
-    try {
-      const k = createPartnerKeys();
-      const wrapped = await wrapPartnerKeys(k, pass);
-      setMade({ keys: { partnerId: partner.id, leadPrivateKey: k.leadPrivateKey, receiptPrivateKey: k.receiptPrivateKey }, wrapped, leadKey: k.leadKey, receiptKey: k.receiptKey, fp: await keyFingerprint(k.leadKey) });
-      setPass('');
-      setConfirm('');
-      requestAnimationFrame(() => document.getElementById('rk-kit')?.focus());
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const replace = async () => {
-    if (!made) return;
-    if (!kitSaved || !ticked) {
-      setErrors({ kit: kitSaved ? 'Confirm that you’ve stored the new recovery file.' : 'Save the new recovery file first.' });
-      return document.getElementById(kitSaved ? 'rk-tick' : 'rk-kit')?.focus();
-    }
-    setBusy(true);
-    try {
-      const r = await api<{ partner: Partner }>('PUT', '/api/partner/keys', { leadKey: made.leadKey, receiptKey: made.receiptKey, wrappedKeys: made.wrapped });
-      vault.adopt(made.keys);
-      data.setPartner(r.partner);
-      onClose();
-      toast('New inbox key in place. Customers’ phones start using it after OX approval and the next OX app update.', 'key');
-    } catch (e) {
-      setError(errorMessage(e));
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal
-      title="Replace your inbox key?"
-      onClose={onClose}
-      onSubmit={() => void (made ? replace() : create())}
-      busy={busy}
-      footer={
-        <>
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <BusyButton type="submit" className="btn btn-primary" busy={busy} busyLabel={made ? 'Replacing…' : 'Creating key…'}>
-            {made ? 'Replace inbox key' : 'Create new key'}
-          </BusyButton>
-        </>
-      }
-    >
-      {error ? (
-        <Note icon="alert" alert role="alert">
-          {error}
-        </Note>
-      ) : null}
-      {!made ? (
-        <>
-          <p>
-            Do this if the passphrase is forgotten, or may be known to someone who shouldn’t have it. You choose a new passphrase, and OX is told about the new key. Until customers install the next OX app update, their phones keep
-            using the current key.
-          </p>
-          <Note icon="alert" alert>
-            <strong>Leads you already have will become unreadable.</strong> So will leads and deletion requests that arrive for the current key.
-            {pending ? ` ${pending} unopened lead${pending === 1 ? ' or request is' : 's or requests are'} waiting: handle ${pending === 1 ? 'it' : 'them'} first if you can.` : ' Check for new leads and handle everything waiting first, if you can.'}
-          </Note>
-          <div className="field">
-            <label htmlFor="rk-pass">New passphrase</label>
-            <input id="rk-pass" className="input" type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} aria-invalid={errors.pass ? 'true' : 'false'} aria-describedby="err-rk-pass" />
-            <FieldError id="err-rk-pass" message={errors.pass} />
-          </div>
-          <div className="field">
-            <label htmlFor="rk-confirm">Repeat the passphrase</label>
-            <input id="rk-confirm" className="input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={errors.confirm ? 'true' : 'false'} aria-describedby="err-rk-confirm" />
-            <FieldError id="err-rk-confirm" message={errors.confirm} />
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="field">
-            <span className="label">New security code</span>
-            <div className="fingerprint">{made.fp}</div>
-          </div>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            id="rk-kit"
-            onClick={() => {
-              saveRecoveryKit(partner.id, made.wrapped, made, createdAt.current);
-              setKitSaved(true);
-            }}
-          >
-            <Icon name="download" />
-            {kitSaved ? 'New recovery file saved. Save again' : 'Save new recovery file'}
-          </button>
-          <label className="check">
-            <input type="checkbox" id="rk-tick" checked={ticked} onChange={(e) => setTicked(e.target.checked)} aria-describedby="err-rk-kit" /> I’ve stored the new recovery file somewhere safe, away from this computer.
-          </label>
-          <FieldError id="err-rk-kit" message={errors.kit} />
-        </>
-      )}
-    </Modal>
-  );
-}
-
-function TeamTab() {
-  const user = useUser();
-  const { toast } = useFeedback();
   const owner = can.manage(user.role);
   const [team, setTeam] = useState<Team | null>(null);
+  const [access, setAccess] = useState<TeamAccess | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const [removing, setRemoving] = useState<Member | null>(null);
+  const [revoking, setRevoking] = useState<TeamAccessMember | null>(null);
   const [reauth, setReauth] = useState<{ member: Member; role: Role } | null>(null);
+  const [granting, setGranting] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       setTeam(await api<Team>('GET', '/api/team'));
+      if (owner) setAccess(await api<TeamAccess>('GET', '/api/team/access'));
       setError(null);
     } catch (e) {
       setError(errorMessage(e));
     }
-  }, []);
+  }, [owner]);
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, data.tick, vault.unlocked]);
 
   const changeRole = async (m: Member, role: Role) => {
     try {
@@ -553,8 +321,25 @@ function TeamTab() {
     }
   };
 
+  const give = (a: TeamAccessMember) =>
+    requireUnlocked(async () => {
+      if (!a.accessKey) return;
+      setGranting(a.userId);
+      try {
+        await vault.grantAccess(a.userId, a.accessKey.publicKey);
+        toast(`${a.displayName} now has access.`, 'users');
+        await load();
+      } catch (e) {
+        toast(errorMessage(e), 'alert');
+      } finally {
+        setGranting(null);
+      }
+    });
+
   if (error && !team) return <LoadError message={error} onRetry={() => void load()} />;
   if (!team) return <Loading what="the team" />;
+  const accessOf = (id: string) => access?.members.find((m) => m.userId === id);
+  const mine = vault.access;
 
   return (
     <>
@@ -574,22 +359,24 @@ function TeamTab() {
             <thead>
               <tr>
                 <th scope="col">Name</th>
-                <th scope="col">Email</th>
                 <th scope="col">Role</th>
+                <th scope="col">Access to messages</th>
                 <th scope="col">
-                  <span className="sr-only">Action</span>
+                  <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
             <tbody>
               {team.members.map((m) => {
                 const you = m.id === user.id;
+                const a = accessOf(m.id);
+                const status: AccessStatus | null = a?.status ?? (you ? (mine?.status ?? null) : null);
                 return (
-                  <tr key={m.id}>
+                  <tr key={m.id} data-testid="member-row">
                     <td data-label="Name">
                       <strong>{m.displayName}</strong> {you ? <span className="tag">You</span> : null}
+                      <div className="xs muted">{m.email}</div>
                     </td>
-                    <td data-label="Email">{m.email}</td>
                     <td data-label="Role">
                       {you || !owner ? (
                         ROLE_LABEL[m.role]
@@ -608,12 +395,25 @@ function TeamTab() {
                         </>
                       )}
                     </td>
+                    <td data-label="Access">{status ? <span className={ACCESS_LABEL[status].cls}>{ACCESS_LABEL[status].label}</span> : <span className="muted">–</span>}</td>
                     <td className="actions">
-                      {owner && !you ? (
-                        <button type="button" className="btn btn-ghost btn-sm" aria-label={`Remove ${m.displayName}`} onClick={() => setRemoving(m)}>
-                          Remove
-                        </button>
-                      ) : null}
+                      <div className="row">
+                        {owner && a?.accessKey && (a.status === 'WAITING' || a.status === 'NEEDS_UPDATE') ? (
+                          <BusyButton type="button" className="btn btn-primary btn-sm" busy={granting === a.userId} busyLabel="Giving access…" aria-label={`Give ${m.displayName} access`} onClick={() => give(a)}>
+                            Give access
+                          </BusyButton>
+                        ) : null}
+                        {owner && !you && a?.grant ? (
+                          <button type="button" className="btn btn-ghost btn-sm" aria-label={`Remove access for ${m.displayName}`} onClick={() => setRevoking(a)}>
+                            Remove access
+                          </button>
+                        ) : null}
+                        {owner && !you ? (
+                          <button type="button" className="btn btn-ghost btn-sm" aria-label={`Remove ${m.displayName} from the team`} onClick={() => setRemoving(m)}>
+                            Remove
+                          </button>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -622,9 +422,12 @@ function TeamTab() {
                 <tr key={`inv-${i.email}`}>
                   <td data-label="Name">
                     <span className="pill pill-dashed">Invited</span>
+                    <div className="xs muted">{i.email}</div>
                   </td>
-                  <td data-label="Email">{i.email}</td>
                   <td data-label="Role">{ROLE_LABEL[i.role]}</td>
+                  <td data-label="Access">
+                    <span className="muted">After they join</span>
+                  </td>
                   <td className="actions">
                     <span className="xs muted">Expires {fmtWhen(i.expiresAt)}</span>
                   </td>
@@ -634,12 +437,18 @@ function TeamTab() {
           </table>
         </div>
       </section>
+      <div className="mt-16">
+        <Note icon="key">
+          <strong>How access works.</strong> Everyone signs in with their own passkey (face, fingerprint or screen lock). The first time someone joins, the Owner taps “Give access” once; after that their passkey unlocks the
+          inbox by itself. No password to share.
+        </Note>
+      </div>
       <section className="grid-3 mt-16" aria-label="Roles">
         {(
           [
-            ['Owner', 'Everything: leads, offers, deletion requests, inbox security, team, business listing and the agreement. Sends campaigns to OX.'],
-            ['Staff', 'Read leads, confirm receipts, send offers and draft campaigns.'],
-            ['Compliance', 'Handle deletion requests and download the deletion log. Can’t read leads or offers.'],
+            ['Owner', 'Everything: customers, offers, codes, campaigns, team, security, privacy tasks and the business listing.'],
+            ['Staff', 'Customers, offers and codes at the counter. Can prepare campaign drafts.'],
+            ['Compliance', 'Deletion requests and the privacy log. Can’t read customers’ messages or offers.'],
           ] as const
         ).map(([r, t]) => (
           <div className="card card-pad" key={r}>
@@ -665,8 +474,18 @@ function TeamTab() {
           }}
         />
       ) : null}
+      {revoking ? (
+        <RevokeAccessDialog
+          member={revoking}
+          onClose={() => {
+            setRevoking(null);
+            void load();
+          }}
+        />
+      ) : null}
       {reauth ? (
         <ReauthDialog
+          why="Making someone an Owner gives them every permission, so sign in again first."
           onClose={() => {
             setReauth(null);
             void load();
@@ -739,9 +558,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
             <span className="label">Invitation link</span>
             <CopyButton value={link.url} label="invitation link" />
           </div>
-          <Note icon="key">
-            <strong>They’ll also need the inbox passphrase</strong> to read leads or handle deletion requests. Tell them in person or by phone, never in the same message as this link.
-          </Note>
+          <Note icon="key">When they’ve joined with their passkey, they appear on your Home screen with a “Give access” button. One tap, and they can read customers’ messages. Nothing else to share.</Note>
         </>
       ) : (
         <>
@@ -757,7 +574,7 @@ function InviteDialog({ onClose }: { onClose: () => void }) {
               <option value="COMPLIANCE">Compliance</option>
             </select>
             <span className="hint" id="iv-role-h">
-              Staff read leads and send offers. Compliance handles deletion requests without reading leads. To add an Owner, invite them first, then change their role.
+              Staff handle customers, offers and codes. Compliance handles deletion requests without reading messages. To add an Owner, invite them first, then change their role.
             </span>
           </div>
         </>
@@ -798,7 +615,10 @@ function RemoveMemberDialog({ member, onClose }: { member: Member; onClose: () =
         </>
       }
     >
-      <p>They can no longer sign in to the portal. If they knew the inbox passphrase, also replace the inbox key and choose a new passphrase in Settings, Inbox security.</p>
+      <p>They can no longer sign in, and their access to customers’ messages is removed.</p>
+      <Note icon="info">
+        If they might have kept a copy of the inbox on their device (for example a former employee), also use <strong>Replace inbox key</strong> in Security and backup. Removing access can’t erase what a device already unlocked.
+      </Note>
       {error ? (
         <Note icon="alert" alert role="alert">
           {error}
@@ -808,9 +628,52 @@ function RemoveMemberDialog({ member, onClose }: { member: Member; onClose: () =
   );
 }
 
-/** Making someone Owner needs a sign-in in the last few minutes (Q6). */
-function ReauthDialog({ onClose, onDone }: { onClose: () => void; onDone: () => Promise<void> }) {
-  const { reauthenticate, authState } = useSession();
+function RevokeAccessDialog({ member, onClose }: { member: TeamAccessMember; onClose: () => void }) {
+  const { toast } = useFeedback();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await api('DELETE', `/api/team/${encodeURIComponent(member.userId)}/grant`);
+      onClose();
+      toast(`Access removed. If ${member.displayName} might have kept a copy on their device, also replace the inbox key in Security and backup.`, 'users', 10_000);
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title={`Remove access for ${member.displayName}?`}
+      onClose={onClose}
+      onSubmit={() => void submit()}
+      busy={busy}
+      footer={
+        <>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <BusyButton type="submit" className="btn btn-danger" busy={busy} busyLabel="Removing…">
+            Remove access
+          </BusyButton>
+        </>
+      }
+    >
+      <p>They stay on the team but can no longer unlock customers’ messages. You can give access again later.</p>
+      <Note icon="info">Removing access can’t erase keys a device already unlocked. For a former employee, also use Replace inbox key.</Note>
+      {error ? (
+        <Note icon="alert" alert role="alert">
+          {error}
+        </Note>
+      ) : null}
+    </Modal>
+  );
+}
+
+/** Some changes need a sign-in in the last few minutes (Q6, restore, retiring an older key). */
+export function ReauthDialog({ why, onClose, onDone }: { why: string; onClose: () => void; onDone: () => Promise<void> }) {
+  const { reauthenticate, authState, usedPasskey } = useSession();
   const [busy, setBusy] = useState<null | 'passkey' | 'dev'>(null);
   const [error, setError] = useState<string | null>(null);
   const run = async (mode: 'passkey' | 'dev') => {
@@ -827,9 +690,9 @@ function ReauthDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
   return (
     <Modal
       title="Confirm it’s you"
-      subtitle="Making someone an Owner gives them every permission, so sign in again first."
+      subtitle={why}
       onClose={onClose}
-      onSubmit={() => void run('passkey')}
+      onSubmit={() => void run(authState?.devLogin && !usedPasskey ? 'dev' : 'passkey')}
       busy={busy !== null}
       footer={
         <>
@@ -841,7 +704,7 @@ function ReauthDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
               Development sign-in
             </BusyButton>
           ) : null}
-          <BusyButton type="submit" className="btn btn-primary" busy={busy === 'passkey'} busyLabel="Waiting for passkey…">
+          <BusyButton type="button" className="btn btn-primary" busy={busy === 'passkey'} busyLabel="Waiting for passkey…" onClick={() => void run('passkey')}>
             <Icon name="key" />
             Sign in with passkey
           </BusyButton>
@@ -853,13 +716,516 @@ function ReauthDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
           {error}
         </Note>
       ) : (
-        <p>Use your passkey. The role change is applied straight after.</p>
+        <p>Use your passkey. The change is applied straight after.</p>
       )}
     </Modal>
   );
 }
 
-function AgreementTab() {
+// ---- Security and backup ------------------------------------------------------------------------
+
+function SecuritySection() {
+  const data = useData();
+  const user = useUser();
+  const vault = useVault();
+  const { requireUnlocked } = useShell();
+  const { toast } = useFeedback();
+  const p = data.partner!;
+  const owner = can.manage(user.role);
+  const leadFp = useFingerprint(p.leadKey);
+  const receiptFp = useFingerprint(p.receiptKey);
+  const [dialog, setDialog] = useState<null | 'restore' | 'replace'>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [setUpBusy, setSetUpBusy] = useState(false);
+  const [retiring, setRetiring] = useState<number | null>(null);
+  const [reauthFor, setReauthFor] = useState<number | null>(null);
+  const a = vault.access;
+
+  const backup = async () => {
+    setBackupBusy(true);
+    try {
+      const w = await api<WrappedKeysResponse>('GET', '/api/partner/keys/wrapped');
+      saveBackupFile(p.id, w, p.keyCreatedAt ?? Date.now());
+      toast('Backup file saved to your downloads. Keep it somewhere safe, away from this device.', 'download');
+    } catch (e) {
+      toast(errorMessage(e), 'alert');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const setUpPasskey = async () => {
+    setSetUpBusy(true);
+    try {
+      const r = await vault.setUpPasskeyUnlock();
+      toast(
+        r === 'OK'
+          ? 'Your passkey unlocks the inbox on this device.'
+          : r === 'WAITING'
+            ? owner
+              ? 'Your passkey is set up. It works after your next unlock with the backup password.'
+              : 'Your passkey is set up. The Owner now needs to give you access.'
+            : r === 'CANCELLED'
+              ? 'Cancelled.'
+              : 'This device can’t unlock with a passkey. Keep using the backup password.',
+        r === 'OK' || r === 'WAITING' ? 'key' : 'info',
+      );
+    } catch (e) {
+      toast(errorMessage(e), 'alert');
+    } finally {
+      setSetUpBusy(false);
+    }
+  };
+
+  const retire = async (version: number) => {
+    setRetiring(version);
+    try {
+      await api('DELETE', `/api/partner/keys/previous/${version}`);
+      await data.reload('partner');
+      toast('The older key is no longer used. Customers who wrote before the change can’t be read any more.', 'key');
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'REAUTHENTICATE') setReauthFor(version);
+      else toast(errorMessage(e), 'alert');
+    } finally {
+      setRetiring(null);
+    }
+  };
+
+  return (
+    <div className="stack">
+      <section className="card card-pad stack" aria-labelledby="lk-h">
+        <div className="row-between">
+          <h2 id="lk-h">Locking</h2>
+          <span className="pill">
+            <Icon name={vault.unlocked ? 'unlock' : 'lock'} />
+            {vault.unlocked ? 'Unlocked on this device' : 'Locked'}
+          </span>
+        </div>
+        <p className="small muted">Customers’ messages can be read only on a device where someone unlocked the inbox. Nothing readable is saved on the device or on any server.</p>
+        <div className="field">
+          <label htmlFor="lock-after">Lock when I step away, after</label>
+          <select id="lock-after" className="select w-auto" value={vault.lockMinutes} onChange={(e) => vault.setLockMinutes(Number(e.target.value) as LockMinutes)} aria-describedby="lock-after-h">
+            {LOCK_CHOICES.map((n) => (
+              <option key={n} value={n}>
+                {lockLabel(n)} without use
+              </option>
+            ))}
+          </select>
+          <span className="hint" id="lock-after-h">
+            You’ll see a warning a minute before. It also locks when you sign out. This choice applies to this device.
+          </span>
+        </div>
+        <div className="row">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              if (vault.unlocked) {
+                vault.lock();
+                toast('Inbox locked.', 'lock');
+              } else requireUnlocked();
+            }}
+          >
+            <Icon name={vault.unlocked ? 'lock' : 'unlock'} />
+            {vault.unlocked ? 'Lock now' : 'Unlock'}
+          </button>
+        </div>
+      </section>
+
+      <section className="card card-pad stack" aria-labelledby="pk-h">
+        <h2 id="pk-h">Your passkey</h2>
+        {a?.accessKey ? (
+          <p data-testid="passkey-status">
+            {a.status === 'GRANTED'
+              ? 'Your passkey unlocks the inbox. No password needed.'
+              : a.status === 'WAITING'
+                ? owner
+                  ? 'Your passkey is set up. Unlock once with the backup password to finish.'
+                  : 'Your passkey is set up. Waiting for the Owner to give you access.'
+                : 'Your access needs renewing after a key change. It’s renewed automatically the next time an Owner unlocks.'}
+          </p>
+        ) : (
+          <>
+            <p data-testid="passkey-status">You unlock with the backup password. If this device has a passkey for the portal, you can use it instead.</p>
+            <div className="row">
+              <BusyButton type="button" className="btn btn-secondary" busy={setUpBusy} busyLabel="Waiting for your passkey…" onClick={() => void setUpPasskey()}>
+                <Icon name="key" />
+                Unlock with my passkey from now on
+              </BusyButton>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className="card card-pad stack" aria-labelledby="bk-h" id="restore">
+        <h2 id="bk-h">Backup</h2>
+        <p className="small muted">
+          The backup file is a copy of your inbox key, locked with the backup password. With both, an Owner can restore access if the portal’s copy is ever lost. Keep the file away from this device, for example on a USB stick in the office safe.
+        </p>
+        <div className="row">
+          <BusyButton type="button" className="btn btn-secondary" busy={backupBusy} busyLabel="Preparing…" onClick={() => void backup()}>
+            <Icon name="download" />
+            Save a backup file
+          </BusyButton>
+          {owner ? (
+            <button type="button" className="btn btn-ghost" onClick={() => setDialog('restore')}>
+              <Icon name="upload" />
+              Restore from backup file
+            </button>
+          ) : null}
+        </div>
+      </section>
+
+      {owner ? (
+        <section className="card card-pad stack" aria-labelledby="rk-h">
+          <h2 id="rk-h">Replace inbox key</h2>
+          <p className="small muted">
+            Do this if a former team member may have kept a copy of the inbox, or if the backup password may be known to someone who shouldn’t have it. Customers who already wrote to you stay readable for 30 days after OX’s next update
+            delivers the new key; the portal keeps the older key until then.
+          </p>
+          <div className="row">
+            <button type="button" className="btn btn-secondary" onClick={() => requireUnlocked(() => setDialog('replace'))}>
+              <Icon name="refresh" />
+              Replace inbox key…
+            </button>
+          </div>
+          {p.previousKeyVersions.length ? (
+            <div className="stack-sm">
+              <h3>Older keys still in use</h3>
+              <ul className="list">
+                {p.previousKeyVersions.map((v) => (
+                  <li key={v.version} className="row-between list-li">
+                    <span className="small">
+                      Replaced {fmtDate(v.replacedAt, true)}. Kept {v.retireAfter ? `until ${fmtDayWords(v.retireAfter)}` : 'until 30 days after the next OX update'} so earlier customers stay readable.
+                    </span>
+                    <BusyButton type="button" className="btn btn-ghost btn-sm" busy={retiring === v.version} busyLabel="Stopping…" onClick={() => void retire(v.version)}>
+                      Stop using it now
+                    </BusyButton>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      <details className="card card-pad tech">
+        <summary>Technical details (for OX support)</summary>
+        <dl className="facts">
+          <dt>Inbox security code</dt>
+          <dd className="mono small" data-testid="key-fingerprint">
+            {leadFp}
+          </dd>
+          <dt>Receipt security code</dt>
+          <dd className="mono small">{receiptFp}</dd>
+          <dt>Key version</dt>
+          <dd>{p.keyVersion}</dd>
+          <dt>Key created</dt>
+          <dd>{p.keyCreatedAt ? fmtDate(p.keyCreatedAt, true) : '–'}</dd>
+          <dt>Passkey unlock</dt>
+          <dd>{a?.accessKey ? `${a.accessKey.wraps.length} passkey${a.accessKey.wraps.length === 1 ? '' : 's'} · ${a.status}` : 'Not set up'}</dd>
+        </dl>
+      </details>
+
+      {dialog === 'restore' ? <RestoreDialog onClose={() => setDialog(null)} /> : null}
+      {dialog === 'replace' ? <ReplaceKeyDialog partner={p} onClose={() => setDialog(null)} /> : null}
+      {reauthFor !== null ? (
+        <ReauthDialog
+          why="Stopping an older key can’t be undone, so sign in again first."
+          onClose={() => setReauthFor(null)}
+          onDone={async () => {
+            const v = reauthFor;
+            setReauthFor(null);
+            await retire(v);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+const RESTORE_PROBLEM: Record<string, string> = {
+  NOT_JSON: 'This file isn’t a backup file. Choose the file you saved when setting up the portal.',
+  NOT_A_RECOVERY_FILE: 'This file isn’t a backup file. Choose the file you saved when setting up the portal.',
+  INVALID_PARTNER: 'This backup file is damaged.',
+  INVALID_KEYS: 'This backup file is damaged.',
+  INVALID_WRAPPING: 'This backup file is damaged.',
+  WRONG_PARTNER: 'This backup file belongs to another business.',
+};
+
+/** Restore from the backup file (contract §9): open it here, prove it to the API, then use it. */
+export function RestoreDialog({ onClose }: { onClose: () => void }) {
+  const data = useData();
+  const vault = useVault();
+  const { toast } = useFeedback();
+  const p = data.partner!;
+  const [kit, setKit] = useState<RecoveryKit | null>(null);
+  const [fileName, setFileName] = useState('');
+  const [pass, setPass] = useState('');
+  const [errors, setErrors] = useState<{ file?: string; pass?: string }>({});
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  const [reauth, setReauth] = useState(false);
+  const opened = useRef<PartnerKeys | null>(null);
+
+  const readFile = async (f: File | undefined) => {
+    setErrors({});
+    setKit(null);
+    if (!f) return;
+    setFileName(f.name);
+    const r = parseRecoveryFile(await f.text(), p.id);
+    if (!r.ok) setErrors({ file: RESTORE_PROBLEM[r.problem] ?? 'This isn’t a valid backup file.' });
+    else setKit(r.kit);
+  };
+
+  const finish = async (replaceCurrent: boolean) => {
+    const keys = opened.current;
+    if (!keys || !kit) return;
+    const challenge = await api<RestoreChallenge>('POST', '/api/partner/keys/restore/challenge', { leadKey: kit.leadKey });
+    const proof = await restoreProof(challenge, keys);
+    if (!proof) throw new Error('The backup file couldn’t be confirmed.');
+    const r = await api<{ restored: string; keyVersion: number; partner: Partner }>('POST', '/api/partner/keys/restore', { challengeId: challenge.challengeId, kit, ...proof, ...(replaceCurrent ? { replaceCurrent: true } : {}) });
+    data.setPartner(r.partner);
+    vault.adopt({ ...keys, version: r.keyVersion });
+    opened.current = null;
+    onClose();
+    toast(r.restored === 'SAME_KEYS' ? 'Backup checked: it matches the key in use. Your inbox is unlocked.' : 'Backup restored. Your inbox is unlocked, and team access is renewed automatically.', 'key', 8000);
+  };
+
+  const submit = async (replaceCurrent = false) => {
+    if (busy) return;
+    if (!kit) {
+      setErrors({ file: errors.file ?? 'Choose your backup file.' });
+      document.getElementById('rs-file')?.focus();
+      return;
+    }
+    if (!pass && !opened.current) {
+      setErrors({ pass: 'Enter the backup password.' });
+      document.getElementById('rs-pass')?.focus();
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      if (!opened.current) {
+        const keys = await unlockKeyring(p.id, kitAsWrapped(kit), pass);
+        if (!keys) {
+          setErrors({ pass: 'That password doesn’t open this backup file.' });
+          setBusy(false);
+          document.getElementById('rs-pass')?.focus();
+          return;
+        }
+        opened.current = keys;
+        setPass('');
+      }
+      await finish(replaceCurrent);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'REAUTHENTICATE') setReauth(true);
+      else if (e instanceof ApiError && e.code === 'KEYS_DIFFER') setConfirmReplace(true);
+      else setError(errorMessage(e));
+      setBusy(false);
+    }
+  };
+
+  if (reauth)
+    return (
+      <ReauthDialog
+        why="Restoring a backup changes how your inbox opens, so sign in again first."
+        onClose={onClose}
+        onDone={async () => {
+          setReauth(false);
+          setBusy(true);
+          try {
+            await finish(confirmReplace);
+          } catch (e) {
+            if (e instanceof ApiError && e.code === 'KEYS_DIFFER') setConfirmReplace(true);
+            else setError(errorMessage(e));
+            setBusy(false);
+          }
+        }}
+      />
+    );
+
+  return (
+    <Modal
+      title="Restore from backup file"
+      subtitle="Use the file you saved when setting up the portal, and its backup password."
+      onClose={onClose}
+      onSubmit={() => void submit(confirmReplace)}
+      busy={busy}
+      footer={
+        <>
+          <button type="button" className="btn btn-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <BusyButton type="submit" className={confirmReplace ? 'btn btn-danger' : 'btn btn-primary'} busy={busy} busyLabel="Restoring…">
+            {confirmReplace ? 'Use this backup instead' : 'Restore'}
+          </BusyButton>
+        </>
+      }
+    >
+      {error ? (
+        <Note icon="alert" alert role="alert">
+          {error}
+        </Note>
+      ) : null}
+      {confirmReplace ? (
+        <Note icon="alert" alert role="alert">
+          <strong>This backup is for a different inbox key than the one in use.</strong> If you use it, customers’ phones switch to it with the next OX update. Customers who wrote to the current key stay readable for 30 days after that.
+        </Note>
+      ) : null}
+      <div className="field">
+        <label htmlFor="rs-file">Backup file</label>
+        <input id="rs-file" type="file" accept=".json,application/json" className="input" onChange={(e) => void readFile(e.target.files?.[0])} aria-invalid={errors.file ? 'true' : 'false'} aria-describedby="err-rs-file" />
+        {kit ? (
+          <span className="hint">
+            <Icon name="check" size="sm" /> {fileName}: backup for {p.displayName}, made {fmtDayWords(Date.parse(kit.createdAt))}.
+          </span>
+        ) : null}
+        <FieldError id="err-rs-file" message={errors.file} />
+      </div>
+      {!opened.current ? (
+        <div className="field">
+          <label htmlFor="rs-pass">Backup password</label>
+          <input id="rs-pass" type="password" className="input" autoComplete="current-password" value={pass} onChange={(e) => setPass(e.target.value)} aria-invalid={errors.pass ? 'true' : 'false'} aria-describedby="err-rs-pass" />
+          <FieldError id="err-rs-pass" message={errors.pass} />
+        </div>
+      ) : null}
+      <Note icon="shield">The file is opened in this browser only. The portal checks that you really have it without ever seeing the inbox key.</Note>
+    </Modal>
+  );
+}
+
+/** Replace inbox key (contract §4): new keys, the old ones kept for the overlap, everyone's access renewed. */
+function ReplaceKeyDialog({ partner, onClose }: { partner: Partner; onClose: () => void }) {
+  const data = useData();
+  const vault = useVault();
+  const { toast } = useFeedback();
+  const [pass, setPass] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [errors, setErrors] = useState<{ pass?: string; confirm?: string; kit?: string }>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<WrappedKeysResponse | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [ticked, setTicked] = useState(false);
+
+  const replace = async () => {
+    const er: typeof errors = {};
+    if (pass.length < MIN_PASSPHRASE) er.pass = `Use at least ${MIN_PASSPHRASE} characters.`;
+    else if (confirm !== pass) er.confirm = 'The passwords don’t match.';
+    setErrors(er);
+    if (er.pass || er.confirm) return document.getElementById(er.pass ? 'rk-pass' : 'rk-confirm')?.focus();
+    const old = vault.keys;
+    if (!old) return setError('Unlock the inbox first.');
+    setBusy(true);
+    setError(null);
+    try {
+      const made = createPartnerKeys();
+      const ring = rotateKeyring(old, made, partner.keyVersion + 1);
+      const wrappedKeys = await wrapPartnerKeys(made, pass);
+      const previousWrapped = await wrapPreviousKeys(ring, pass);
+      const r = await api<{ partner: Partner; keyVersion: number }>('PUT', '/api/partner/keys', { leadKey: made.leadKey, receiptKey: made.receiptKey, wrappedKeys, previousWrapped });
+      vault.adopt({ ...ring, version: r.keyVersion });
+      data.setPartner(r.partner);
+      setDone(await api<WrappedKeysResponse>('GET', '/api/partner/keys/wrapped'));
+      setPass('');
+      setConfirm('');
+      setBusy(false);
+      requestAnimationFrame(() => document.getElementById('rk-kit')?.focus());
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+    }
+  };
+
+  const finish = () => {
+    if (!saved || !ticked) {
+      setErrors({ kit: saved ? 'Confirm that you’ve stored the new backup file.' : 'Save the new backup file first.' });
+      return document.getElementById(saved ? 'rk-tick' : 'rk-kit')?.focus();
+    }
+    onClose();
+    toast('New inbox key in place. Customers’ phones start using it after OX approval and the next OX update; team access was renewed.', 'key', 8000);
+  };
+
+  return (
+    <Modal
+      title={done ? 'Save your new backup file' : 'Replace your inbox key?'}
+      onClose={done ? finish : onClose}
+      onSubmit={() => void (done ? finish() : replace())}
+      busy={busy}
+      footer={
+        done ? (
+          <button type="submit" className="btn btn-primary">
+            Done
+          </button>
+        ) : (
+          <>
+            <button type="button" className="btn btn-secondary" onClick={onClose}>
+              Cancel
+            </button>
+            <BusyButton type="submit" className="btn btn-primary" busy={busy} busyLabel="Replacing…">
+              Replace inbox key
+            </BusyButton>
+          </>
+        )
+      }
+    >
+      {error ? (
+        <Note icon="alert" alert role="alert">
+          {error}
+        </Note>
+      ) : null}
+      {!done ? (
+        <>
+          <p>A new key is made in this browser, and OX is told about it. Until customers’ phones get the next OX update, they keep using the current key.</p>
+          <Note icon="info">
+            <strong>Nothing becomes unreadable straight away.</strong> The current key is kept for 30 days after the update that delivers the new one, so customers who wrote before the change can still be read. Everyone’s access is
+            renewed automatically.
+          </Note>
+          <div className="field">
+            <label htmlFor="rk-pass">Backup password for the new key</label>
+            <input id="rk-pass" className="input" type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} aria-invalid={errors.pass ? 'true' : 'false'} aria-describedby="rk-pass-h err-rk-pass" />
+            <span className="hint" id="rk-pass-h">
+              At least {MIN_PASSPHRASE} characters. It can be the same as before unless it may be known to someone who shouldn’t have it.
+            </span>
+            <FieldError id="err-rk-pass" message={errors.pass} />
+          </div>
+          <div className="field">
+            <label htmlFor="rk-confirm">Repeat the password</label>
+            <input id="rk-confirm" className="input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} aria-invalid={errors.confirm ? 'true' : 'false'} aria-describedby="err-rk-confirm" />
+            <FieldError id="err-rk-confirm" message={errors.confirm} />
+          </div>
+        </>
+      ) : (
+        <>
+          <p>The new key is in place. Your old backup file no longer matches it, so save a new one now.</p>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            id="rk-kit"
+            onClick={() => {
+              saveBackupFile(partner.id, done, Date.now());
+              setSaved(true);
+            }}
+          >
+            <Icon name="download" />
+            {saved ? 'Saved. Save again' : 'Save new backup file'}
+          </button>
+          <label className="check">
+            <input type="checkbox" id="rk-tick" checked={ticked} onChange={(e) => setTicked(e.target.checked)} aria-describedby="err-rk-kit" /> I’ve stored the new backup file somewhere safe, away from this device.
+          </label>
+          <FieldError id="err-rk-kit" message={errors.kit} />
+        </>
+      )}
+    </Modal>
+  );
+}
+
+// ---- Agreement and data -------------------------------------------------------------------------
+
+function AgreementSection() {
   const { partner } = useData();
   const p = partner!;
   return (
@@ -880,9 +1246,9 @@ function AgreementTab() {
           <dt>Accepted</dt>
           <dd>{p.agreementAcceptedAt ? `${fmtDate(p.agreementAcceptedAt, true)}, by the Owner` : '–'}</dd>
           <dt>Your business</dt>
-          <dd>Responsible for the leads you receive (“data controller” under GDPR)</dd>
+          <dd>Responsible for customers’ messages (“data controller” under GDPR)</dd>
           <dt>OX</dt>
-          <dd>Delivers leads for you from servers in the EU (“processor”)</dd>
+          <dd>Delivers them for you from servers in the EU (“processor”)</dd>
         </dl>
         <h3>You agreed to</h3>
         <ul className="small agree-list">
@@ -897,18 +1263,83 @@ function AgreementTab() {
         <div className="field">
           <span className="label">At OX, on the way to you</span>
           <p className="small">
-            Leads are deleted as soon as you receive them, or after <strong>30 days</strong> if nobody checks. Your offers stay available to the customer for up to 30 days. The same for every business.
+            Customers’ messages are deleted as soon as the portal receives them, or after <strong>30 days</strong>. Your offers stay available to the customer for up to 30 days.
           </p>
         </div>
         <div className="field">
           <span className="label">In this portal</span>
-          <p className="small">Leads (locked) and your offers stay until you delete them or a deletion request removes them. The readable text is never saved; it exists only while the inbox is unlocked in a browser tab.</p>
+          <p className="small">Messages (locked) and your offers stay until you delete them or the customer asks to be forgotten. The readable text exists only while the inbox is unlocked in a browser tab.</p>
+        </div>
+        <div className="field">
+          <span className="label">Offer codes</span>
+          <p className="small">Only a scrambled copy of each code is kept, with when it was used and by whom. When a customer asks to be forgotten, the link to them is erased; the anonymous counts stay. How long these records are kept is to be confirmed by legal counsel.</p>
         </div>
         <div className="field">
           <span className="label">Deletion requests</span>
-          <p className="small">Due one month after they arrive (deadline to be confirmed by legal counsel).</p>
+          <p className="small">Handled automatically when the setting is on; due one month after they arrive (deadline to be confirmed by legal counsel).</p>
         </div>
         <Note icon="info">A deletion request always comes first: it overrides these periods.</Note>
+      </section>
+    </div>
+  );
+}
+
+// ---- This device --------------------------------------------------------------------------------
+
+function DeviceSection() {
+  const { theme, set } = useTheme();
+  const { toast } = useFeedback();
+  const [perm, setPerm] = useState(() => (notificationsSupported() ? Notification.permission : 'unsupported'));
+  return (
+    <div className="stack">
+      <section className="card card-pad stack-sm" aria-labelledby="th-h">
+        <fieldset className="stack-sm">
+          <legend id="th-h" className="legend-card">
+            Theme
+          </legend>
+          <div className="chips">
+            {(['system', 'light', 'dark'] as Theme[]).map((t) => (
+              <label className="chip-toggle" key={t}>
+                <input type="radio" name="theme" checked={theme === t} onChange={() => set(t)} />
+                <span>
+                  <Icon name="check" />
+                  {THEME_LABEL[t]}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </section>
+      <section className="card card-pad stack-sm" aria-labelledby="nt-h">
+        <h2 id="nt-h" className="h-16">
+          Notifications
+        </h2>
+        <p className="small muted">A notification when new customers arrive or someone asks to be forgotten, while the portal is open in this browser. It says only how many, never who or what they wrote.</p>
+        {perm === 'granted' ? (
+          <p className="small">
+            <Icon name="check" size="sm" /> On for this device. To turn them off, use your browser’s site settings.
+          </p>
+        ) : perm === 'denied' ? (
+          <p className="small">Blocked in this browser. To turn them on, allow notifications for this site in your browser settings.</p>
+        ) : perm === 'unsupported' ? (
+          <p className="small">This browser can’t show notifications.</p>
+        ) : (
+          <div className="row">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() =>
+                void Notification.requestPermission().then((r) => {
+                  setPerm(r);
+                  toast(r === 'granted' ? 'Notifications on for this device.' : 'Notifications stay off.', 'bell');
+                })
+              }
+            >
+              <Icon name="bell" />
+              Turn on notifications
+            </button>
+          </div>
+        )}
       </section>
     </div>
   );

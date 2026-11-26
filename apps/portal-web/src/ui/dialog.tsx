@@ -12,6 +12,8 @@ type ModalProps = {
   title: ReactNode;
   subtitle?: ReactNode;
   wide?: boolean;
+  /** On phones, slides up from the bottom so the actions sit under the thumb. */
+  sheet?: boolean;
   onClose: () => void;
   /** Called on submit (Enter or the submit button); ignored while busy. */
   onSubmit?: () => void;
@@ -24,7 +26,7 @@ export function focusHeading() {
   (document.querySelector<HTMLElement>('#main h1') ?? document.querySelector<HTMLElement>('#main'))?.focus();
 }
 
-export function Modal({ title, subtitle, wide, onClose, onSubmit, busy, footer, children }: ModalProps) {
+export function Modal({ title, subtitle, wide, sheet, onClose, onSubmit, busy, footer, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const subId = useId();
@@ -68,7 +70,7 @@ export function Modal({ title, subtitle, wide, onClose, onSubmit, busy, footer, 
   return (
     <dialog
       ref={ref}
-      className={wide ? 'modal wide' : 'modal'}
+      className={`modal${wide ? ' wide' : ''}${sheet ? ' sheet' : ''}`}
       aria-labelledby={titleId}
       aria-describedby={subtitle ? subId : undefined}
       onClick={(e) => {

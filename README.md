@@ -10,7 +10,7 @@ Needs Node 22.13+ (react-router prefers 22.22+) and Chrome for the browser tests
 
 ```sh
 npm install
-npm run check                       # type check, 35 unit/integration tests, licence check
+npm run check                       # type check, 85 unit/integration tests, licence check
 npm run e2e -w @ox-portal/portal-web # 15 browser tests in your installed Chrome (~50 s)
 ```
 
@@ -35,7 +35,7 @@ npm run phone -- mailbox           # what the "phones" see: verified receipts an
 npm run phone -- unsubscribe       # sends sealed deletion requests
 ```
 
-In the portal: sign in with `owner@coffeelab.example` (development sign-in), unlock with the passphrase, then **Fetch from relay**.
+In the portal: sign in with `owner@coffeelab.example` (development sign-in), unlock with the passphrase, then **Fetch from relay**. The API also fetches from the relay by itself every `RELAY_POLL_SECONDS` (default 20; `0` = off). Set `OX_NEXT_UPDATE_DATE=YYYY-MM-DD` to show when campaigns go live. The usability redesign API (passkey unlock, codes, automatic compliance, restore) is specified in [docs/api-contract-v2.md](docs/api-contract-v2.md).
 
 For a production-style run, `npm run build -w @ox-portal/portal-web`; the API then serves the built app on port 4000 under a strict Content Security Policy (set `PORTAL_ORIGIN=http://localhost:4000`).
 
@@ -55,6 +55,7 @@ A customer of a partner merchant uses OX on their iPhone. When OX sees they are 
 | [docs/campaign-dsl.md](docs/campaign-dsl.md) | Campaign rule format v1, limits, decoder, the portal's privacy checks |
 | [docs/privacy-and-security.md](docs/privacy-and-security.md) | Guardrails adapted for the portal, key handling, GDPR |
 | [docs/decisions.md](docs/decisions.md) | Decisions inherited from OX, decisions for this build, open questions |
+| [docs/api-contract-v2.md](docs/api-contract-v2.md) | API for the usability redesign (B10): passkey unlock and grants, updates, redemption codes, automatic compliance, restore, campaign timing |
 | [docs/upstream/](docs/upstream/) | Verbatim copies of the OX documents these specs come from |
 | [reference/](reference/README.md) | Verbatim copies of the OX source code the portal must stay compatible with |
 

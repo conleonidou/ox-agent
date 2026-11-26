@@ -1,5 +1,8 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from 'react';
 import { Link } from 'react-router';
+import { errorMessage } from '../lib/api';
+import { ago, plural } from '../lib/format';
+import { useData } from '../state/data';
 import { useFeedback } from './feedback';
 import { Icon, type IconName } from './icons';
 
@@ -48,7 +51,7 @@ export function BusyButton({
   children,
   onClick,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { busy: boolean; busyLabel: string }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { busy: boolean; busyLabel: string; ref?: Ref<HTMLButtonElement> }) {
   const { announce } = useFeedback();
   useEffect(() => {
     if (busy) announce(busyLabel);
@@ -137,5 +140,72 @@ export function LoadError({ message, onRetry }: { message: string; onRetry: () =
         </button>
       </Note>
     </div>
+  );
+}
+
+/** Re-renders every `ms`, for relative times ("checked 1 min ago"). */
+export function useNow(ms = 30_000) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+/**
+ * "Up to date · checked 1 min ago" (redesign item 2). New customers arrive by themselves; "Check now"
+ * is a small extra for people who want to be sure.
+ */
+export function SyncStatus() {
+  const data = useData();
+  const { toast } = useFeedback();
+  const now = useNow();
+  const [busy, setBusy] = useState(false);
+  const check = data.relayCheck;
+  const failing = check !== null && !check.ok;
+  const notConnected = data.partner !== null && !data.partner.relayConnected;
+  const when = check?.at ?? data.checkedAt;
+  const text = notConnected
+    ? 'Not connected to OX yet'
+    : failing
+      ? `OX can’t be reached right now · the portal keeps trying${check ? ` · last tried ${ago(check.at, now)}` : ''}`
+      : when
+        ? `Up to date · checked ${ago(when, now)}`
+        : 'Checking for new customers…';
+  const run = async () => {
+    setBusy(true);
+    try {
+      const r = await data.checkNow();
+      const parts = [r.leads ? plural(r.leads, 'new customer') : '', r.deletions ? plural(r.deletions, 'deletion request') : ''].filter(Boolean);
+      toast(parts.length ? `${parts.join(' and ')}.` : 'Nothing new. You’re up to date.', 'refresh');
+    } catch (e) {
+      toast(errorMessage(e), 'alert');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={failing || notConnected ? 'sync warn' : 'sync'} data-testid="sync-status">
+      <span className="sync-dot" aria-hidden="true" />
+      <span className="grow">{text}</span>
+      <BusyButton type="button" className="btn btn-ghost btn-sm" aria-label={busy ? undefined : 'Check now'} busy={busy} busyLabel="Checking…" onClick={() => void run()}>
+        <Icon name="refresh" size="sm" />
+        <span className="sync-btn-label">Check now</span>
+      </BusyButton>
+    </div>
+  );
+}
+
+/** Sub-page tabs (Offers): links, so each has an address and Back works. */
+export function Tabs({ label, items, current }: { label: string; items: { to: string; label: string }[]; current: string }) {
+  return (
+    <nav className="tabs" aria-label={label}>
+      {items.map((t) => (
+        <Link key={t.to} to={t.to} aria-current={t.to === current ? 'page' : undefined}>
+          {t.label}
+        </Link>
+      ))}
+    </nav>
   );
 }

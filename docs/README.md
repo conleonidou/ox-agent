@@ -8,6 +8,7 @@ Read in this order:
 4. [campaign-dsl.md](campaign-dsl.md): campaign rule format and the portal's privacy checks
 5. [privacy-and-security.md](privacy-and-security.md): guardrails, key handling, GDPR, licence policy
 6. [decisions.md](decisions.md): inherited decisions, build decisions, proposals, open questions
+7. [api-contract-v2.md](api-contract-v2.md): API for the usability redesign (B10), the front end's main input
 
 ## Upstream copies (`upstream/`, unchanged)
 

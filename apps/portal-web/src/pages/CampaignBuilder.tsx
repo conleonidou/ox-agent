@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocation, useMatch, useNavigate } from 'react-router';
-import { CAMPAIGN_LIMITS, campaignJson, FICTIONAL_PROFILES, matchesFictional, type FictionalProfile } from '@ox-portal/shared';
+import { CAMPAIGN_LIMITS, campaignJson, FICTIONAL_PROFILES, matchesFictional, type CampaignDraft, type FictionalProfile } from '@ox-portal/shared';
 import { api, errorMessage } from '../lib/api';
 import {
   COND_TYPES,
@@ -17,7 +17,7 @@ import {
   type GroupOp,
   type LeafType,
 } from '../lib/campaign-form';
-import { DAY, plural, ymd } from '../lib/format';
+import { DAY, fmtIsoDayWords, plural, ymd } from '../lib/format';
 import { can, type Campaign } from '../lib/types';
 import { useData } from '../state/data';
 import { useUser } from '../state/session';
@@ -25,24 +25,29 @@ import { BusyButton, FieldError, Loading, Note, PageHead, usePageTitle } from '.
 import { useFeedback } from '../ui/feedback';
 import { Icon } from '../ui/icons';
 
-/** FR-17..FR-20: constrained blocks only, a live plain-language preview, privacy minimums, the upstream decoder. */
+/**
+ * Advanced campaign builder (redesign item 4: templates first, this under "Advanced"). FR-17..FR-20:
+ * constrained blocks only, a live plain-language preview, privacy minimums, the upstream decoder.
+ */
 export function CampaignBuilder() {
-  const match = useMatch('/campaigns/:id/edit');
+  const match = useMatch('/offers/campaigns/:id/edit');
   const editId = match?.params.id ? decodeURIComponent(match.params.id) : null;
-  const copyOf = (useLocation().state as { copyOf?: string } | null)?.copyOf ?? null;
+  const state = useLocation().state as { copyOf?: string; draft?: CampaignDraft } | null;
+  const copyOf = state?.copyOf ?? null;
   const data = useData();
-  usePageTitle(editId ? 'Edit campaign' : 'New campaign');
+  usePageTitle(editId ? 'Edit campaign' : 'Build your own campaign');
 
   if (!data.campaigns || !data.partner) return <Loading what="campaigns" />;
   const source = data.campaigns.find((c) => c.id === (editId ?? copyOf)) ?? null;
   if (editId && source?.status !== 'DRAFT')
-    return <PageHead title="This campaign can’t be edited" sub="Only drafts can be edited. To change this campaign, duplicate it and edit the copy." back={{ to: '/campaigns', label: 'Campaigns' }} />;
-  return <BuilderForm key={editId ?? `new:${copyOf ?? ''}`} editId={editId} source={source} campaigns={data.campaigns} />;
+    return <PageHead title="This campaign can’t be edited" sub="Only drafts can be edited. To change this campaign, duplicate it and edit the copy." back={{ to: '/offers/campaigns', label: 'Campaigns' }} />;
+  return <BuilderForm key={editId ?? `new:${copyOf ?? ''}:${state?.draft?.id ?? ''}`} editId={editId} source={source} draft={state?.draft ?? null} campaigns={data.campaigns} />;
 }
 
-function initialForm(editId: string | null, source: Campaign | null): CampaignForm {
+function initialForm(editId: string | null, source: Campaign | null, draft: CampaignDraft | null): CampaignForm {
   const from = ymd(Date.now() + 7 * DAY);
   const until = ymd(Date.now() + 37 * DAY);
+  if (draft && !source) return { id: draft.id, from: draft.validFrom.slice(0, 10), until: draft.validUntil.slice(0, 10), ...fromRule(draft.rule) };
   if (!source) return { id: '', from, until, op: 'all', children: [newCond('stateIn')] };
   const rule = fromRule(source.campaign.rule);
   if (editId) return { id: source.id, from: source.campaign.validFrom.slice(0, 10), until: source.campaign.validUntil.slice(0, 10), ...rule };
@@ -72,12 +77,12 @@ function findCond(list: Cond[], uid: string): Cond | null {
 const profileText = (p: FictionalProfile) =>
   `${STATE_LABEL[p.state]} · ${p.counts.D30} in 30 days, ${p.counts.D365} in a year · last ${plural(p.daysSinceLastPurchase, 'day')} ago${p.negativeEvent ? ` · missed visit (${p.negativeEvent.toLowerCase()})` : ''}`;
 
-function BuilderForm({ editId, source, campaigns }: { editId: string | null; source: Campaign | null; campaigns: Campaign[] }) {
+function BuilderForm({ editId, source, draft, campaigns }: { editId: string | null; source: Campaign | null; draft: CampaignDraft | null; campaigns: Campaign[] }) {
   const data = useData();
   const user = useUser();
   const navigate = useNavigate();
   const { toast, announce } = useFeedback();
-  const [form, setForm] = useState<CampaignForm>(() => initialForm(editId, source));
+  const [form, setForm] = useState<CampaignForm>(() => initialForm(editId, source, draft));
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState<null | 'draft' | 'submit'>(null);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -137,8 +142,9 @@ function BuilderForm({ editId, source, campaigns }: { editId: string | null; sou
       if (editId && editId !== id) await api('DELETE', `/api/campaigns/${encodeURIComponent(editId)}`);
       if (submit) await api('POST', `/api/campaigns/${encodeURIComponent(id)}/submit`);
       await data.reload('campaigns', 'overview');
-      navigate('/campaigns');
-      toast(submit ? 'Sent to OX for approval. Once approved, it starts with the next OX app update.' : 'Draft saved. Nothing reaches customers until OX approves it.', submit ? 'send' : 'edit');
+      navigate('/offers/campaigns');
+      const next = data.nextOxUpdate ? ` It goes live with the next OX update, expected ${fmtIsoDayWords(data.nextOxUpdate.date)}, or on its start day if later.` : '';
+      toast(submit ? `Sent to OX for approval.${next}` : 'Draft saved. Nothing reaches customers until OX approves it.', submit ? 'send' : 'edit');
     } catch (e) {
       setServerError(errorMessage(e));
       setBusy(null);
@@ -359,9 +365,9 @@ function BuilderForm({ editId, source, campaigns }: { editId: string | null; sou
   return (
     <>
       <PageHead
-        title={editId ? 'Edit campaign' : 'New campaign'}
-        sub="Describe which customers the OX app should invite to hear from you. Each customer’s phone checks the rule privately; you never see who matched."
-        back={{ to: '/campaigns', label: 'Campaigns' }}
+        title={editId ? 'Edit campaign' : 'Build your own campaign'}
+        sub="Advanced: describe which customers the OX app should invite to hear from you. Each customer’s phone checks the rule privately; you never see who was invited."
+        back={{ to: '/offers/campaigns', label: 'Campaigns' }}
       />
       <form id="builderForm" className="builder" noValidate onSubmit={onSubmit}>
         <div className="stack">
@@ -400,7 +406,7 @@ function BuilderForm({ editId, source, campaigns }: { editId: string | null; sou
                   <Icon name="check" />
                   {partner.purpose}
                 </span>
-                <span className="hint">Chosen at setup. To change it, request a change in Settings, Business listing.</span>
+                <span className="hint">Chosen at setup. To change it, request a change in Settings, Business.</span>
               </div>
             </div>
             <div className="grid-2">
@@ -409,7 +415,7 @@ function BuilderForm({ editId, source, campaigns }: { editId: string | null; sou
                 'until',
                 'Ends',
                 <input id="b-until" type="date" className="input" value={form.until} onChange={(e) => set({ until: e.target.value })} aria-invalid={invalid('until')} aria-describedby="b-until-hint err-until" />,
-                `The campaign stops as this day begins (midnight UTC, which is 2 or 3 am in Cyprus), so the day before is its last full day. At most ${CAMPAIGN_LIMITS.maxValidityMillis / DAY} days.`,
+                `The campaign stops as this day begins (midnight UTC, which is 2 or 3 am in Cyprus), so the day before is its last full day. At most ${CAMPAIGN_LIMITS.maxValidityMillis / DAY} days.${data.nextOxUpdate ? ` It can’t reach phones before the next OX update, expected ${fmtIsoDayWords(data.nextOxUpdate.date)}.` : ''}`,
               )}
             </div>
           </section>
@@ -545,7 +551,7 @@ function BuilderForm({ editId, source, campaigns }: { editId: string | null; sou
           <BusyButton type="button" className={owner ? 'btn btn-secondary btn-lg' : 'btn btn-primary btn-lg'} busy={busy === 'draft'} busyLabel="Saving…" onClick={() => void save(false)}>
             Save draft
           </BusyButton>
-          <button type="button" className="btn btn-ghost btn-lg" onClick={() => navigate('/campaigns')}>
+          <button type="button" className="btn btn-ghost btn-lg" onClick={() => navigate('/offers/campaigns')}>
             Cancel
           </button>
           {!owner ? <p className="small muted w-full">Your business Owner sends drafts to OX for approval.</p> : null}

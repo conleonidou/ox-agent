@@ -61,3 +61,7 @@ These are checks in the merchant's own tool, **not a security boundary**: a merc
 ## 6. Distribution (Proposal)
 
 Upstream's catalog lists only campaign **IDs** per partner; how campaign definitions reach phones is not yet designed. In this build the portal submits the JSON to OX (the API stores it as "Submitted"), and `catalog-tool` can bundle approved campaigns with a dev catalog for the phone simulator. Flagged as P5 in [decisions](decisions.md).
+
+## 7. Templates (Portal-only, decision B10)
+
+`packages/shared/src/campaigns/templates.ts` holds six campaign templates in plain merchant language (for example "Welcome a new regular", "Win back someone you haven't seen in a while", "Thank your most loyal customers"), each with one question and a few fixed answers, plus five offer templates with `{business}`, `{expiry}` and `{code}` placeholders. `packages/shared/test/templates.test.ts` checks that every template, with every answer and every duration, passes the upstream decoder and the privacy checks in §5, and that every offer template passes the offer checks. A template's start date becomes the campaign's `validFrom` (its scheduled start); no new field is added to the format.

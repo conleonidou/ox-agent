@@ -14,8 +14,8 @@ export function NotFound() {
           title="There’s nothing at this address"
           text="The link may be old, or the item may have been deleted."
           action={
-            <Link className="btn btn-secondary btn-sm" to="/overview">
-              Go to the overview
+            <Link className="btn btn-secondary btn-sm" to="/">
+              Go to Home
             </Link>
           }
         />
@@ -35,10 +35,10 @@ export function NotAllowed() {
         <EmptyState
           icon="lock"
           title="Your role can’t open this page"
-          text="Compliance members handle deletion requests without seeing leads or offers; Staff members don’t handle deletion requests. Ask your business Owner if you need a different role."
+          text="Compliance members handle deletion requests without seeing customers’ messages or offers; Staff members don’t handle deletion requests. Ask your business Owner if you need a different role."
           action={
-            <Link className="btn btn-secondary btn-sm" to="/overview">
-              Go to the overview
+            <Link className="btn btn-secondary btn-sm" to="/">
+              Go to Home
             </Link>
           }
         />

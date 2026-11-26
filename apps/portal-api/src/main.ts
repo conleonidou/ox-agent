@@ -18,6 +18,9 @@ const app = await buildApi({
   // Browsers treat http://localhost as a secure context, but Secure cookies need https elsewhere.
   secureCookies: new URL(origin).protocol === 'https:',
   webDist: process.env.WEB_DIST ?? resolve('../portal-web/dist'),
+  // Push instead of pull (B10 item 2): fetch from the relay on its own; 0 turns it off.
+  relayPollSeconds: Number(process.env.RELAY_POLL_SECONDS ?? 20),
+  nextOxUpdate: process.env.OX_NEXT_UPDATE_DATE ?? null,
 });
 await app.listen({ host: '127.0.0.1', port });
 console.log(`OX Merchant Portal API on http://127.0.0.1:${port} for ${origin}${devLogin ? ' (development sign-in ON)' : ''}`);

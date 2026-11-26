@@ -48,3 +48,33 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w.match(/[\p{L}\p{N}]/u)?.[0]?.toUpperCase() ?? '')
     .join('') || '?';
+
+/** A date in words, as offers and codes show it: "31 December 2026" (never all digits, see contract §6.3). */
+export const fmtDayWords = (ms: number) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(ms);
+
+/** A "YYYY-MM-DD" day (UTC, as the API sends dates) in words: "15 December 2026". */
+export const fmtIsoDayWords = (s: string) => {
+  const t = Date.parse(`${s.slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(t) ? s : new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(t);
+};
+
+/** "just now", "1 min ago", "5 min ago", "2 hours ago", then the date. */
+export function ago(ms: number, now = Date.now()): string {
+  const s = Math.max(0, Math.round((now - ms) / 1000));
+  if (s < 45) return 'just now';
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} ${h === 1 ? 'hour' : 'hours'} ago`;
+  return fmtWhen(ms);
+}
+
+/**
+ * A short, friendly name for a customer's anonymous reply address, so people can tell customers apart
+ * ("Customer 7K2Q"). It is derived from the address the merchant already holds, reveals nothing new,
+ * and is the same in every browser.
+ */
+export function customerLabel(mailbox: string): string {
+  const chars = mailbox.replace(/^mbx_/, '').replace(/[^A-Za-z0-9]/g, '');
+  return `Customer ${chars.slice(-4).toUpperCase() || '?'}`;
+}

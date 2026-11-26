@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router';
 import { can, type Role } from '../lib/types';
 import { CampaignBuilder } from '../pages/CampaignBuilder';
-import { Campaigns } from '../pages/Campaigns';
-import { Deletions } from '../pages/Deletions';
+import { CampaignNew } from '../pages/CampaignNew';
+import { CheckCode } from '../pages/CheckCode';
+import { Customers } from '../pages/Customers';
+import { Home } from '../pages/Home';
 import { Invite } from '../pages/Invite';
-import { Leads } from '../pages/Leads';
 import { NotAllowed, NotFound } from '../pages/NotFound';
-import { Overview } from '../pages/Overview';
-import { Replies } from '../pages/Replies';
+import { Offers } from '../pages/Offers';
 import { Settings } from '../pages/Settings';
 import { Setup, setupComplete } from '../pages/Setup';
 import { SignIn } from '../pages/SignIn';
@@ -20,6 +20,10 @@ import { FeedbackProvider } from '../ui/feedback';
 import { IconSprite } from '../ui/icons';
 import { AuthFrame, Shell } from './Shell';
 
+/**
+ * Information architecture (redesign item 3): Home · Customers · Offers · Settings. Campaigns live
+ * inside Offers; team, security, backup and privacy tasks inside Settings. Old addresses redirect.
+ */
 export function App() {
   return (
     <FeedbackProvider>
@@ -32,22 +36,38 @@ export function App() {
             <Route element={<RequireSession />}>
               <Route path="/setup" element={<Setup />} />
               <Route element={<RequirePartner />}>
-                <Route index element={<Navigate to="/overview" replace />} />
-                <Route path="/overview" element={<Overview />} />
-                {/* One element for list and detail, so filters survive opening a lead. */}
-                <Route path="/leads" element={<Allow when={can.readLeads}><Leads /></Allow>}>
+                <Route index element={<Home />} />
+                {/* One element for list and thread, so the list keeps its filter when a customer is opened. */}
+                <Route path="/customers" element={<Allow when={can.readLeads}><Customers /></Allow>}>
                   <Route index element={null} />
                   <Route path=":id" element={null} />
                 </Route>
-                <Route path="/replies" element={<Allow when={can.readLeads}><Replies /></Allow>} />
-                <Route path="/campaigns" element={<Allow when={can.readLeads}><Campaigns /></Allow>} />
-                <Route path="/campaigns/new" element={<Allow when={can.readLeads}><CampaignBuilder /></Allow>} />
-                <Route path="/campaigns/:id/edit" element={<Allow when={can.readLeads}><CampaignBuilder /></Allow>} />
-                <Route path="/deletions" element={<Allow when={can.handleDeletions}><Deletions /></Allow>} />
+                <Route path="/offers" element={<Allow when={can.readLeads}><Offers /></Allow>}>
+                  <Route index element={null} />
+                  <Route path="campaigns" element={null} />
+                  <Route path="templates" element={null} />
+                </Route>
+                <Route path="/offers/check" element={<Allow when={can.checkCodes}><CheckCode /></Allow>} />
+                <Route path="/offers/campaigns/new" element={<Allow when={can.readLeads}><CampaignNew /></Allow>} />
+                <Route path="/offers/campaigns/new/:template" element={<Allow when={can.readLeads}><CampaignNew /></Allow>} />
+                <Route path="/offers/campaigns/custom" element={<Allow when={can.readLeads}><CampaignBuilder /></Allow>} />
+                <Route path="/offers/campaigns/:id/edit" element={<Allow when={can.readLeads}><CampaignBuilder /></Allow>} />
                 <Route path="/settings" element={<Settings />}>
                   <Route index element={null} />
-                  <Route path=":tab" element={null} />
+                  <Route path=":section" element={null} />
                 </Route>
+
+                {/* Addresses from before the redesign */}
+                <Route path="/overview" element={<Navigate to="/" replace />} />
+                <Route path="/leads" element={<Navigate to="/customers" replace />} />
+                <Route path="/leads/:id" element={<RedirectWithId to="/customers/" />} />
+                <Route path="/replies" element={<Navigate to="/offers" replace />} />
+                <Route path="/campaigns" element={<Navigate to="/offers/campaigns" replace />} />
+                <Route path="/campaigns/new" element={<Navigate to="/offers/campaigns/new" replace />} />
+                <Route path="/campaigns/:id/edit" element={<RedirectWithId to="/offers/campaigns/" suffix="/edit" />} />
+                <Route path="/deletions" element={<Navigate to="/settings/privacy" replace />} />
+                <Route path="/settings/catalog" element={<Navigate to="/settings/business" replace />} />
+                <Route path="/settings/keys" element={<Navigate to="/settings/security" replace />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
             </Route>
@@ -57,6 +77,11 @@ export function App() {
       </SessionProvider>
     </FeedbackProvider>
   );
+}
+
+function RedirectWithId({ to, suffix = '' }: { to: string; suffix?: string }) {
+  const { id = '' } = useParams();
+  return <Navigate to={`${to}${encodeURIComponent(id)}${suffix}`} replace />;
 }
 
 function Splash() {
@@ -103,7 +128,7 @@ function RequirePartner() {
         <h1 tabIndex={-1} className="auth-h1">
           Your business isn’t set up yet
         </h1>
-        <p className="muted">Your business Owner needs to finish setting up the portal (business details, inbox security and the partner agreement) before your team can use it. Ask them, then try again.</p>
+        <p className="muted">Your business Owner needs to finish setting up the portal before your team can use it. Ask them, then try again.</p>
       </AuthFrame>
     );
   }

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 /** Light, dark or system (NFR-5). The choice is a per-browser convenience, so it may use localStorage. */
 
@@ -23,16 +23,24 @@ export const THEME_LABEL: Record<Theme, string> = { system: 'System', light: 'Li
 
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>(storedTheme);
-  const cycle = useCallback(() => {
-    const next: Theme = theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system';
+  const set = useCallback((next: Theme) => {
     try {
-      localStorage.setItem(KEY, next);
+      if (next === 'system') localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, next);
     } catch {
       // Storage unavailable (private mode): the choice lasts for this page only.
     }
     applyTheme(next);
     setTheme(next);
+    window.dispatchEvent(new CustomEvent('oxp-theme', { detail: next }));
     return next;
-  }, [theme]);
-  return { theme, cycle };
+  }, []);
+  const cycle = useCallback(() => set(theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system'), [theme, set]);
+  // Several controls (top bar, Settings) stay in step.
+  useEffect(() => {
+    const on = (e: Event) => setTheme((e as CustomEvent<Theme>).detail);
+    window.addEventListener('oxp-theme', on);
+    return () => window.removeEventListener('oxp-theme', on);
+  }, []);
+  return { theme, cycle, set };
 }

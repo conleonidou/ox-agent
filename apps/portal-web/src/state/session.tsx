@@ -1,11 +1,16 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, onSessionLost, setCsrf } from '../lib/api';
+import { takePrf, withPrf, type PasskeyPrf } from '../lib/passkey';
 import type { AuthState, Me, User } from '../lib/types';
 
 /**
  * Who is signed in (FR-1). Passkeys via WebAuthn; a development sign-in by email exists only when the
  * API says so (`devLogin`). The session is an HttpOnly cookie; the CSRF token is kept in memory only.
+ *
+ * One sign-in (redesign item 1): passkey sign-in also asks the passkey for its PRF output, which the
+ * inbox (state/vault.tsx) uses to unlock straight away. The output is taken out of the response
+ * before it is posted, held in memory until the inbox has used it once, then wiped.
  */
 
 type Status = 'loading' | 'signedOut' | 'in';
@@ -24,7 +29,13 @@ type Session = {
   /** A fresh sign-in, for changes that need recent authentication (making someone Owner, Q6). */
   reauthenticate: (mode: 'passkey' | 'dev') => Promise<void>;
   signOut: () => Promise<void>;
+  /** The PRF output from the latest passkey sign-in, handed over once (then forgotten here). */
+  takePasskeyPrf: () => PasskeyPrf | null;
+  /** True when the latest sign-in used a passkey (not development sign-in). */
+  usedPasskey: boolean;
 };
+
+type Options<T> = { challengeId: string; options: T; prfSalt?: string };
 
 const SessionContext = createContext<Session | null>(null);
 
@@ -67,6 +78,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [ended, setEnded] = useState(false);
+  const [usedPasskey, setUsedPasskey] = useState(false);
+  const prf = useRef<PasskeyPrf | null>(null);
+  const keepPrf = useCallback((p: PasskeyPrf | null) => {
+    prf.current?.prfOutput.fill(0);
+    prf.current = p;
+  }, []);
+  const takePasskeyPrf = useCallback(() => {
+    const p = prf.current;
+    prf.current = null;
+    return p;
+  }, []);
 
   const loadState = useCallback(async () => {
     try {
@@ -119,35 +141,58 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const signInWithPasskey = useCallback(async () => {
-    const { challengeId, options } = await api<{ challengeId: string; options: Parameters<typeof startAuthentication>[0]['optionsJSON'] }>('POST', '/api/auth/login/options');
-    const response = await startAuthentication({ optionsJSON: options });
-    await started(await api<{ csrf: string }>('POST', '/api/auth/login/verify', { challengeId, response }));
-  }, [started]);
+    const { challengeId, options, prfSalt } = await api<Options<Parameters<typeof startAuthentication>[0]['optionsJSON']>>('POST', '/api/auth/login/options');
+    const response = await startAuthentication({ optionsJSON: withPrf(options, prfSalt) });
+    // The PRF output unlocks the inbox in this browser; it is removed before the response is posted.
+    const p = takePrf(response as unknown as { id: string; clientExtensionResults?: Record<string, unknown> });
+    try {
+      await started(await api<{ csrf: string }>('POST', '/api/auth/login/verify', { challengeId, response }));
+    } catch (e) {
+      p?.prfOutput.fill(0);
+      throw e;
+    }
+    keepPrf(p);
+    setUsedPasskey(true);
+  }, [started, keepPrf]);
 
   const register = useCallback(
     async (input: { displayName: string; email?: string; invite?: string }) => {
-      const { challengeId, options } = await api<{ challengeId: string; options: Parameters<typeof startRegistration>[0]['optionsJSON'] }>('POST', '/api/auth/register/options', input);
-      const response = await startRegistration({ optionsJSON: options });
-      await started(await api<{ csrf: string }>('POST', '/api/auth/register/verify', { challengeId, response }));
+      const { challengeId, options, prfSalt } = await api<Options<Parameters<typeof startRegistration>[0]['optionsJSON']>>('POST', '/api/auth/register/options', input);
+      const response = await startRegistration({ optionsJSON: withPrf(options, prfSalt) });
+      const p = takePrf(response as unknown as { id: string; clientExtensionResults?: Record<string, unknown> });
+      try {
+        await started(await api<{ csrf: string }>('POST', '/api/auth/register/verify', { challengeId, response }));
+      } catch (e) {
+        p?.prfOutput.fill(0);
+        throw e;
+      }
+      // Some authenticators report PRF support at registration without an output; the inbox then
+      // asks the passkey once more, locally, when it sets up passkey unlock.
+      keepPrf(p ?? { credentialId: response.id, prfOutput: new Uint8Array(0) });
+      setUsedPasskey(true);
       await loadState();
     },
-    [started, loadState],
+    [started, loadState, keepPrf],
   );
 
   const devSignIn = useCallback(
     async (email: string, displayName?: string) => {
       await started(await api<{ csrf: string }>('POST', '/api/auth/dev-login', displayName ? { email, displayName } : { email }));
+      keepPrf(null);
+      setUsedPasskey(false);
       await loadState();
     },
-    [started, loadState],
+    [started, loadState, keepPrf],
   );
 
   const reauthenticate = useCallback(
     async (mode: 'passkey' | 'dev') => {
-      if (mode === 'passkey') await signInWithPasskey();
-      else if (me) await devSignIn(me.user.email);
+      if (mode === 'passkey') {
+        await signInWithPasskey();
+        keepPrf(null); // a confirmation only; the inbox doesn't need it
+      } else if (me) await devSignIn(me.user.email);
     },
-    [signInWithPasskey, devSignIn, me],
+    [signInWithPasskey, devSignIn, me, keepPrf],
   );
 
   const signOut = useCallback(async () => {
@@ -155,17 +200,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await api('POST', '/api/auth/logout');
     } finally {
       hint.set(false);
+      keepPrf(null);
       setCsrf(null);
       setMe(null);
       setEnded(false);
       setStatus('signedOut');
       await loadState();
     }
-  }, [loadState]);
+  }, [loadState, keepPrf]);
 
   const value = useMemo<Session>(
-    () => ({ status, user: me?.user ?? null, authenticatedAt: me?.authenticatedAt ?? 0, authState, ended, refresh, signInWithPasskey, register, devSignIn, reauthenticate, signOut }),
-    [status, me, authState, ended, refresh, signInWithPasskey, register, devSignIn, reauthenticate, signOut],
+    () => ({ status, user: me?.user ?? null, authenticatedAt: me?.authenticatedAt ?? 0, authState, ended, refresh, signInWithPasskey, register, devSignIn, reauthenticate, signOut, takePasskeyPrf, usedPasskey }),
+    [status, me, authState, ended, refresh, signInWithPasskey, register, devSignIn, reauthenticate, signOut, takePasskeyPrf, usedPasskey],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
